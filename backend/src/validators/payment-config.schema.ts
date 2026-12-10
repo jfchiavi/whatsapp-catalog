@@ -1,12 +1,18 @@
 import { z } from 'zod';
 
-export const paymentGatewaySchema = z.enum(['LIBELULA', 'CUCU']);
+export const paymentGatewaySchema = z.enum(['LIBELULA', 'CUCU', 'MERCADO_PAGO']);
 
 export const billingProviderSchema = z.enum(['FACTELEC', 'LIBELULA_NATIVE']);
 
 export const paymentConfigInputSchema = z.object({
   gateway: paymentGatewaySchema,
   appkey: z.string().min(8).max(512).optional(),
+  credentials: z
+    .record(z.string().min(1).max(64), z.string().min(1).max(2048))
+    .refine((value) => Object.keys(value).length <= 20, {
+      message: 'Too many credential entries',
+    })
+    .optional(),
   isActive: z.boolean().default(true),
 });
 

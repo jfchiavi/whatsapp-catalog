@@ -1,5 +1,6 @@
 import { useAuth } from '@/hooks/useAuth';
 import { useTenantConfig, useUpdateTenantConfig } from '@/hooks/useTenantConfig';
+import { PaymentConfigSection } from './PaymentConfigSection';
 
 export default function TenantSettingsPage() {
   const { user } = useAuth();
@@ -195,6 +196,8 @@ export default function TenantSettingsPage() {
           {updateTenant.isPending ? 'Guardando...' : 'Guardar cambios'}
         </button>
       </form>
+
+      <PaymentConfigSection gateways={tenant.country.supportedPaymentGateways} />
     </div>
   );
 }

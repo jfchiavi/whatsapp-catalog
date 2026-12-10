@@ -4,7 +4,10 @@ import { prisma } from '../src/lib/prisma';
 import { saveBillingConfig, savePaymentConfig } from '../src/modules/payments/payment-config.service';
 import { handlePaymentWebhook } from '../src/modules/payments/payment-webhook.service';
 import { FactElecBillingStrategy } from '../src/modules/payments/factelec-billing.strategy';
-import { GET as webhookGET } from '../src/app/api/webhooks/payments/[gateway]/route';
+import {
+  GET as webhookGET,
+  POST as webhookPOST,
+} from '../src/app/api/webhooks/payments/[gateway]/route';
 
 describe('Payment webhook', () => {
   const suffix = Date.now().toString();
@@ -18,6 +21,7 @@ describe('Payment webhook', () => {
   let variantAId: string;
   let variantBId: string;
   let orderNativeId: string;
+  let orderPostId: string;
   let orderFactelecId: string;
   let orderFailId: string;
 
@@ -41,6 +45,7 @@ describe('Payment webhook', () => {
         totalSnapshot: 200,
         whatsappMessage: 'msg',
         whatsappUrl: 'https://wa.me/59170000000',
+        paymentGateway: 'LIBELULA',
         gatewayStatus: 'initiated',
         gatewayTransactionId: txId,
         ...overrides,
@@ -63,6 +68,16 @@ describe('Payment webhook', () => {
     webhookGET(new NextRequest(`http://localhost/api/webhooks/payments/${gateway}?${qs}`), {
       params: Promise.resolve({ gateway }),
     });
+
+  const postWebhook = (gateway: string, body: unknown) =>
+    webhookPOST(
+      new NextRequest(`http://localhost/api/webhooks/payments/${gateway}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Signature': 'test-signature' },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ gateway }) }
+    );
 
   beforeAll(async () => {
     vi.stubGlobal('fetch', fetchMock);
@@ -121,6 +136,7 @@ describe('Payment webhook', () => {
     });
 
     orderNativeId = await createOrder(tenantBId, branchBId, variantBId, `wh-native-${suffix}`);
+    orderPostId = await createOrder(tenantBId, branchBId, variantBId, `wh-post-${suffix}`);
     orderFactelecId = await createOrder(tenantAId, branchAId, variantAId, `wh-factelec-${suffix}`);
     orderFailId = await createOrder(tenantAId, branchAId, variantAId, `wh-fail-${suffix}`);
   });
@@ -162,6 +178,14 @@ describe('Payment webhook', () => {
     const unknownTx = await getWebhook('LIBELULA', 'transaction_id=does-not-exist');
     expect(unknownTx.status).toBe(400);
     expect((await unknownTx.json()).error.code).toBe('ORDER_NOT_FOUND');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects notifications whose gateway does not match the order', async () => {
+    const response = await getWebhook('CUCU', `transaction_id=wh-native-${suffix}`);
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe('ORDER_NOT_FOUND');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -221,9 +245,33 @@ describe('Payment webhook', () => {
     expect(await prisma.stockMovement.count({ where: { tenantId: tenantBId, type: 'SALE' } })).toBe(1);
   });
 
+  it('accepts POST notifications with the transaction id in the JSON body', async () => {
+    const response = await postWebhook('libelula', {
+      transaction_id: `wh-post-${suffix}`,
+      invoice_id: `INV-POST-${suffix}`,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('OK');
+
+    const order = await prisma.order.findUnique({ where: { id: orderPostId } });
+    expect(order).toMatchObject({
+      gatewayStatus: 'paid',
+      status: 'completed',
+      billingInvoiceId: `INV-POST-${suffix}`,
+    });
+
+    const stock = await prisma.stock.findUnique({
+      where: {
+        tenantId_variantId_branchId: { tenantId: tenantBId, variantId: variantBId, branchId: branchBId },
+      },
+    });
+    expect(stock?.quantity).toBe(6);
+  });
+
   it('emits the FactElec invoice asynchronously with decrypted credentials', async () => {
     const outcome = await handlePaymentWebhook('libelula', {
-      transaction_id: `wh-factelec-${suffix}`,
+      query: { transaction_id: `wh-factelec-${suffix}` },
     });
 
     expect(outcome.accepted).toBe(true);

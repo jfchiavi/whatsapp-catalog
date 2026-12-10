@@ -859,12 +859,12 @@ Desacoplar las credenciales de pago de Libélula y validar que cada tenant use s
 
 ### Checks de implementación
 
-- [ ] `TenantPaymentConfig.credentialsEncrypted Json` con backfill `{ appkey: <ciphertext> }` y drop de `appkeyEncrypted`.
-- [ ] `PaymentGatewayCredentials` genérico (`{ gateway, credentials }`); actualizar Libélula y `payment-config.service`.
-- [ ] `Order.paymentGateway` y chequeo de gateway ∈ país en config y checkout.
-- [ ] Webhook `GET`/`POST` con body/headers; búsqueda por `paymentGateway + gatewayTransactionId`; `orderId` en `WebhookProcessResult`.
-- [ ] Mantener compatibilidad: la API de payment-config sigue aceptando `appkey` legado.
-- [ ] UI de configuración de pagos por tenant con credenciales específicas por gateway y máscara.
+- [x] `TenantPaymentConfig.credentialsEncrypted Json` con backfill `{ appkey: <ciphertext> }` y drop de `appkeyEncrypted`.
+- [x] `PaymentGatewayCredentials` genérico (`{ gateway, credentials }`); actualizar Libélula y `payment-config.service`.
+- [x] `Order.paymentGateway` y chequeo de gateway ∈ país en config y checkout.
+- [x] Webhook `GET`/`POST` con body/headers; búsqueda por `paymentGateway + gatewayTransactionId`; `orderId` en `WebhookProcessResult`.
+- [x] Mantener compatibilidad: la API de payment-config sigue aceptando `appkey` legado.
+- [x] UI de configuración de pagos por tenant con credenciales específicas por gateway y máscara.
 
 ### Checks de validación manual
 
@@ -984,11 +984,11 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Slice 11 completo (conciliación y consulta de pagos: estrategia Libélula, UI `/payments`, sync idempotente y 14 tests; validación con sandbox pendiente)
 - [x] Slice 12 completo (país/moneda: `Country`, tenant `countryCode/currencyCode`, endpoints, admin y 7 tests; validación manual de UI pendiente)
 - [x] Slice 13 completo (formato monetario y snapshots de moneda; backend 156 tests, `money`/`phone` tests y build frontend OK; validación manual BO/AR pendiente)
-- [ ] Slice 14 pendiente (generalización de credenciales de pago + validación por país)
+- [x] Slice 14 completo (generalización de credenciales de pago + validación por país; credenciales genéricas cifradas, `Order.paymentGateway`, webhook GET/POST, UI de configuración y backend 161 tests; validación manual pendiente)
 - [ ] Slice 15 pendiente (MercadoPago Checkout Pro)
 - [ ] Slice 16 pendiente (portada raíz por país y routing)
 - [ ] Slice 17 pendiente (facturación AR fase 2)
-- [ ] Próximo slice activo: Slice 14 (generalización de credenciales de pago + validación por país). Pendientes previos: validación manual de sandbox Libélula/FactElec (Slices 8–11), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slice 13) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Slice 13 completado — snapshots `Order.currencyCode`/`Sale.currencyCode` con backfill BOB, utilidades `money`/`phone`, moneda/locale en WhatsApp, formato multi-moneda en backend y frontend (dashboard, catálogo, carrito, pedidos, ventas, reportes, pagos y PDF) y retiro de `businessConfig.currency`. Backend 156 tests y build frontend OK.
+- [ ] Próximo slice activo: Slice 15 (MercadoPago Checkout Pro). Pendientes previos: validación manual de sandbox Libélula/FactElec (Slices 8–11), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–14) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Slice 14 completado — `credentialsEncrypted Json` con backfill, `PaymentGatewayCredentials` genérico, validación gateway/país en config y checkout, `Order.paymentGateway`, webhook GET/POST con body/headers y búsqueda por gateway+transacción, compatibilidad `appkey` legado y UI de pagos por tenant. Backend 161 tests, `tsc` backend/frontend y build frontend OK.
 
 Cuando el usuario solicite **"Actualizar progreso"**, comparar este checklist con el código actual y con la evidencia proporcionada. Cuando solicite **"Continuar con el Slice #"**, trabajar únicamente en ese slice, mantener los contratos anteriores y actualizar esta sección al terminar.

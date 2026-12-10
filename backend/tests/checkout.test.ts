@@ -186,11 +186,23 @@ describe('Checkout API', () => {
     const order = await prisma.order.findUnique({ where: { id: orderMainId } });
     expect(order).toMatchObject({
       customerEmail,
+      paymentGateway: 'LIBELULA',
       gatewayTransactionId: txId,
       gatewayStatus: 'initiated',
       gatewayQrUrl: `https://qr.test/${suffix}.png`,
       gatewayPaymentUrl: `https://pasarela.test/${suffix}`,
     });
+  });
+
+  it('rejects an order already bound to a different payment gateway', async () => {
+    const mismatchedOrderId = await createOrder(tenantAId, branchAId, variantAId, {
+      paymentGateway: 'CUCU',
+    });
+
+    const response = await postCheckout(tenantAId, { orderId: mismatchedOrderId, customerEmail });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe('PAYMENT_GATEWAY_MISMATCH');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('returns the same data on retry without registering a second debt', async () => {

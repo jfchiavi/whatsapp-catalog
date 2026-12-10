@@ -1,3 +1,4 @@
+import type { PaymentGatewayType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { logAction } from '@/modules/audit/audit.service';
@@ -7,6 +8,12 @@ import { registerBuiltinStrategies } from './builtin-strategies';
 import type { OrderContext } from './payment-types';
 
 export type WebhookQuery = Record<string, string | undefined>;
+
+export type WebhookRequest = {
+  query: WebhookQuery;
+  headers?: Record<string, string>;
+  body?: unknown;
+};
 
 export type WebhookOutcome =
   | {
@@ -25,8 +32,32 @@ export type WebhookOutcome =
 
 const normalizeGateway = (value: string): string => value.toUpperCase();
 
-const isPaymentGateway = (value: string): boolean =>
-  value === 'LIBELULA' || value === 'CUCU';
+const isPaymentGateway = (value: string): value is PaymentGatewayType =>
+  value === 'LIBELULA' || value === 'CUCU' || value === 'MERCADO_PAGO';
+
+const bodyRecord = (body: unknown): Record<string, unknown> =>
+  body && typeof body === 'object' && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : {};
+
+const getBodyValue = (request: WebhookRequest, ...keys: string[]): string | undefined => {
+  const body = bodyRecord(request.body);
+  for (const key of keys) {
+    const value = body[key];
+    if (value != null && typeof value !== 'object') return String(value);
+  }
+  return undefined;
+};
+
+const getTransactionId = (request: WebhookRequest): string | undefined => {
+  const data = bodyRecord(bodyRecord(request.body).data);
+  const candidate =
+    request.query.transaction_id ??
+    getBodyValue(request, 'transaction_id', 'transactionId') ??
+    (data.id == null ? undefined : String(data.id));
+
+  return candidate;
+};
 
 const reject = (status: number, code: string, message: string): WebhookOutcome => ({
   accepted: false,
@@ -169,20 +200,21 @@ export const processPaidOrder = async (
 
 export const handlePaymentWebhook = async (
   gatewayParam: string,
-  query: WebhookQuery
+  request: WebhookRequest
 ): Promise<WebhookOutcome> => {
   const gateway = normalizeGateway(gatewayParam);
   if (!isPaymentGateway(gateway)) {
     return reject(400, 'INVALID_GATEWAY', `Unknown payment gateway ${gatewayParam}`);
   }
 
-  const transactionId = query.transaction_id;
+  const { query } = request;
+  const transactionId = getTransactionId(request);
   if (!transactionId) {
     return reject(400, 'INVALID_WEBHOOK_PAYLOAD', 'transaction_id is required');
   }
 
   const order = await prisma.order.findFirst({
-    where: { gatewayTransactionId: transactionId },
+    where: { gatewayTransactionId: transactionId, paymentGateway: gateway },
     include: {
       tenant: { select: { active: true } },
       items: {
@@ -209,8 +241,8 @@ export const handlePaymentWebhook = async (
     };
   }
 
-  const invoiceId = query.invoice_id ?? null;
-  const invoiceUrl = query.invoice_url ?? null;
+  const invoiceId = query.invoice_id ?? getBodyValue(request, 'invoice_id', 'invoiceId') ?? null;
+  const invoiceUrl = query.invoice_url ?? getBodyValue(request, 'invoice_url', 'invoiceUrl') ?? null;
 
   const result = await processPaidOrder(order, invoiceId, invoiceUrl);
 

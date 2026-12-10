@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
+import { assertGatewayAllowed, getEffectiveTenantContext } from '@/modules/countries/country.service';
 import { PaymentContext } from './payment-context';
+import { getActivePaymentCredentials } from './payment-config.service';
 import { registerBuiltinStrategies } from './builtin-strategies';
 import type { OrderContext } from './payment-types';
 
@@ -122,10 +124,35 @@ export const initiateCheckout = async (
     );
   }
 
-  if (
-    order.gatewayStatus === 'initiated' &&
-    order.gatewayTransactionId
-  ) {
+  const { country } = await getEffectiveTenantContext(tenantId);
+  const activeConfig = await getActivePaymentCredentials(tenantId);
+
+  if (!activeConfig) {
+    throw new AppError(
+      'No active payment configuration for this tenant',
+      400,
+      'PAYMENT_NOT_CONFIGURED'
+    );
+  }
+
+  assertGatewayAllowed(country, activeConfig.gateway);
+
+  if (order.paymentGateway && order.paymentGateway !== activeConfig.gateway) {
+    throw new AppError(
+      'Order payment gateway does not match the active payment configuration',
+      400,
+      'PAYMENT_GATEWAY_MISMATCH'
+    );
+  }
+
+  if (order.gatewayStatus === 'initiated' && order.gatewayTransactionId) {
+    if (!order.paymentGateway) {
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { paymentGateway: activeConfig.gateway },
+      });
+    }
+
     return {
       orderId: order.id,
       customerEmail,
@@ -148,6 +175,7 @@ export const initiateCheckout = async (
     data: {
       customerEmail,
       customerNit: customerNit ?? order.customerNit,
+      paymentGateway: activeConfig.gateway,
       gatewayTransactionId: result.gatewayTransactionId,
       gatewayStatus: 'initiated',
       gatewayQrUrl: result.qrUrl ?? null,

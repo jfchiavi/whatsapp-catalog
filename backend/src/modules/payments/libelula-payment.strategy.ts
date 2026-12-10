@@ -81,7 +81,7 @@ export class LibelulaPaymentStrategy implements IPaymentStrategy {
     }
 
     const payload = {
-      appkey: config.appkey,
+      appkey: config.credentials.appkey,
       email_cliente: order.customerEmail,
       identificador_deuda: order.id,
       callback_url: getCallbackUrl(),
@@ -139,6 +139,7 @@ export class LibelulaPaymentStrategy implements IPaymentStrategy {
     return {
       processed: true,
       status: 'paid',
+      orderId: params.query.identificador_deuda,
       gatewayTransactionId: transactionId,
       invoiceId: params.query.invoice_id ?? null,
       invoiceUrl: params.query.invoice_url ?? null,
@@ -150,7 +151,7 @@ export class LibelulaPaymentStrategy implements IPaymentStrategy {
     range: PaymentQueryRange
   ): Promise<ReconciliationRecord[]> {
     const body = await postToLibelula(LIBELULA_QUERY_PAYMENTS_URL, {
-      appkey: config.appkey,
+      appkey: config.credentials.appkey,
       fecha_inicial: formatGatewayDate(range.from),
       fecha_final: formatGatewayDate(range.to),
     });
@@ -187,7 +188,7 @@ export class LibelulaPaymentStrategy implements IPaymentStrategy {
     identifier: string
   ): Promise<OrderPaymentStatus> {
     const body = await postToLibelula(LIBELULA_QUERY_DEBT_URL, {
-      appkey: config.appkey,
+      appkey: config.credentials.appkey,
       identificador: identifier,
     });
 

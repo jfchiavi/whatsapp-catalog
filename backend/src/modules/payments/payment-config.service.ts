@@ -2,12 +2,14 @@ import { BillingProviderType, PaymentGatewayType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { decryptSecret, encryptSecret, maskSecret } from '@/lib/crypto';
+import { assertGatewayAllowed } from '@/modules/countries/country.service';
 import type { BillingProviderCredentials, PaymentGatewayCredentials } from './payment-types';
 
 export type PaymentConfigView = {
   id: string;
   gateway: PaymentGatewayType;
   appkeyMasked: string;
+  credentialsMasked: Record<string, string>;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -25,6 +27,7 @@ export type BillingConfigView = {
 export type PaymentConfigInput = {
   gateway: PaymentGatewayType;
   appkey?: string;
+  credentials?: Record<string, string>;
   isActive: boolean;
 };
 
@@ -34,20 +37,51 @@ export type BillingConfigInput = {
   credentials?: Record<string, string>;
 };
 
-const maskCredentials = (encrypted: Record<string, unknown>): Record<string, string> => {
+const toStoredCredentials = (value: unknown): Record<string, string> => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+  );
+};
+
+const decryptCredentials = (value: unknown): Record<string, string> => {
+  const credentials: Record<string, string> = {};
+  for (const [key, encrypted] of Object.entries(toStoredCredentials(value))) {
+    credentials[key] = decryptSecret(encrypted);
+  }
+  return credentials;
+};
+
+const maskStoredCredentials = (value: unknown): Record<string, string> => {
   const masked: Record<string, string> = {};
-  for (const [key, value] of Object.entries(encrypted)) {
-    if (typeof value !== 'string') {
-      masked[key] = '****';
-      continue;
-    }
+  for (const [key, encrypted] of Object.entries(toStoredCredentials(value))) {
     try {
-      masked[key] = maskSecret(decryptSecret(value));
+      masked[key] = maskSecret(decryptSecret(encrypted));
     } catch {
       masked[key] = '****';
     }
   }
   return masked;
+};
+
+const toPaymentConfigView = (row: {
+  id: string;
+  gateway: PaymentGatewayType;
+  credentialsEncrypted: unknown;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): PaymentConfigView => {
+  const credentialsMasked = maskStoredCredentials(row.credentialsEncrypted);
+  return {
+    id: row.id,
+    gateway: row.gateway,
+    appkeyMasked: credentialsMasked.appkey ?? '',
+    credentialsMasked,
+    isActive: row.isActive,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
 };
 
 export const getPaymentConfigs = async (tenantId: string): Promise<PaymentConfigView[]> => {
@@ -56,29 +90,59 @@ export const getPaymentConfigs = async (tenantId: string): Promise<PaymentConfig
     orderBy: { gateway: 'asc' },
   });
 
-  return rows.map((row) => ({
-    id: row.id,
-    gateway: row.gateway,
-    appkeyMasked: maskSecret(decryptSecret(row.appkeyEncrypted)),
-    isActive: row.isActive,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }));
+  return rows.map(toPaymentConfigView);
 };
 
 export const savePaymentConfig = async (
   tenantId: string,
   input: PaymentConfigInput
 ): Promise<PaymentConfigView> => {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    include: { country: true },
+  });
+
+  if (!tenant) {
+    throw new AppError('Tenant not found', 404, 'TENANT_NOT_FOUND');
+  }
+
+  assertGatewayAllowed(tenant.country, input.gateway);
+
   const existing = await prisma.tenantPaymentConfig.findUnique({
     where: { tenantId_gateway: { tenantId, gateway: input.gateway } },
   });
 
-  if (!input.appkey && !existing) {
+  const inputCredentials = {
+    ...(input.credentials ?? {}),
+    ...(input.appkey ? { appkey: input.appkey } : {}),
+  };
+  const hasNewCredentials = Object.keys(inputCredentials).length > 0;
+
+  if (!hasNewCredentials && !existing) {
+    throw new AppError(
+      'credentials are required when creating a payment config',
+      400,
+      'CREDENTIALS_REQUIRED'
+    );
+  }
+
+  const existingCredentials = toStoredCredentials(existing?.credentialsEncrypted);
+
+  if (
+    (input.gateway === 'LIBELULA' || input.gateway === 'CUCU') &&
+    !inputCredentials.appkey &&
+    !existingCredentials.appkey
+  ) {
     throw new AppError('appkey is required when creating a payment config', 400, 'APPKEY_REQUIRED');
   }
 
-  const appkeyEncrypted = input.appkey ? encryptSecret(input.appkey) : existing!.appkeyEncrypted;
+  const encryptedInput = Object.fromEntries(
+    Object.entries(inputCredentials).map(([key, value]) => [key, encryptSecret(value)])
+  );
+  const credentialsEncrypted = {
+    ...existingCredentials,
+    ...encryptedInput,
+  };
 
   const row = await prisma.$transaction(async (tx) => {
     if (input.isActive) {
@@ -93,24 +157,17 @@ export const savePaymentConfig = async (
       create: {
         tenantId,
         gateway: input.gateway,
-        appkeyEncrypted,
+        credentialsEncrypted,
         isActive: input.isActive,
       },
       update: {
-        appkeyEncrypted,
+        credentialsEncrypted,
         isActive: input.isActive,
       },
     });
   });
 
-  return {
-    id: row.id,
-    gateway: row.gateway,
-    appkeyMasked: maskSecret(decryptSecret(row.appkeyEncrypted)),
-    isActive: row.isActive,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
+  return toPaymentConfigView(row);
 };
 
 export const getBillingConfigs = async (tenantId: string): Promise<BillingConfigView[]> => {
@@ -123,7 +180,7 @@ export const getBillingConfigs = async (tenantId: string): Promise<BillingConfig
     id: row.id,
     provider: row.provider,
     isEnabled: row.isEnabled,
-    credentialsMasked: maskCredentials(row.credentialsEncrypted as Record<string, unknown>),
+    credentialsMasked: maskStoredCredentials(row.credentialsEncrypted),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }));
@@ -170,7 +227,7 @@ export const saveBillingConfig = async (
     id: row.id,
     provider: row.provider,
     isEnabled: row.isEnabled,
-    credentialsMasked: maskCredentials(row.credentialsEncrypted as Record<string, unknown>),
+    credentialsMasked: maskStoredCredentials(row.credentialsEncrypted),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -186,7 +243,7 @@ export const getActivePaymentCredentials = async (
 
   if (!row) return null;
 
-  return { gateway: row.gateway, appkey: decryptSecret(row.appkeyEncrypted) };
+  return { gateway: row.gateway, credentials: decryptCredentials(row.credentialsEncrypted) };
 };
 
 export const getActiveBillingCredentials = async (
@@ -200,10 +257,8 @@ export const getActiveBillingCredentials = async (
   if (!row) return null;
 
   const credentials: Record<string, string> = {};
-  for (const [key, value] of Object.entries(row.credentialsEncrypted as Record<string, unknown>)) {
-    if (typeof value === 'string') {
-      credentials[key] = decryptSecret(value);
-    }
+  for (const [key, value] of Object.entries(toStoredCredentials(row.credentialsEncrypted))) {
+    credentials[key] = decryptSecret(value);
   }
 
   return { provider: row.provider, credentials };

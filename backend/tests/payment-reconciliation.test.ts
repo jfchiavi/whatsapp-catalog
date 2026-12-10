@@ -43,7 +43,7 @@ class FakeReconciliationStrategy implements IPaymentStrategy {
     config: PaymentGatewayCredentials,
     range: PaymentQueryRange
   ): Promise<ReconciliationRecord[]> {
-    this.appkeysRequested.push(config.appkey);
+    this.appkeysRequested.push(config.credentials.appkey);
     this.lastRange = range;
     if (this.failWith) throw this.failWith;
 
@@ -76,7 +76,7 @@ class FakeReconciliationStrategy implements IPaymentStrategy {
     config: PaymentGatewayCredentials,
     identifier: string
   ): Promise<OrderPaymentStatus> {
-    this.appkeysRequested.push(config.appkey);
+    this.appkeysRequested.push(config.credentials.appkey);
     if (this.failWith) throw this.failWith;
     return (
       this.payStatus.get(identifier) ?? { paid: false, paidAt: null, total: null }

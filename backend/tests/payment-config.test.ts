@@ -23,6 +23,7 @@ describe('Payment and billing config', () => {
   const suffix = Date.now().toString();
   const tenantAId = `test-paycfg-a-${suffix}`;
   const tenantBId = `test-paycfg-b-${suffix}`;
+  const tenantArId = `test-paycfg-ar-${suffix}`;
   const appkey = `appkey-secret-${suffix}`;
 
   beforeAll(async () => {
@@ -30,14 +31,19 @@ describe('Payment and billing config', () => {
       data: [
         { id: tenantAId, name: 'PayCfg Tenant A', slug: `paycfg-a-${suffix}`, countryCode: 'BO' },
         { id: tenantBId, name: 'PayCfg Tenant B', slug: `paycfg-b-${suffix}`, countryCode: 'BO' },
+        { id: tenantArId, name: 'PayCfg Tenant AR', slug: `paycfg-ar-${suffix}`, countryCode: 'AR' },
       ],
     });
   });
 
   afterAll(async () => {
-    await prisma.tenantPaymentConfig.deleteMany({ where: { tenantId: { in: [tenantAId, tenantBId] } } });
-    await prisma.tenantBillingConfig.deleteMany({ where: { tenantId: { in: [tenantAId, tenantBId] } } });
-    await prisma.tenant.deleteMany({ where: { id: { in: [tenantAId, tenantBId] } } });
+    await prisma.tenantPaymentConfig.deleteMany({
+      where: { tenantId: { in: [tenantAId, tenantBId, tenantArId] } },
+    });
+    await prisma.tenantBillingConfig.deleteMany({
+      where: { tenantId: { in: [tenantAId, tenantBId, tenantArId] } },
+    });
+    await prisma.tenant.deleteMany({ where: { id: { in: [tenantAId, tenantBId, tenantArId] } } });
     await prisma.$disconnect();
   });
 
@@ -84,14 +90,16 @@ describe('Payment and billing config', () => {
       const saved = await savePaymentConfig(tenantAId, { gateway: 'LIBELULA', appkey, isActive: true });
 
       expect(saved.appkeyMasked).toBe(maskSecret(appkey));
+      expect(saved.credentialsMasked.appkey).toBe(maskSecret(appkey));
       expect(saved.appkeyMasked).not.toContain(appkey);
 
       const row = await prisma.tenantPaymentConfig.findUnique({
         where: { tenantId_gateway: { tenantId: tenantAId, gateway: 'LIBELULA' } },
       });
       expect(row).toBeTruthy();
-      expect(row!.appkeyEncrypted).not.toContain(appkey);
-      expect(decryptSecret(row!.appkeyEncrypted)).toBe(appkey);
+      const stored = row!.credentialsEncrypted as Record<string, string>;
+      expect(stored.appkey).not.toContain(appkey);
+      expect(decryptSecret(stored.appkey)).toBe(appkey);
     });
 
     it('enforces uniqueness per (tenantId, gateway) via upsert', async () => {
@@ -101,13 +109,58 @@ describe('Payment and billing config', () => {
         where: { tenantId: tenantAId, gateway: 'LIBELULA' },
       });
       expect(rows).toHaveLength(1);
-      expect(decryptSecret(rows[0].appkeyEncrypted)).toBe(`${appkey}-updated`);
+      const stored = rows[0].credentialsEncrypted as Record<string, string>;
+      expect(decryptSecret(stored.appkey)).toBe(`${appkey}-updated`);
     });
 
     it('requires an appkey when the config does not exist yet', async () => {
       await expect(
         savePaymentConfig(tenantBId, { gateway: 'LIBELULA', isActive: true })
       ).rejects.toThrow(AppError);
+
+      await expect(
+        savePaymentConfig(tenantBId, {
+          gateway: 'LIBELULA',
+          credentials: { other: 'value-without-appkey' },
+          isActive: true,
+        })
+      ).rejects.toMatchObject({ code: 'APPKEY_REQUIRED' });
+    });
+
+    it('stores gateway-specific credentials for a country that supports them', async () => {
+      const accessToken = `mp-access-${suffix}`;
+      const saved = await savePaymentConfig(tenantArId, {
+        gateway: 'MERCADO_PAGO',
+        credentials: { accessToken },
+        isActive: true,
+      });
+
+      expect(saved.credentialsMasked.accessToken).toBe(maskSecret(accessToken));
+      expect(saved.appkeyMasked).toBe('');
+
+      const row = await prisma.tenantPaymentConfig.findUnique({
+        where: { tenantId_gateway: { tenantId: tenantArId, gateway: 'MERCADO_PAGO' } },
+      });
+      const stored = row!.credentialsEncrypted as Record<string, string>;
+      expect(decryptSecret(stored.accessToken)).toBe(accessToken);
+    });
+
+    it('rejects gateways that are not supported by the tenant country', async () => {
+      await expect(
+        savePaymentConfig(tenantAId, {
+          gateway: 'MERCADO_PAGO',
+          credentials: { accessToken: `bo-mp-${suffix}` },
+          isActive: true,
+        })
+      ).rejects.toMatchObject({ code: 'PAYMENT_GATEWAY_NOT_SUPPORTED' });
+
+      await expect(
+        savePaymentConfig(tenantArId, {
+          gateway: 'LIBELULA',
+          appkey: `ar-libelula-${suffix}`,
+          isActive: true,
+        })
+      ).rejects.toMatchObject({ code: 'PAYMENT_GATEWAY_NOT_SUPPORTED' });
     });
 
     it('keeps only one active payment config per tenant', async () => {
@@ -141,7 +194,8 @@ describe('Payment and billing config', () => {
 
       const rowsB = await prisma.tenantPaymentConfig.findMany({ where: { tenantId: tenantBId } });
       expect(rowsB).toHaveLength(1);
-      expect(decryptSecret(rowsB[0].appkeyEncrypted)).toBe(`b-${appkey}-other`);
+      const storedB = rowsB[0].credentialsEncrypted as Record<string, string>;
+      expect(decryptSecret(storedB.appkey)).toBe(`b-${appkey}-other`);
     });
   });
 

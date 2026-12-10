@@ -16,7 +16,11 @@ import {
   type IBillingStrategy,
   type IPaymentStrategy,
 } from '../src/modules/payments/payment-strategy';
-import type { OrderContext } from '../src/modules/payments/payment-types';
+import type {
+  OrderContext,
+  PaymentGatewayCredentials,
+  WebhookParams,
+} from '../src/modules/payments/payment-types';
 
 class FakePaymentStrategy implements IPaymentStrategy {
   createPaymentCalls: Array<{ order: OrderContext; appkey: string }> = [];
@@ -24,8 +28,8 @@ class FakePaymentStrategy implements IPaymentStrategy {
 
   constructor(private readonly suffix: string) {}
 
-  async createPayment(order: OrderContext, config: { gateway: string; appkey: string }) {
-    this.createPaymentCalls.push({ order, appkey: config.appkey });
+  async createPayment(order: OrderContext, config: PaymentGatewayCredentials) {
+    this.createPaymentCalls.push({ order, appkey: config.credentials.appkey });
     return {
       gatewayTransactionId: `tx-${this.suffix}-${order.id}`,
       qrUrl: `https://qr.test/${this.suffix}/${order.id}`,
@@ -34,13 +38,10 @@ class FakePaymentStrategy implements IPaymentStrategy {
     };
   }
 
-  async processWebhook(
-    params: { query: Record<string, string> },
-    config: { gateway: string; appkey: string }
-  ) {
+  async processWebhook(params: WebhookParams, config: PaymentGatewayCredentials) {
     this.webhookCalls.push({
       transactionId: params.query.transaction_id,
-      appkey: config.appkey,
+      appkey: config.credentials.appkey,
     });
     return {
       processed: true,
@@ -217,7 +218,10 @@ describe('Payment and billing strategies', () => {
 
   it('loads only decrypted credentials scoped to the tenant', async () => {
     const paymentConfig = await getActivePaymentCredentials(tenantAId);
-    expect(paymentConfig).toEqual({ gateway: 'LIBELULA', appkey: libelulaAppkey });
+    expect(paymentConfig).toEqual({
+      gateway: 'LIBELULA',
+      credentials: { appkey: libelulaAppkey },
+    });
 
     const billingConfig = await getActiveBillingCredentials(tenantAId);
     expect(billingConfig).toEqual({ provider: 'FACTELEC', credentials: { apiToken: factelecToken } });

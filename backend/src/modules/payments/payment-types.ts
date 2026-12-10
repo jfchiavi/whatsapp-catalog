@@ -22,7 +22,7 @@ export type OrderContext = {
 
 export type PaymentGatewayCredentials = {
   gateway: PaymentGatewayType;
-  appkey: string;
+  credentials: Record<string, string>;
 };
 
 export type BillingProviderCredentials = {
@@ -40,13 +40,15 @@ export type CreatePaymentResult = {
 };
 
 export type WebhookParams = {
-  query: Record<string, string>;
+  query: Record<string, string | undefined>;
   headers?: Record<string, string>;
+  body?: unknown;
 };
 
 export type WebhookProcessResult = {
   processed: boolean;
   status: GatewayPaymentStatus;
+  orderId?: string;
   gatewayTransactionId?: string;
   invoiceId?: string | null;
   invoiceUrl?: string | null;
