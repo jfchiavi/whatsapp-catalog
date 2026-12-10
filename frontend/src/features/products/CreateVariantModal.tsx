@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { CreateVariantInput } from '@/types/product';
+import { withArcaVatRate } from '@/utils/taxMetadata';
 
 export function CreateVariantModal({
   productName,
@@ -17,6 +18,8 @@ export function CreateVariantModal({
     codigoProductoSin: '',
     attributes: {},
   });
+
+  const [vatRate, setVatRate] = useState('');
 
   const [attrKey, setAttrKey] = useState('');
   const [attrValue, setAttrValue] = useState('');
@@ -72,6 +75,17 @@ export function CreateVariantModal({
           onChange={(e) => setForm({ ...form, codigoProductoSin: e.target.value || null })}
         />
 
+        <input
+          type="number"
+          step="0.5"
+          min="0"
+          max="27"
+          placeholder="IVA ARCA % (responsable inscripto, opcional)"
+          className="w-full border rounded p-2"
+          value={vatRate}
+          onChange={(e) => setVatRate(e.target.value)}
+        />
+
         <div className="space-y-2">
           <span className="text-sm font-medium">Atributos</span>
           {Object.entries(form.attributes ?? {}).map(([key, value]) => (
@@ -113,7 +127,7 @@ export function CreateVariantModal({
             Cancelar
           </button>
           <button
-            onClick={() => onSubmit(form)}
+            onClick={() => onSubmit({ ...form, taxMetadata: withArcaVatRate(undefined, vatRate) })}
             disabled={!form.sku || form.price <= 0}
             className="px-4 py-2 bg-black text-white rounded disabled:opacity-50"
           >

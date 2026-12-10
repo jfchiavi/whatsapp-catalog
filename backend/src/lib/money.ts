@@ -37,6 +37,16 @@ export const roundMoney = (value: number, currencyCode = 'BOB'): number => {
   return Math.round((value + Number.EPSILON) * factor) / factor;
 };
 
+/**
+ * Convierte un importe decimal a unidades menores (centavos), el formato que
+ * exigen las APIs fiscales como ARCA.
+ */
+export const toMinorUnits = (value: number, currencyCode = 'ARS'): number => {
+  const factor = 10 ** getCurrencyDecimals(currencyCode);
+  const safe = Number.isFinite(value) ? value : 0;
+  return Math.round(safe * factor + Number.EPSILON);
+};
+
 export const formatMoney = (
   value: number,
   options: {

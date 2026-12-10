@@ -1,6 +1,11 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/auth.store";
-import { useOrder, useUpdateOrderStatus, useConfirmOrder } from "../../hooks/useCart";
+import {
+  useOrder,
+  useUpdateOrderStatus,
+  useConfirmOrder,
+  useRetryOrderBilling,
+} from "../../hooks/useCart";
 import { useSyncPayment } from "@/hooks/usePayments";
 import { useMoney } from "@/hooks/useMoney";
 import { RoleBasedRender } from "@/components/dashboard/auth/RoleBasedRender";
@@ -17,6 +22,7 @@ export default function OrderDetailPage() {
   const updateStatus = useUpdateOrderStatus();
   const confirmOrderMutation = useConfirmOrder();
   const syncPayment = useSyncPayment();
+  const retryBilling = useRetryOrderBilling();
 
   const gatewayBadge = (gatewayStatus: string) => {
     const styles: Record<string, string> = {
@@ -203,6 +209,24 @@ export default function OrderDetailPage() {
                 </button>
               )}
             </RoleBasedRender>
+            <RoleBasedRender permission="sales">
+              {order.gatewayStatus === "paid" && !order.billingInvoiceId && (
+                <button
+                  onClick={() =>
+                    retryBilling.mutate({ tenantId, orderId: order.id })
+                  }
+                  disabled={retryBilling.isPending}
+                  className="px-4 py-2 bg-emerald-100 text-emerald-700 rounded hover:bg-emerald-200 disabled:opacity-50"
+                >
+                  {retryBilling.isPending ? "Emitiendo..." : "Emitir factura"}
+                </button>
+              )}
+            </RoleBasedRender>
+            {retryBilling.isError && retryBilling.variables?.orderId === order.id && (
+              <p className="w-full text-sm text-red-600">
+                No se pudo emitir la factura. Revisá la configuración de facturación del tenant.
+              </p>
+            )}
             {order.billingInvoiceUrl && (
               <a
                 href={order.billingInvoiceUrl}

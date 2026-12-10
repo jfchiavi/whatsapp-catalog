@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const paymentGatewaySchema = z.enum(['LIBELULA', 'CUCU', 'MERCADO_PAGO']);
 
-export const billingProviderSchema = z.enum(['FACTELEC', 'LIBELULA_NATIVE']);
+export const billingProviderSchema = z.enum(['FACTELEC', 'LIBELULA_NATIVE', 'ARCA']);
 
 export const paymentConfigInputSchema = z.object({
   gateway: paymentGatewaySchema,
@@ -19,10 +19,11 @@ export const paymentConfigInputSchema = z.object({
 export const billingConfigInputSchema = z.object({
   provider: billingProviderSchema,
   isEnabled: z.boolean(),
+  // ARCA guarda certificado y clave privada PEM, más largos que una appkey.
   credentials: z
     .record(
       z.string().min(1).max(64),
-      z.string().min(1).max(2048)
+      z.string().min(1).max(8192)
     )
     .refine((value) => Object.keys(value).length <= 20, {
       message: 'Too many credential entries',

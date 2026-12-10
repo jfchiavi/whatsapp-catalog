@@ -377,4 +377,35 @@ describe('Payment webhook', () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('falls back to taxMetadata.factelec.codigoProductoSin', async () => {
+    const strategy = new FactElecBillingStrategy();
+
+    const result = await strategy.emitInvoice(
+      {
+        id: 'order-tax-metadata',
+        tenantId: tenantAId,
+        totalSnapshot: 100,
+        customerName: 'Cliente',
+        customerPhone: '70000000',
+        customerEmail: 'a@b.com',
+        customerNit,
+        lines: [
+          {
+            sku: 'SKU-1',
+            description: 'Prod',
+            quantity: 1,
+            unitPrice: 100,
+            codigoProductoSin: null,
+            taxMetadata: { factelec: { codigoProductoSin: '83141' } },
+          },
+        ],
+      },
+      { provider: 'FACTELEC', credentials: { apiToken } }
+    );
+
+    expect(result.invoiceId).toBe(`CUF-${suffix}`);
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(payload.detalles[0].codigoProductoSin).toBe('83141');
+  });
 });

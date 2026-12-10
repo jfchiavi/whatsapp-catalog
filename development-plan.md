@@ -930,32 +930,92 @@ Exponer `compratienda.com`, `compratienda.com/:countrySlug`, `compratienda.com/:
 
 ## Slice 17: Facturación AR (fase 2)
 
-> Fuente: plan multi-país aprobado. Se activa cuando se defina el proveedor.
+> Fuente: plan multi-país aprobado + relevamiento de LaPyme/facturas (SDK npm `facturas` para ARCA).
+> Proveedor definido tras el relevamiento: SDK `facturas` v0.28.1 (facturación directa con ARCA, sin proxy).
 
 ### Objetivo
 
-Emitir comprobantes electrónicos de Argentina sin afectar FactElec de Bolivia.
+Emitir comprobantes electrónicos de Argentina con el SDK `facturas` (ARCA/AFIP) sin afectar FactElec de Bolivia. Fase 1: caso típico de la tienda (facturas B/C a consumidor final).
+
+### Relevamiento: LaPyme/facturas
+
+**Veredicto: integrable.** SDK TypeScript publicado en npm como `facturas` (v0.28.1, licencia Apache-2.0, pre-1.0) que conecta directo con ARCA vía WSAA/WSFE (SOAP), sin proxy ni servicio alojado; la clave privada nunca sale del servidor. Expone una API en TS estricto: `issue()`, `preview()`, `recover()`, `issueCreditNote()`, `issueDebitNote()` y `padron`. Docs en `facturas-sdk.dev`; CLI `npx facturas init/cert/check/issue`.
+
+**Encaje con nuestra arquitectura:** `IBillingStrategy.emitInvoice(order, config) → {invoiceId, invoiceUrl}` mapea directo al resultado `authorized` del SDK: `voucher.cae`/`number` → `billingInvoiceId` y `voucher.qr` → `billingInvoiceUrl`.
+
+**Multitenant:** `createArcaClient({ taxId, certificatePem, privateKeyPem, environment, store })` acepta campos explícitos con prioridad sobre las env `ARCA_*`, así que las credenciales van por tenant en `TenantBillingConfig.credentialsEncrypted` (ya cifrada con AES-256-GCM) y no hacen falta variables de entorno globales.
+
+**Requisitos por tenant de Argentina:**
+
+| Requisito | Detalle |
+|---|---|
+| CUIT (11 dígitos) | `taxId` del emisor |
+| Certificado PEM + clave privada PEM (RSA 2048) | Generados con `npx facturas init`; el certificado lo emite ARCA/WSASS **manualmente** (en homologación no hay descarga, se pega el PEM) |
+| Autorización del certificado al servicio `wsfe` | En WSASS (homologación) o Administración de Relaciones (producción) |
+| Punto de venta habilitado para Web Services | `RECE para aplicativo y Web Services` (RI), `Factura Electrónica – Monotributo – Web Services` o `Exento en IVA – Web Services` |
+| Entorno | `test` (homologación) o `production` |
+| Condición fiscal del emisor | `monotributo` \| `responsable_inscripto` \| `exento` (deriva la clase del comprobante A/B/C) |
+
+**Riesgos y decisiones derivados:**
+
+- El SDK es **solo ESM y requiere Node ≥ 22**: el despliegue correrá Node ≥ 22; subir `@types/node` de `^20` a `^22` en `backend/package.json`.
+- **Pre-1.0** (0.28.1): fijar versión exacta de `facturas` y leer el changelog antes de cada actualización.
+- Importes del SDK en **centavos**: convertir desde las utilidades `money` (decimales ARS).
+- **ARCA no tiene webhook**: la orquestación es post-confirmación de pago, igual que FactElec (llamada + reintentos + `AuditLog(BILLING_FAILED)`), no un webhook entrante.
+- `createPostgresStore` aporta idempotencia (`idempotencyKey = order.id`) y caché de tickets WSAA en Postgres; obliga a tratar los 4 resultados del SDK: `authorized`, `rejected`, `indeterminate` y `conflict`.
+
+**Fuera de alcance de esta fase (pendiente):** factura A con consulta al Padrón (`padron` para condición IVA del receptor), notas de crédito/débito y Factura E.
+
+### Decisiones de contrato
+
+- Credenciales AR por tenant cifradas en `TenantBillingConfig.credentialsEncrypted`: `taxId`, `certificatePem`, `privateKeyPem`, `environment`, `salesPoint`, `issuer`.
+- Emisión con `idempotencyKey = order.id` + `createPostgresStore`; los 4 resultados del SDK se tratan (no solo `authorized`).
+- Importes convertidos a centavos antes de llamar al SDK.
+- `Country.supportedBillingProviders` de AR agrega `ARCA`; BO sigue con `FACTELEC`/`LIBELULA_NATIVE` sin cambios.
 
 ### Checks de implementación
 
-- [ ] Generalizar `Variant.codigoProductoSin` a `taxMetadata`/código fiscal por proveedor manteniendo compatibilidad.
-- [ ] Nuevo `BillingProviderType` y `IBillingStrategy` para AR.
-- [ ] `Country.supportedBillingProviders` y validación en config.
-- [ ] Datos fiscales del tenant (CUIT, punto de venta, IVA) cifrados.
-- [ ] Webhook/orquestación de facturación AR con reintentos auditados.
+#### Schema
+- [x] Agregar `ARCA` al enum `BillingProviderType` y a `Country.supportedBillingProviders` de AR (migraciones `20261110000400_add_arca_billing_provider` + `20261110000401_add_arca_billing_data`; nunca `db push`). El enum se separó en su propia migración porque PostgreSQL exige commitear el valor antes de usarlo en un `UPDATE`.
+- [x] Generalizar `Variant.codigoProductoSin` a `taxMetadata`/código fiscal por proveedor manteniendo compatibilidad con FactElec: nueva columna `Variant.taxMetadata Json` con backfill `{ factelec: { codigoProductoSin } }`, columna legada conservada y FactElec con fallback.
+
+#### Backend
+- [x] Dependencia `facturas` fijada a versión exacta (`0.28.1`) + `@types/node ^22`; runtime local Node `v22.15.1` (el despliegue correrá Node ≥ 22).
+- [x] `ArcaBillingStrategy implements IBillingStrategy` con `createArcaClient` por tenant (credenciales descifradas), `createPostgresStore` sobre `arca_store` (`src/lib/arca-store.ts`, adaptador Prisma) e idempotencia por `order.id`.
+- [x] Mapeo de resultados: `authorized` → `billingInvoiceId` (CAE) / `billingInvoiceUrl` (QR); `rejected`/`indeterminate`/`conflict` → `BILLING_GATEWAY_ERROR`/`BILLING_INDETERMINATE`/`BILLING_CONFLICT` sin credenciales en logs + `AuditLog(BILLING_FAILED)`.
+- [x] Registro en `builtin-strategies.ts`; `FACTELEC`/`LIBELULA_NATIVE` de BO sin cambios.
+- [x] Validación de config de facturación AR en `assertBillingAllowed` (guardado por país) y en la UI de configuración (`taxId`, `certificatePem`, `privateKeyPem`, `environment`, `salesPoint`, `issuer`), con fusión de credenciales para que un campo en blanco conserve el valor guardado.
+- [x] Conversión de importes a centavos (utilidad `money.toMinorUnits`).
+- [x] Orquestación de facturación AR post-confirmación con reintentos auditados: `POST /api/orders/:id/billing/retry` (`retryOrderBilling`, tenant del JWT, permiso `sales`, idempotente por `order.id`) + botón "Emitir factura" en el detalle de pedido.
+
+#### Tests
+- [x] Tests con SDK mockeado (`tests/arca-billing.test.ts`, 21 pruebas): input fiscal validado con `preview()` real del SDK (clase C/B y totales en centavos), credenciales inválidas, vatRate obligatorio para RI, moneda distinta de ARS, emisión autorizada, idempotencia, los 4 resultados, store en Postgres real, aislamiento BO/AR de proveedores, emisión vía `BillingContext` y retry (servicio + ruta autenticada).
+
+### Verificación ejecutada
+
+- `npx vitest run` en backend: 22 archivos, 199 pruebas pasan (incluye las 21 del slice).
+- `npx tsc --noEmit` backend y frontend sin errores; `npm run build` de Next.js compila con el SDK ESM `facturas` y `npm run build` de frontend (Vite) correcto.
+- ESLint focalizado de los archivos nuevos/modificados (backend y frontend) sin errores.
+- `npx prisma migrate status`: 16 migraciones, base sincronizada; `npx prisma migrate diff --from-url ... --to-schema-datamodel` sin diferencias (el store `arca_store` se declaró como modelo `ArcaStore` para que el diff quede limpio).
 
 ### Checks de validación manual
 
-- [ ] Emitir una factura AR sandbox sin romper FactElec BO.
-- [ ] La orden guarda `billingInvoiceId`/`billingInvoiceUrl` de AR.
+- [ ] Emitir una factura AR en homologación (`npx facturas init/check` + punto de venta) sin romper FactElec BO.
+- [ ] La orden guarda `billingInvoiceId` (CAE) y `billingInvoiceUrl` (QR) de AR.
+- [ ] Reintentar la emisión y confirmar que no se duplica el comprobante.
+
+### Fuera de alcance pendiente
+
+- [ ] Factura A con consulta al Padrón (condición IVA del receptor).
+- [ ] Notas de crédito/débito y Factura E.
 
 ---
 
 ## Transversal: pruebas y compatibilidad multi-país
 
-- [ ] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago y routing.
-- [ ] `npx tsc --noEmit`, `npm run build` backend/frontend y ESLint focalizado.
-- [ ] `npx prisma migrate status` y `prisma migrate diff` vacío.
+- [x] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago, routing y facturación AR (199 pruebas backend).
+- [x] `npx tsc --noEmit`, `npm run build` backend/frontend y ESLint focalizado.
+- [x] `npx prisma migrate status` y `prisma migrate diff` vacío.
 - [ ] Actualizar `AGENTS.md` con reglas de país/moneda.
 - [ ] Smoke en Docker con un tenant BO y uno AR.
 
@@ -987,8 +1047,10 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Slice 14 completo (generalización de credenciales de pago + validación por país; credenciales genéricas cifradas, `Order.paymentGateway`, webhook GET/POST, UI de configuración y backend 161 tests; validación manual pendiente)
 - [x] Slice 15 completo (MercadoPago Checkout Pro: preferencia, link de pago sin QR, webhook firmado, confirmación idempotente y 6 tests; conciliación MercadoPago opcional pendiente y validación manual pendiente)
 - [x] Slice 16 completo (portada raíz por país y routing: marketplace filtrado por país, `PlatformHome`, rutas `/:countrySlug/:tenantSlug`, redirect de `/t/:slug`, validación de país 404, tenant del contexto validado y 10 tests; validación manual pendiente)
-- [ ] Slice 17 pendiente (facturación AR fase 2)
-- [ ] Próximo slice activo: Slice 17 (facturación AR fase 2). Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago (Slices 8–11 y 15), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–15) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Slice 16 completado — marketplace filtrado por `country` solo con tenants activos, `GET /api/countries` con conteos, `PlatformHome` y `Marketplace` por país, rutas `/:countrySlug`, `/:countrySlug/:tenantSlug`, `.../catalogo` y `.../product/:id`, redirect legacy `/t/:tenantSlug`, `TenantProvider` validando país en `/tenant/[slug]/config`, links de Header/tarjetas/secciones con país y flujo público resolviendo el tenant desde el contexto validado (JWT o `X-Tenant-ID`) en vez del body. Backend 177 tests, builds backend/frontend, `tsc` y ESLint focalizado OK.
+- [x] Slice 17 completo (facturación AR fase 2 con el SDK `facturas`/ARCA: enum `ARCA`, `Variant.taxMetadata`, `ArcaBillingStrategy`, store Postgres con idempotencia por orden, config por país en API + UI, retry de facturación y 21 tests; validación manual en homologación pendiente). Alcance fase 1: facturas B/C a consumidor final; factura A con Padrón, notas de crédito/débito y Factura E quedan pendientes.
+- [ ] Próximo trabajo activo: sin slice nuevo en el plan — quedan el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Slice 17 completado — SDK `facturas` 0.28.1 (ESM, Node ≥ 22) integrado como `ArcaBillingStrategy` con credenciales AR cifradas por tenant, input fiscal validado con `preview()` real, importes en centavos, store `arca_store` en Postgres para idempotencia/tickets WSAA, mapeo de los 4 resultados de ARCA, `assertBillingAllowed` por país, UI de facturación en configuración, `taxMetadata` de variante con `vatRate` para RI, retry `POST /api/orders/:id/billing/retry` + botón en el detalle de pedido. Backend 199 tests, builds backend/frontend, `tsc`, ESLint focalizado y `migrate diff` OK.
+- [x] Última actualización anterior: relevamiento de LaPyme/facturas — proveedor, integración multitenant, requisitos por tenant AR y riesgos registrados en el plan.
+- [x] Última actualización de código (Slice 16): marketplace filtrado por `country` solo con tenants activos, `GET /api/countries` con conteos, `PlatformHome` y `Marketplace` por país, rutas `/:countrySlug`, `/:countrySlug/:tenantSlug`, `.../catalogo` y `.../product/:id`, redirect legacy `/t/:tenantSlug`, `TenantProvider` validando país en `/tenant/[slug]/config`, links de Header/tarjetas/secciones con país y flujo público resolviendo el tenant desde el contexto validado (JWT o `X-Tenant-ID`) en vez del body. Backend 177 tests, builds backend/frontend, `tsc` y ESLint focalizado OK.
 
 Cuando el usuario solicite **"Actualizar progreso"**, comparar este checklist con el código actual y con la evidencia proporcionada. Cuando solicite **"Continuar con el Slice #"**, trabajar únicamente en ese slice, mantener los contratos anteriores y actualizar esta sección al terminar.

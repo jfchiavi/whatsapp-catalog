@@ -2,6 +2,10 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { AppError } from '@/lib/errors';
 
+/** `null` de Prisma para Json nullable; `undefined` deja el valor sin tocar. */
+const jsonOrNull = (value: Prisma.InputJsonValue | null | undefined) =>
+  value === null ? Prisma.DbNull : value;
+
 export const getVariantsByProduct = async (productId: string, tenantId: string) => {
   const product = await prisma.product.findFirst({
     where: { id: productId, tenantId },
@@ -29,6 +33,7 @@ export const createVariant = async (data: {
   price: number;
   cost: number;
   codigoProductoSin?: string | null;
+  taxMetadata?: Prisma.InputJsonValue | null;
   attributes?: Prisma.InputJsonValue;
   tenantId: string;
 }) => {
@@ -55,6 +60,7 @@ export const createVariant = async (data: {
       price: data.price,
       cost: data.cost,
       codigoProductoSin: data.codigoProductoSin ?? null,
+      taxMetadata: jsonOrNull(data.taxMetadata),
       attributes: data.attributes ?? ({} as Prisma.InputJsonValue),
       tenantId: data.tenantId,
     },
@@ -69,6 +75,7 @@ export const updateVariant = async (
     price: number;
     cost: number;
     codigoProductoSin: string | null;
+    taxMetadata?: Prisma.InputJsonValue | null;
     attributes: Prisma.InputJsonValue;
   }>
 ) => {
@@ -97,6 +104,7 @@ export const updateVariant = async (
       price: data.price,
       cost: data.cost,
       codigoProductoSin: data.codigoProductoSin,
+      taxMetadata: jsonOrNull(data.taxMetadata),
       attributes: data.attributes,
     },
   });

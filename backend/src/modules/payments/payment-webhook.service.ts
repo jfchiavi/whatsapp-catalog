@@ -5,7 +5,7 @@ import { logAction } from '@/modules/audit/audit.service';
 import { confirmOrder } from '@/modules/orders/order.service';
 import { BillingContext, PaymentContext } from './payment-context';
 import { registerBuiltinStrategies } from './builtin-strategies';
-import type { OrderContext } from './payment-types';
+import { toOrderContext, type WebhookOrder } from './order-context';
 
 export type WebhookQuery = Record<string, string | undefined>;
 
@@ -72,45 +72,7 @@ const reject = (status: number, code: string, message: string): WebhookOutcome =
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-export type WebhookOrder = {
-  id: string;
-  tenantId: string;
-  status: string;
-  gatewayStatus: string | null;
-  totalSnapshot: number;
-  currencyCode: string;
-  customerName: string;
-  customerPhone: string;
-  customerEmail: string | null;
-  customerNit: string | null;
-  representativeId: string | null;
-  items: Array<{
-    skuSnapshot: string;
-    quantity: number;
-    unitPriceSnapshot: number;
-    variant: { codigoProductoSin: string | null; product: { name: string } };
-  }>;
-};
-
-const toOrderContext = (order: WebhookOrder): OrderContext => ({
-  id: order.id,
-  tenantId: order.tenantId,
-  totalSnapshot: order.totalSnapshot,
-  currencyCode: order.currencyCode,
-  customerName: order.customerName,
-  customerPhone: order.customerPhone,
-  customerEmail: order.customerEmail,
-  customerNit: order.customerNit,
-  lines: order.items.map((item) => ({
-    sku: item.skuSnapshot,
-    description: `${item.variant.product.name} (${item.skuSnapshot})`,
-    quantity: item.quantity,
-    unitPrice: item.unitPriceSnapshot,
-    codigoProductoSin: item.variant.codigoProductoSin,
-  })),
-});
-
-const logWebhookFailure = async (
+export const logWebhookFailure = async (
   action: 'CONFIRM_FAILED' | 'BILLING_FAILED',
   tenantId: string,
   orderId: string,
@@ -241,7 +203,15 @@ const handleMercadoPagoWebhook = async (request: WebhookRequest): Promise<Webhoo
     include: {
       tenant: { select: { active: true } },
       items: {
-        include: { variant: { include: { product: { select: { name: true } } } } },
+        include: {
+          variant: {
+            select: {
+              codigoProductoSin: true,
+              taxMetadata: true,
+              product: { select: { name: true } },
+            },
+          },
+        },
       },
     },
   });
@@ -299,7 +269,15 @@ export const handlePaymentWebhook = async (
     include: {
       tenant: { select: { active: true } },
       items: {
-        include: { variant: { include: { product: { select: { name: true } } } } },
+        include: {
+          variant: {
+            select: {
+              codigoProductoSin: true,
+              taxMetadata: true,
+              product: { select: { name: true } },
+            },
+          },
+        },
       },
     },
   });

@@ -4,6 +4,7 @@ import type {
   BillingProviderCredentials,
   EmitInvoiceResult,
   OrderContext,
+  OrderContextLine,
 } from './payment-types';
 
 const FACTELEC_INVOICE_URL = 'https://api.factelec-api.com/api/v1/facturas';
@@ -20,6 +21,24 @@ type FactElecResponse = {
 };
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/**
+ * Código SIN del producto para FactElec. La columna legada
+ * `Variant.codigoProductoSin` sigue siendo la fuente principal; `taxMetadata`
+ * es el almacén genérico por proveedor al que se migran los datos.
+ */
+const resolveProductCode = (line: OrderContextLine): string | null => {
+  if (line.codigoProductoSin) return line.codigoProductoSin;
+
+  const metadata = line.taxMetadata;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
+
+  const factelec = (metadata as Record<string, unknown>).factelec;
+  if (!factelec || typeof factelec !== 'object' || Array.isArray(factelec)) return null;
+
+  const code = (factelec as Record<string, unknown>).codigoProductoSin;
+  return typeof code === 'string' && code.length > 0 ? code : null;
+};
 
 const resolveDocumentType = (document: string): number =>
   /^\d{7,8}$/.test(document) ? 1 : 2; // 1 = CI, 2 = NIT
@@ -47,7 +66,8 @@ export class FactElecBillingStrategy implements IBillingStrategy {
     }
 
     const detalles = order.lines.map((line) => {
-      if (!line.codigoProductoSin) {
+      const productCode = resolveProductCode(line);
+      if (!productCode) {
         throw new AppError(
           `Variant ${line.sku} requires codigoProductoSin to emit a FactElec invoice`,
           400,
@@ -56,7 +76,7 @@ export class FactElecBillingStrategy implements IBillingStrategy {
       }
 
       return {
-        codigoProductoSin: line.codigoProductoSin,
+        codigoProductoSin: productCode,
         codigoProducto: line.sku,
         descripcion: line.description,
         cantidad: line.quantity,

@@ -20,9 +20,52 @@ const VARIANT_REM_M = '40bff466-6107-58ea-af9a-ebb91ec2034a';
 const OTHER_TENANT_VARIANT = '19eb60f7-402a-5b13-9002-0cd724384204';
 
 describe('Stock service', () => {
+  // El suite corre contra el seed real y las transferencias mueven stock de
+  // forma permanente: se captura el estado inicial para restaurarlo al terminar.
+  let initialCentralQty = 0;
+  let initialOnlineQty = 0;
+
+  const readQty = async (branchId: string) => {
+    const row = await prisma.stock.findUnique({
+      where: {
+        tenantId_variantId_branchId: {
+          tenantId: TEST_TENANT_ID,
+          variantId: VARIANT_REM_S,
+          branchId,
+        },
+      },
+    });
+    return row?.quantity ?? 0;
+  };
+
+  beforeAll(async () => {
+    initialCentralQty = await readQty(BRANCH_CENTRAL);
+    initialOnlineQty = await readQty(BRANCH_ONLINE);
+  });
+
   afterAll(async () => {
     await prisma.stockMovement.deleteMany({
       where: { tenantId: TEST_TENANT_ID, type: 'TRANSFER', status: 'PENDING' },
+    });
+    await prisma.stock.update({
+      where: {
+        tenantId_variantId_branchId: {
+          tenantId: TEST_TENANT_ID,
+          variantId: VARIANT_REM_S,
+          branchId: BRANCH_CENTRAL,
+        },
+      },
+      data: { quantity: initialCentralQty },
+    });
+    await prisma.stock.update({
+      where: {
+        tenantId_variantId_branchId: {
+          tenantId: TEST_TENANT_ID,
+          variantId: VARIANT_REM_S,
+          branchId: BRANCH_ONLINE,
+        },
+      },
+      data: { quantity: initialOnlineQty },
     });
     await prisma.$disconnect();
   });

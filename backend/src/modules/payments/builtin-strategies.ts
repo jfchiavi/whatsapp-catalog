@@ -7,6 +7,7 @@ import {
 import { LibelulaPaymentStrategy } from './libelula-payment.strategy';
 import { MercadoPagoPaymentStrategy } from './mercadopago-payment.strategy';
 import { FactElecBillingStrategy } from './factelec-billing.strategy';
+import { ArcaBillingStrategy } from './arca-billing.strategy';
 
 let registered = false;
 
@@ -21,6 +22,9 @@ export const registerBuiltinStrategies = (): void => {
   }
   if (!hasBillingStrategy('FACTELEC')) {
     registerBillingStrategy('FACTELEC', new FactElecBillingStrategy());
+  }
+  if (!hasBillingStrategy('ARCA')) {
+    registerBillingStrategy('ARCA', new ArcaBillingStrategy());
   }
   registered = true;
 };

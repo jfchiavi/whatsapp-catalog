@@ -1,6 +1,7 @@
 import { useAuth } from '@/hooks/useAuth';
 import { useTenantConfig, useUpdateTenantConfig } from '@/hooks/useTenantConfig';
 import { PaymentConfigSection } from './PaymentConfigSection';
+import { BillingConfigSection } from './BillingConfigSection';
 
 export default function TenantSettingsPage() {
   const { user } = useAuth();
@@ -198,6 +199,7 @@ export default function TenantSettingsPage() {
       </form>
 
       <PaymentConfigSection gateways={tenant.country.supportedPaymentGateways} />
+      <BillingConfigSection providers={tenant.country.supportedBillingProviders} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ export const createVariantSchema = z.object({
   price: z.number().positive(),
   cost: z.number().nonnegative(),
   codigoProductoSin: z.string().min(1).max(32).nullish(),
+  taxMetadata: z.record(z.string(), z.unknown()).nullish(),
   attributes: z.record(z.string(), z.unknown()).default({}),
 });
 
@@ -14,5 +15,6 @@ export const updateVariantSchema = z.object({
   price: z.number().positive().optional(),
   cost: z.number().nonnegative().optional(),
   codigoProductoSin: z.string().min(1).max(32).nullish(),
+  taxMetadata: z.record(z.string(), z.unknown()).nullish(),
   attributes: z.record(z.string(), z.unknown()).optional(),
 });

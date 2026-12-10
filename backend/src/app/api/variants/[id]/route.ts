@@ -33,6 +33,7 @@ async function putHandler(
     const variant = await updateVariant(id, requireTenantId(auth.tenantId), {
       ...parsed.data,
       attributes: parsed.data.attributes as Prisma.InputJsonValue | undefined,
+      taxMetadata: parsed.data.taxMetadata as Prisma.InputJsonValue | null | undefined,
     });
 
     return NextResponse.json({ success: true, data: variant });

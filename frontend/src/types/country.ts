@@ -1,6 +1,6 @@
 export type PaymentGatewayType = 'LIBELULA' | 'CUCU' | 'MERCADO_PAGO';
 
-export type BillingProviderType = 'FACTELEC' | 'LIBELULA_NATIVE';
+export type BillingProviderType = 'FACTELEC' | 'LIBELULA_NATIVE' | 'ARCA';
 
 export interface CountryData {
   code: string;

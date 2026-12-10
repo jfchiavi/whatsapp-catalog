@@ -6,6 +6,8 @@ export type OrderContextLine = {
   quantity: number;
   unitPrice: number;
   codigoProductoSin?: string | null;
+  /** Datos fiscales por proveedor (`Variant.taxMetadata`), p. ej. ARCA vatRate. */
+  taxMetadata?: Record<string, unknown> | null;
 };
 
 export type OrderContext = {

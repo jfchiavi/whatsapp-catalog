@@ -32,6 +32,7 @@ export async function POST(
     const variant = await createVariant({
       ...parsed.data,
       attributes: parsed.data.attributes as Prisma.InputJsonValue,
+      taxMetadata: parsed.data.taxMetadata as Prisma.InputJsonValue | null | undefined,
       tenantId: requireTenantId(auth.tenantId),
     });
 

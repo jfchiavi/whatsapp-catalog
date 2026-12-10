@@ -11,6 +11,7 @@ import {
   fetchOrderById,
   updateOrderStatus,
   confirmOrder,
+  retryOrderBilling,
 } from '../services/cart.api';
 
 export const useCart = (tenantId: string | null, sessionId: string | null) => {
@@ -176,6 +177,23 @@ export const useUpdateOrderStatus = () => {
       status: string;
     }) => updateOrderStatus(tenantId, orderId, status),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+    },
+  });
+};
+
+export const useRetryOrderBilling = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      tenantId,
+      orderId,
+    }: {
+      tenantId: string;
+      orderId: string;
+    }) => retryOrderBilling(tenantId, orderId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['order'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     },
   });

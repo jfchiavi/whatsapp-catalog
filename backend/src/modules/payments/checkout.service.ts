@@ -71,7 +71,10 @@ const toOrderContext = (
       skuSnapshot: string;
       quantity: number;
       unitPriceSnapshot: number;
-      variant: { product: { name: string } };
+      variant: {
+        taxMetadata: unknown;
+        product: { name: string };
+      };
     }>;
   },
   customerEmail: string,
@@ -90,6 +93,12 @@ const toOrderContext = (
     description: `${item.variant.product.name} (${item.skuSnapshot})`,
     quantity: item.quantity,
     unitPrice: item.unitPriceSnapshot,
+    taxMetadata:
+      item.variant.taxMetadata &&
+      typeof item.variant.taxMetadata === 'object' &&
+      !Array.isArray(item.variant.taxMetadata)
+        ? (item.variant.taxMetadata as Record<string, unknown>)
+        : null,
   })),
 });
 

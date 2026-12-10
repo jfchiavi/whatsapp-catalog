@@ -197,6 +197,18 @@ export const updateOrderStatus = async (
   return data;
 };
 
+export const retryOrderBilling = async (
+  tenantId: string,
+  orderId: string
+): Promise<{ invoiceId: string; invoiceUrl: string | null }> => {
+  const { data } = await api.post(
+    `/orders/${orderId}/billing/retry`,
+    {},
+    { headers: tenantHeader(tenantId) }
+  );
+  return data;
+};
+
 export const confirmOrder = async (
   tenantId: string,
   orderId: string,

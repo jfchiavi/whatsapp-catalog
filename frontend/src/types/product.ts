@@ -6,6 +6,7 @@ export interface Variant {
   price: number;
   cost: number;
   codigoProductoSin: string | null;
+  taxMetadata: Record<string, unknown> | null;
   attributes: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
@@ -41,6 +42,7 @@ export type CreateVariantInput = {
   price: number;
   cost: number;
   codigoProductoSin?: string | null;
+  taxMetadata?: Record<string, unknown> | null;
   attributes?: Record<string, unknown>;
 };
 

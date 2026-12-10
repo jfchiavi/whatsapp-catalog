@@ -2,7 +2,7 @@ import { BillingProviderType, PaymentGatewayType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { decryptSecret, encryptSecret, maskSecret } from '@/lib/crypto';
-import { assertGatewayAllowed } from '@/modules/countries/country.service';
+import { assertBillingAllowed, assertGatewayAllowed } from '@/modules/countries/country.service';
 import type { BillingProviderCredentials, PaymentGatewayCredentials } from './payment-types';
 
 export type PaymentConfigView = {
@@ -20,9 +20,35 @@ export type BillingConfigView = {
   provider: BillingProviderType;
   isEnabled: boolean;
   credentialsMasked: Record<string, string>;
+  /** Campos no secretos (CUIT, punto de venta, condición, entorno) en claro. */
+  settings: Record<string, string>;
   createdAt: Date;
   updatedAt: Date;
 };
+
+const NON_SECRET_BILLING_KEYS = new Set(['taxId', 'salesPoint', 'issuer', 'environment']);
+
+const toBillingSettings = (value: unknown): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(decryptCredentials(value)).filter(([key]) => NON_SECRET_BILLING_KEYS.has(key))
+  );
+
+const toBillingConfigView = (row: {
+  id: string;
+  provider: BillingProviderType;
+  credentialsEncrypted: unknown;
+  isEnabled: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): BillingConfigView => ({
+  id: row.id,
+  provider: row.provider,
+  isEnabled: row.isEnabled,
+  credentialsMasked: maskStoredCredentials(row.credentialsEncrypted),
+  settings: toBillingSettings(row.credentialsEncrypted),
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+});
 
 export type PaymentConfigInput = {
   gateway: PaymentGatewayType;
@@ -176,20 +202,24 @@ export const getBillingConfigs = async (tenantId: string): Promise<BillingConfig
     orderBy: { provider: 'asc' },
   });
 
-  return rows.map((row) => ({
-    id: row.id,
-    provider: row.provider,
-    isEnabled: row.isEnabled,
-    credentialsMasked: maskStoredCredentials(row.credentialsEncrypted),
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }));
+  return rows.map(toBillingConfigView);
 };
 
 export const saveBillingConfig = async (
   tenantId: string,
   input: BillingConfigInput
 ): Promise<BillingConfigView> => {
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    include: { country: true },
+  });
+
+  if (!tenant) {
+    throw new AppError('Tenant not found', 404, 'TENANT_NOT_FOUND');
+  }
+
+  assertBillingAllowed(tenant.country, input.provider);
+
   const existing = await prisma.tenantBillingConfig.findUnique({
     where: { tenantId_provider: { tenantId, provider: input.provider } },
   });
@@ -202,11 +232,14 @@ export const saveBillingConfig = async (
     );
   }
 
+  // Se fusionan con las credenciales ya guardadas: un campo en blanco en la UI
+  // conserva el valor anterior (el certificado PEM de ARCA no se reenvía).
   let credentialsEncrypted: Record<string, string> | undefined;
   if (input.credentials) {
-    credentialsEncrypted = Object.fromEntries(
+    const encrypted = Object.fromEntries(
       Object.entries(input.credentials).map(([key, value]) => [key, encryptSecret(value)])
     );
+    credentialsEncrypted = { ...toStoredCredentials(existing?.credentialsEncrypted), ...encrypted };
   }
 
   const row = await prisma.tenantBillingConfig.upsert({
@@ -223,14 +256,7 @@ export const saveBillingConfig = async (
     },
   });
 
-  return {
-    id: row.id,
-    provider: row.provider,
-    isEnabled: row.isEnabled,
-    credentialsMasked: maskStoredCredentials(row.credentialsEncrypted),
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
+  return toBillingConfigView(row);
 };
 
 export const getActivePaymentCredentials = async (
