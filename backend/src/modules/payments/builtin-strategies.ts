@@ -5,6 +5,7 @@ import {
   registerPaymentStrategy,
 } from './payment-strategy';
 import { LibelulaPaymentStrategy } from './libelula-payment.strategy';
+import { MercadoPagoPaymentStrategy } from './mercadopago-payment.strategy';
 import { FactElecBillingStrategy } from './factelec-billing.strategy';
 
 let registered = false;
@@ -14,6 +15,9 @@ export const registerBuiltinStrategies = (): void => {
   if (registered) return;
   if (!hasPaymentStrategy('LIBELULA')) {
     registerPaymentStrategy('LIBELULA', new LibelulaPaymentStrategy());
+  }
+  if (!hasPaymentStrategy('MERCADO_PAGO')) {
+    registerPaymentStrategy('MERCADO_PAGO', new MercadoPagoPaymentStrategy());
   }
   if (!hasBillingStrategy('FACTELEC')) {
     registerBillingStrategy('FACTELEC', new FactElecBillingStrategy());

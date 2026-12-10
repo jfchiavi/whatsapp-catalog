@@ -83,8 +83,10 @@ export const CheckoutResult = ({ result, tenantId, onClose }: Props) => {
       )}
 
       <p className="text-xs text-zinc-500">
-        El QR y el enlace de pago pueden expirar sin aviso. Si deja de funcionar,
-        coordiná el pedido por WhatsApp con la tienda.
+        {qrUrl
+          ? 'El QR y el enlace de pago pueden expirar sin aviso.'
+          : 'El enlace de pago puede expirar sin aviso.'}{' '}
+        Si deja de funcionar, coordiná el pedido por WhatsApp con la tienda.
       </p>
 
       {isPaid ? (

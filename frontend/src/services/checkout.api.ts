@@ -51,6 +51,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   ORDER_ALREADY_PAID: 'Este pedido ya fue pagado.',
   ORDER_NOT_FOUND: 'No encontramos el pedido. Volvé a intentarlo.',
   CUSTOMER_EMAIL_REQUIRED: 'Ingresá un correo electrónico válido para pagar en línea.',
+  PAYMENT_GATEWAY_MISMATCH:
+    'La forma de pago del pedido cambió. Volvé a intentar el pago en línea.',
+  PAYMENT_NOT_APPROVED: 'El pago todavía no fue aprobado. Intentá nuevamente en unos minutos.',
   GATEWAY_ERROR: 'La pasarela de pagos rechazó la operación. Intentá nuevamente.',
   GATEWAY_UNREACHABLE: 'La pasarela de pagos no responde en este momento. Intentá nuevamente.',
   VALIDATION_ERROR: 'Revisá los datos del formulario.',

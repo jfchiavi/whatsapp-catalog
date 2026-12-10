@@ -884,13 +884,13 @@ Permitir que los tenants de Argentina cobren con MercadoPago Checkout Pro, con w
 
 ### Checks de implementación
 
-- [ ] `MercadoPagoPaymentStrategy` + registro en `builtin-strategies.ts`.
-- [ ] Credenciales `accessToken/publicKey/webhookSecret` cifradas.
-- [ ] `createPayment`: preferencia con `items`, `currency_id`, `external_reference = order.id`, `notification_url` con `tenantId`, `back_urls`.
-- [ ] Guardar `gatewayTransactionId = preference.id`, `gatewayPaymentUrl = init_point`, `gatewayQrUrl = null`.
-- [ ] Webhook POST: verificar `x-signature`, consultar el pago con el token del tenant, resolver por `external_reference`, confirmar orden y descontar stock con `processPaidOrder`.
-- [ ] Frontend: `CheckoutResult` usa link de pago (sin QR); mapear nuevos códigos de error.
-- [ ] Tests con `fetch` mockeado (preferencia, webhook aprobado, firma inválida, idempotencia).
+- [x] `MercadoPagoPaymentStrategy` + registro en `builtin-strategies.ts`.
+- [x] Credenciales `accessToken/publicKey/webhookSecret` cifradas.
+- [x] `createPayment`: preferencia con `items`, `currency_id`, `external_reference = order.id`, `notification_url` con `tenantId`, `back_urls`.
+- [x] Guardar `gatewayTransactionId = preference.id`, `gatewayPaymentUrl = init_point`, `gatewayQrUrl = null`.
+- [x] Webhook POST: verificar `x-signature`, consultar el pago con el token del tenant, resolver por `external_reference`, confirmar orden y descontar stock con `processPaidOrder`.
+- [x] Frontend: `CheckoutResult` usa link de pago (sin QR); mapear nuevos códigos de error.
+- [x] Tests con `fetch` mockeado (preferencia, webhook aprobado, firma inválida, idempotencia).
 - [ ] (Opcional) conciliación `queryPayments` de MercadoPago.
 
 ### Checks de validación manual
@@ -985,10 +985,10 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Slice 12 completo (país/moneda: `Country`, tenant `countryCode/currencyCode`, endpoints, admin y 7 tests; validación manual de UI pendiente)
 - [x] Slice 13 completo (formato monetario y snapshots de moneda; backend 156 tests, `money`/`phone` tests y build frontend OK; validación manual BO/AR pendiente)
 - [x] Slice 14 completo (generalización de credenciales de pago + validación por país; credenciales genéricas cifradas, `Order.paymentGateway`, webhook GET/POST, UI de configuración y backend 161 tests; validación manual pendiente)
-- [ ] Slice 15 pendiente (MercadoPago Checkout Pro)
+- [x] Slice 15 completo (MercadoPago Checkout Pro: preferencia, link de pago sin QR, webhook firmado, confirmación idempotente y 6 tests; conciliación MercadoPago opcional pendiente y validación manual pendiente)
 - [ ] Slice 16 pendiente (portada raíz por país y routing)
 - [ ] Slice 17 pendiente (facturación AR fase 2)
-- [ ] Próximo slice activo: Slice 15 (MercadoPago Checkout Pro). Pendientes previos: validación manual de sandbox Libélula/FactElec (Slices 8–11), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–14) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Slice 14 completado — `credentialsEncrypted Json` con backfill, `PaymentGatewayCredentials` genérico, validación gateway/país en config y checkout, `Order.paymentGateway`, webhook GET/POST con body/headers y búsqueda por gateway+transacción, compatibilidad `appkey` legado y UI de pagos por tenant. Backend 161 tests, `tsc` backend/frontend y build frontend OK.
+- [ ] Próximo slice activo: Slice 16 (portada raíz por país y routing). Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago (Slices 8–11 y 15), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–15) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Slice 15 completado — `MercadoPagoPaymentStrategy` registrada, preferencia Checkout Pro con `external_reference`, `notification_url` con tenant, `back_urls` y moneda ARS, webhook POST con validación HMAC `x-signature`, consulta del pago con token del tenant, confirmación idempotente vía `processPaidOrder`, link de pago sin QR y mapeo de errores. Backend 167 tests, `tsc` backend/frontend, builds backend/frontend y ESLint focalizado OK.
 
 Cuando el usuario solicite **"Actualizar progreso"**, comparar este checklist con el código actual y con la evidencia proporcionada. Cuando solicite **"Continuar con el Slice #"**, trabajar únicamente en ese slice, mantener los contratos anteriores y actualizar esta sección al terminar.

@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { logAction } from '@/modules/audit/audit.service';
 import { confirmOrder } from '@/modules/orders/order.service';
-import { BillingContext } from './payment-context';
+import { BillingContext, PaymentContext } from './payment-context';
 import { registerBuiltinStrategies } from './builtin-strategies';
 import type { OrderContext } from './payment-types';
 
@@ -30,7 +30,10 @@ export type WebhookOutcome =
       message: string;
     };
 
-const normalizeGateway = (value: string): string => value.toUpperCase();
+const normalizeGateway = (value: string): string => {
+  const normalized = value.toUpperCase().replace(/-/g, '_');
+  return normalized === 'MERCADOPAGO' ? 'MERCADO_PAGO' : normalized;
+};
 
 const isPaymentGateway = (value: string): value is PaymentGatewayType =>
   value === 'LIBELULA' || value === 'CUCU' || value === 'MERCADO_PAGO';
@@ -198,6 +201,80 @@ export const processPaidOrder = async (
   return { claimed: true, billingTask };
 };
 
+const handleMercadoPagoWebhook = async (request: WebhookRequest): Promise<WebhookOutcome> => {
+  const tenantId = request.query.tenantId;
+  if (!tenantId) {
+    return reject(400, 'TENANT_REQUIRED', 'tenantId is required in the notification URL');
+  }
+
+  registerBuiltinStrategies();
+
+  let result;
+  try {
+    result = await PaymentContext.processWebhook(tenantId, 'MERCADO_PAGO', request);
+  } catch (error) {
+    if (error instanceof AppError) {
+      return reject(error.statusCode, error.code, error.message);
+    }
+    throw error;
+  }
+
+  if (!result.processed) {
+    if (result.orderId) {
+      return {
+        accepted: true,
+        orderId: result.orderId,
+        tenantId,
+        alreadyPaid: true,
+        billingTask: noopBillingTask,
+      };
+    }
+    return reject(400, 'PAYMENT_NOT_APPROVED', 'The MercadoPago payment is not approved');
+  }
+
+  if (!result.orderId) {
+    return reject(400, 'PAYMENT_NOT_APPROVED', 'The MercadoPago payment has no external reference');
+  }
+
+  const order = await prisma.order.findFirst({
+    where: { id: result.orderId, tenantId, paymentGateway: 'MERCADO_PAGO' },
+    include: {
+      tenant: { select: { active: true } },
+      items: {
+        include: { variant: { include: { product: { select: { name: true } } } } },
+      },
+    },
+  });
+
+  if (!order) {
+    return reject(400, 'ORDER_NOT_FOUND', 'No order matches the MercadoPago payment');
+  }
+
+  if (!order.tenant.active) {
+    return reject(400, 'TENANT_INACTIVE', 'The tenant for this order is inactive');
+  }
+
+  if (order.gatewayStatus === 'paid') {
+    return {
+      accepted: true,
+      orderId: order.id,
+      tenantId: order.tenantId,
+      alreadyPaid: true,
+      billingTask: noopBillingTask,
+    };
+  }
+
+  const processed = await processPaidOrder(order, null, null);
+
+  return {
+    accepted: true,
+    orderId: order.id,
+    tenantId: order.tenantId,
+    alreadyPaid: !processed.claimed,
+    billingTask: processed.billingTask,
+  };
+};
+
 export const handlePaymentWebhook = async (
   gatewayParam: string,
   request: WebhookRequest
@@ -211,6 +288,10 @@ export const handlePaymentWebhook = async (
   const transactionId = getTransactionId(request);
   if (!transactionId) {
     return reject(400, 'INVALID_WEBHOOK_PAYLOAD', 'transaction_id is required');
+  }
+
+  if (gateway === 'MERCADO_PAGO') {
+    return handleMercadoPagoWebhook(request);
   }
 
   const order = await prisma.order.findFirst({
