@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useCreateTenant, useUpdateTenant, useTenant } from '../../hooks/useTenants';
+import { useCountries } from '../../hooks/useCountries';
 import { X } from 'lucide-react';
 
 interface Props {
@@ -10,11 +11,14 @@ interface Props {
 export const CreateTenantModal = ({ tenantId, onClose }: Props) => {
   const isEditing = !!tenantId;
   const { data: existingTenant } = useTenant(tenantId || '');
+  const { data: countries } = useCountries();
   const createTenant = useCreateTenant();
   const updateTenant = useUpdateTenant();
 
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
+  const [countryCode, setCountryCode] = useState('BO');
+  const [currencyCode, setCurrencyCode] = useState('BOB');
   const [domain, setDomain] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
   const [primaryColor, setPrimaryColor] = useState('#000000');
@@ -25,6 +29,12 @@ export const CreateTenantModal = ({ tenantId, onClose }: Props) => {
     if (existingTenant) {
       setName(existingTenant.name);
       setSlug(existingTenant.slug);
+      setCountryCode(existingTenant.countryCode);
+      setCurrencyCode(
+        existingTenant.currencyCode ||
+          existingTenant.country?.defaultCurrencyCode ||
+          'BOB'
+      );
       setDomain(existingTenant.domain || '');
       setLogoUrl(existingTenant.logoUrl || '');
       setPrimaryColor(existingTenant.primaryColor || '#000000');
@@ -33,12 +43,22 @@ export const CreateTenantModal = ({ tenantId, onClose }: Props) => {
     }
   }, [existingTenant]);
 
+  const selectedCountry = countries?.find((country) => country.code === countryCode);
+
+  const handleCountryChange = (value: string) => {
+    const country = countries?.find((item) => item.code === value);
+    setCountryCode(value);
+    setCurrencyCode(country?.defaultCurrencyCode ?? '');
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     const payload = {
       name,
       slug,
+      countryCode,
+      currencyCode: currencyCode || undefined,
       domain: domain || undefined,
       logoUrl: logoUrl || undefined,
       primaryColor,
@@ -78,6 +98,38 @@ export const CreateTenantModal = ({ tenantId, onClose }: Props) => {
               className="w-full border rounded-lg px-3 py-2"
               required
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">País *</label>
+            <select
+              value={countryCode}
+              onChange={(e) => handleCountryChange(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2"
+              required
+            >
+              <option value="">Seleccionar país</option>
+              {countries?.map((country) => (
+                <option key={country.code} value={country.code}>
+                  {country.name} ({country.defaultCurrencyCode})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Moneda</label>
+            <select
+              value={currencyCode}
+              onChange={(e) => setCurrencyCode(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2"
+            >
+              {(selectedCountry?.supportedCurrencies ?? []).map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>

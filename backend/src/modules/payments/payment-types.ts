@@ -12,6 +12,7 @@ export type OrderContext = {
   id: string;
   tenantId: string;
   totalSnapshot: number;
+  currencyCode?: string;
   customerName: string;
   customerPhone: string;
   customerEmail?: string | null;

@@ -1,7 +1,10 @@
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
+import { formatMoney, roundMoney } from '@/lib/money';
+import { normalizePhone } from '@/lib/phone';
 import { applyDiscounts } from '@/modules/discounts/discounts.service';
 import { findOrCreateCustomer } from '@/modules/customers/customers.service';
+import { getEffectiveTenantContext } from '@/modules/countries/country.service';
 
 const CART_EXPIRY_HOURS = 24;
 
@@ -337,10 +340,15 @@ export const submitCart = async (
     notes: customerNotes ?? null,
   });
 
-  const total = pricing.total;
+  const { currencyCode, location } = await getEffectiveTenantContext(tenantId);
+  const total = roundMoney(pricing.total, currencyCode);
 
-  const messageText = buildOrderMessage(cart, customerName, customerNotes, pricing);
-  const whatsappNumber = cart.branch?.tenant?.whatsappNumber || '5491112345678';
+  const messageText = buildOrderMessage(cart, customerName, customerNotes, pricing, {
+    currencyCode,
+    locale: location.locale,
+  });
+  const rawWhatsappNumber = cart.branch?.tenant?.whatsappNumber ?? '5491112345678';
+  const whatsappNumber = normalizePhone(rawWhatsappNumber, location.phonePrefix);
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(messageText)}`;
 
   return prisma.$transaction(async (tx) => {
@@ -356,13 +364,17 @@ export const submitCart = async (
         customerNotes: customerNotes || null,
         status: 'pending',
         totalSnapshot: total,
+        currencyCode,
         whatsappMessage: messageText,
         whatsappUrl,
         items: {
           create: cart.items.map((cartItem, index) => ({
             variantId: cartItem.variantId,
             quantity: cartItem.quantity,
-            unitPriceSnapshot: pricing.items[index].unitPriceAfterDiscount,
+            unitPriceSnapshot: roundMoney(
+              pricing.items[index].unitPriceAfterDiscount,
+              currencyCode
+            ),
             skuSnapshot: cartItem.variant.sku,
             attributesSnapshot: cartItem.variant.attributes as Record<string, string>,
             tenantId,
@@ -412,7 +424,8 @@ function buildOrderMessage(
     subtotal: number;
     discountTotal: number;
     total: number;
-  }
+  },
+  money: { currencyCode: string; locale: string }
 ): string {
   const itemsText = cart.items
     .map((item, index) => {
@@ -423,14 +436,14 @@ function buildOrderMessage(
         .join(', ')})
 SKU: ${item.variant.sku}
 Cantidad: ${item.quantity}${discountLine}
-Subtotal: $${priced.lineTotal.toFixed(2)}`;
+Subtotal: ${formatMoney(priced.lineTotal, money)}`;
     })
     .join('\n\n');
 
   const totalsLines =
     pricing.discountTotal > 0
-      ? `Subtotal: $${pricing.subtotal.toFixed(2)}\nDescuento: -$${pricing.discountTotal.toFixed(2)}\nTotal: $${pricing.total.toFixed(2)}`
-      : `Total: $${pricing.total.toFixed(2)}`;
+      ? `Subtotal: ${formatMoney(pricing.subtotal, money)}\nDescuento: ${formatMoney(-pricing.discountTotal, money)}\nTotal: ${formatMoney(pricing.total, money)}`
+      : `Total: ${formatMoney(pricing.total, money)}`;
 
   let message = `Hola! Soy ${customerName} y quiero comprar:\n\n${itemsText}\n\n${totalsLines}`;
 

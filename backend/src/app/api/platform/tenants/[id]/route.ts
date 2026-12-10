@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authMiddleware } from '@/middlewares/auth.middleware';
 import { getTenantById, updateTenant, deactivateTenant } from '@/modules/platform/platform.service';
+import { logAction } from '@/modules/audit/audit.service';
 import { handleError } from '@/lib/errors';
 import { z } from 'zod';
+import {
+  countryCodeSchema,
+  currencyCodeSchema,
+  localeSchema,
+  timezoneSchema,
+} from '@/validators/country.schema';
 
 const updateTenantSchema = z.object({
   name: z.string().min(2).optional(),
   slug: z.string().min(2).regex(/^[a-z0-9-]+$/).optional(),
+  countryCode: countryCodeSchema.optional(),
+  currencyCode: currencyCodeSchema.nullable().optional(),
+  locale: localeSchema.nullable().optional(),
+  timezone: timezoneSchema.nullable().optional(),
   domain: z.string().optional(),
   logoUrl: z.string().url().optional(),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
@@ -57,7 +68,22 @@ export async function PUT(
       );
     }
 
+    const existing = await getTenantById(id);
     const tenant = await updateTenant(id, parsed.data);
+
+    if (parsed.data.countryCode && parsed.data.countryCode !== existing.countryCode) {
+      await logAction({
+        tenantId: id,
+        userId: auth.userId,
+        action: 'UPDATE',
+        entity: 'Tenant',
+        entityId: id,
+        changes: {
+          countryCode: { from: existing.countryCode, to: parsed.data.countryCode },
+        },
+      });
+    }
+
     return NextResponse.json({ success: true, data: tenant });
   } catch (error) {
     return handleError(error);

@@ -8,6 +8,12 @@ export interface MarketplaceProduct extends Product {
     slug: string;
     logoUrl: string | null;
     primaryColor: string;
+    currencyCode: string | null;
+    locale: string | null;
+    country: {
+      defaultCurrencyCode: string;
+      locale: string;
+    };
   };
 }
 
@@ -19,5 +25,6 @@ export const getMarketplaceProducts = async (params?: {
   const { data } = await api.get('/marketplace/products', { params });
   // The interceptor unwraps { success, data, meta } to just data
   // So data here is already the products array
-  return { products: data as MarketplaceProduct[], total: (data as any[])?.length || 0 };
+  const products = data as MarketplaceProduct[];
+  return { products, total: products?.length ?? 0 };
 };

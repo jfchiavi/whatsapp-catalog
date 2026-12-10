@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios';
 import { Download, Search } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { useExportReconciliation, useReconciliation } from '@/hooks/usePayments';
+import { useMoney } from '@/hooks/useMoney';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,6 +30,7 @@ const describeError = (error: unknown): string => {
 
 export default function ReconciliationPage() {
   const user = useAuthStore((s) => s.user);
+  const { format } = useMoney();
   const tenantId = user?.tenantId ?? null;
 
   const [from, setFrom] = useState(() => toISODate(new Date(Date.now() - 30 * DAY_MS)));
@@ -132,7 +134,7 @@ export default function ReconciliationPage() {
                   {record.identifier ? record.identifier.slice(0, 8) : '—'}
                 </td>
                 <td className="p-3">{record.paidAt ?? '—'}</td>
-                <td className="p-3 text-right">${record.amountPaid.toLocaleString()}</td>
+                <td className="p-3 text-right">{format(record.amountPaid)}</td>
                 <td className="p-3">{record.paymentMethod}</td>
               </tr>
             ))}

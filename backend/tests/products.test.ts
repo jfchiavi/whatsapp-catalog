@@ -56,7 +56,11 @@ describe('Variant service', () => {
   it('allows same SKU in different tenant', async () => {
     // Create a product in a different tenant first
     const otherTenant = await prisma.tenant.create({
-      data: { name: 'Other Tenant Sku', slug: 'other-tenant-sku-' + Date.now() },
+      data: {
+        name: 'Other Tenant Sku',
+        slug: 'other-tenant-sku-' + Date.now(),
+        country: { connect: { code: 'BO' } },
+      },
     });
     const otherProduct = await prisma.product.create({
       data: { name: 'Other Product', active: true, tenantId: otherTenant.id },
@@ -193,7 +197,11 @@ describe('Catalog service (public, no auth)', () => {
     // Create a product in a different tenant
     const otherTenantId = 'other-tenant-test-' + Date.now();
     const otherTenant = await prisma.tenant.create({
-      data: { name: 'Other Tenant', slug: 'other-tenant-' + Date.now() },
+      data: {
+        name: 'Other Tenant',
+        slug: 'other-tenant-' + Date.now(),
+        country: { connect: { code: 'BO' } },
+      },
     });
     const otherProduct = await prisma.product.create({
       data: { name: 'Other Tenant Product', active: true, tenantId: otherTenant.id },

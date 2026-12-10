@@ -71,6 +71,7 @@ export interface OrderData {
   customerEmail?: string | null;
   customerNit?: string | null;
   status: string;
+  currencyCode: string;
   totalSnapshot: number;
   whatsappMessage: string;
   whatsappUrl: string;

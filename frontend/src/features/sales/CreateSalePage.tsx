@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSales } from '@/hooks/useSales';
 import { useProducts } from '@/hooks/useProducts';
+import { useMoney } from '@/hooks/useMoney';
 import { useAuthStore } from '@/store/auth.store';
 
 interface SaleItem {
@@ -17,6 +18,7 @@ export default function CreateSalePage() {
   const navigate = useNavigate();
   const { create } = useSales();
   const productsQuery = useProducts();
+  const { format } = useMoney();
   const user = useAuthStore(s => s.user);
 
   const [selectedProductId, setSelectedProductId] = useState('');
@@ -122,7 +124,7 @@ export default function CreateSalePage() {
             <option value="">Seleccionar variante</option>
             {selectedProduct.variants.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.sku} — ${v.price.toFixed(2)}
+                {v.sku} — {format(v.price)}
                 {Object.keys(v.attributes).length > 0 &&
                   ` (${Object.values(v.attributes).join(', ')})`}
               </option>
@@ -165,10 +167,10 @@ export default function CreateSalePage() {
               <tr key={item.variantId} className="border-t">
                 <td className="p-2">{item.name}</td>
                 <td className="p-2 font-mono text-xs">{item.sku}</td>
-                <td className="p-2 text-center">${item.price.toFixed(2)}</td>
+                <td className="p-2 text-center">{format(item.price)}</td>
                 <td className="p-2 text-center">{item.quantity}</td>
                 <td className="p-2 text-center">
-                  ${(item.price * item.quantity).toFixed(2)}
+                  {format(item.price * item.quantity)}
                 </td>
                 <td className="p-2 text-center">
                   <button
@@ -192,7 +194,7 @@ export default function CreateSalePage() {
 
       <div className="flex justify-end">
         <div className="text-lg font-semibold">
-          Total: ${total.toFixed(2)}
+          Total: {format(total)}
         </div>
       </div>
 

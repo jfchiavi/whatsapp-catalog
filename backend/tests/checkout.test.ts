@@ -84,8 +84,8 @@ describe('Checkout API', () => {
 
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Checkout Tenant A', slug: `checkout-a-${suffix}` },
-        { id: tenantBId, name: 'Checkout Tenant B', slug: `checkout-b-${suffix}` },
+        { id: tenantAId, name: 'Checkout Tenant A', slug: `checkout-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'Checkout Tenant B', slug: `checkout-b-${suffix}`, countryCode: 'BO' },
       ],
     });
 

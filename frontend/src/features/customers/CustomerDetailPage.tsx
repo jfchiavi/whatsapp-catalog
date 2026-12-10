@@ -1,11 +1,13 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useCustomer, useCustomerOrders } from '@/hooks/useCustomers';
+import { useMoney } from '@/hooks/useMoney';
 
 export default function CustomerDetailPage() {
   const { id = '' } = useParams();
   const { data: customer, isLoading } = useCustomer(id);
   const { data: orders, isLoading: ordersLoading } = useCustomerOrders(id);
+  const { format } = useMoney();
 
   if (isLoading) return <div>Cargando cliente...</div>;
   if (!customer) return <div className="text-gray-500">Cliente no encontrado</div>;
@@ -64,7 +66,9 @@ export default function CustomerDetailPage() {
                     </span>
                   </td>
                   <td className="p-2 text-center">{order.items.length}</td>
-                  <td className="p-2 text-right">${order.totalSnapshot.toFixed(2)}</td>
+                  <td className="p-2 text-right">
+                    {format(order.totalSnapshot, { currencyCode: order.currencyCode })}
+                  </td>
                   <td className="p-2 text-center">
                     <Link
                       to={`/orders/${order.id}`}

@@ -18,6 +18,7 @@ export interface Sale {
     user?: { id: string; name: string; email?: string };
     branch?: { id: string; name: string };
     items: SaleItem[];
+    currencyCode: string;
     subtotal: number;
     discount: number;
     total: number;

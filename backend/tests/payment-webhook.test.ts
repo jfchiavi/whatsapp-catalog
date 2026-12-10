@@ -69,8 +69,8 @@ describe('Payment webhook', () => {
 
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Webhook Tenant A', slug: `webhook-a-${suffix}` },
-        { id: tenantBId, name: 'Webhook Tenant B', slug: `webhook-b-${suffix}` },
+        { id: tenantAId, name: 'Webhook Tenant A', slug: `webhook-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'Webhook Tenant B', slug: `webhook-b-${suffix}`, countryCode: 'BO' },
       ],
     });
 

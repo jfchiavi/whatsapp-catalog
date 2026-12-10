@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { handleError } from '@/lib/errors';
@@ -9,7 +10,7 @@ export async function GET(req: NextRequest) {
     const page = parseInt(searchParams.get('page') || '1');
     const pageSize = parseInt(searchParams.get('pageSize') || '20');
 
-    const where: any = {
+    const where: Prisma.ProductWhereInput = {
       active: true,
     };
 
@@ -29,6 +30,14 @@ export async function GET(req: NextRequest) {
               slug: true,
               logoUrl: true,
               primaryColor: true,
+              currencyCode: true,
+              locale: true,
+              country: {
+                select: {
+                  defaultCurrencyCode: true,
+                  locale: true,
+                },
+              },
             },
           },
         },

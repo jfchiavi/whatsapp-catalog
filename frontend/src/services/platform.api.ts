@@ -1,9 +1,15 @@
 import { api } from './api';
+import type { CountryData } from '@/types/country';
 
 export interface TenantData {
   id: string;
   name: string;
   slug: string;
+  countryCode: string;
+  currencyCode?: string | null;
+  locale?: string | null;
+  timezone?: string | null;
+  country?: CountryData;
   domain?: string | null;
   logoUrl?: string | null;
   primaryColor?: string | null;
@@ -38,6 +44,10 @@ export const fetchTenantById = async (id: string): Promise<TenantData> => {
 export const createTenant = async (payload: {
   name: string;
   slug: string;
+  countryCode: string;
+  currencyCode?: string;
+  locale?: string;
+  timezone?: string;
   domain?: string;
   logoUrl?: string;
   primaryColor?: string;
@@ -53,6 +63,10 @@ export const updateTenant = async (
   payload: Partial<{
     name: string;
     slug: string;
+    countryCode: string;
+    currencyCode: string | null;
+    locale: string | null;
+    timezone: string | null;
     domain: string;
     logoUrl: string;
     primaryColor: string;

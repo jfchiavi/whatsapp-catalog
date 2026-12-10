@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/prisma';
+import { roundMoney } from '@/lib/money';
+import { getEffectiveTenantContext } from '@/modules/countries/country.service';
 
 export async function getSales(tenantId: string, branchId?: string) {
   return prisma.sale.findMany({
@@ -31,6 +33,8 @@ export const createSale = async (
   tenantId: string,
   items: { variantId: string; quantity: number }[]
 ) => {
+  const { currencyCode } = await getEffectiveTenantContext(tenantId);
+
   return prisma.$transaction(async (tx) => {
     let total = 0;
     const itemData: { variantId: string; quantity: number; price: number }[] = [];
@@ -76,9 +80,10 @@ export const createSale = async (
         throw new Error('Insufficient stock');
       }
 
-      const itemTotal = variant.price * item.quantity;
+      const itemPrice = roundMoney(variant.price, currencyCode);
+      const itemTotal = itemPrice * item.quantity;
       total += itemTotal;
-      itemData.push({ variantId: item.variantId, quantity: item.quantity, price: variant.price });
+      itemData.push({ variantId: item.variantId, quantity: item.quantity, price: itemPrice });
 
       await tx.stock.update({
         where: {
@@ -108,7 +113,8 @@ export const createSale = async (
       data: {
         userId,
         branchId,
-        total,
+        total: roundMoney(total, currencyCode),
+        currencyCode,
         tenantId,
         items: {
           create: itemData.map((item) => ({

@@ -22,8 +22,8 @@ describe('Notifications service', () => {
   beforeAll(async () => {
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Notif Tenant A', slug: `notif-a-${suffix}` },
-        { id: tenantBId, name: 'Notif Tenant B', slug: `notif-b-${suffix}` },
+        { id: tenantAId, name: 'Notif Tenant A', slug: `notif-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'Notif Tenant B', slug: `notif-b-${suffix}`, countryCode: 'BO' },
       ],
     });
     await prisma.user.create({

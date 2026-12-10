@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getMarketplaceProducts, type MarketplaceProduct } from '@/services/marketplace.api';
+import { useMoney } from '@/hooks/useMoney';
 
 export default function Marketplace() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -49,6 +50,10 @@ export default function Marketplace() {
 }
 
 function MarketplaceProductCard({ product }: { product: MarketplaceProduct }) {
+  const { format } = useMoney();
+  const currencyCode = product.tenant.currencyCode ?? product.tenant.country.defaultCurrencyCode;
+  const locale = product.tenant.locale ?? product.tenant.country.locale;
+
   return (
     <div className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
       <Link to={`/t/${product.tenant.slug}/product/${product.id}`}>
@@ -86,7 +91,7 @@ function MarketplaceProductCard({ product }: { product: MarketplaceProduct }) {
         </Link>
         {product.variants?.length > 0 && (
           <p className="mt-2 text-lg font-bold text-gray-900">
-            ${product.variants[0].price.toFixed(2)}
+            {format(product.variants[0].price, { currencyCode, locale })}
           </p>
         )}
         {product.variants?.length > 1 && (

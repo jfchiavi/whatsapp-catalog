@@ -13,6 +13,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
+import { useMoney } from '@/hooks/useMoney';
 
 interface Props {
   data: {
@@ -24,6 +25,8 @@ interface Props {
 }
 
 export function StockValueBarChart({ data }: Props) {
+  const { format } = useMoney();
+
   return (
     <div className="w-full h-80">
       <ResponsiveContainer>
@@ -46,7 +49,7 @@ export function StockValueBarChart({ data }: Props) {
           <Tooltip
             formatter={(value, name) => {
               if (name === 'inventoryValue') {
-                return [`$${value}`, 'Valor'];
+                return [format(Number(value) || 0), 'Valor'];
               }
               return [value, name];
             }}

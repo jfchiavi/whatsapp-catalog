@@ -1,7 +1,9 @@
 import { useWhatsAppOrders } from '../../hooks/useWhatsAppOrders';
+import { useMoney } from '@/hooks/useMoney';
 
 export default function WhatsAppOrdersPage() {
     const { orders, updateStatus } = useWhatsAppOrders();
+    const { format } = useMoney();
 
     if (orders.isLoading) return <div>Cargando pedidos...</div>;
 
@@ -21,7 +23,7 @@ export default function WhatsAppOrdersPage() {
                 {orders.data?.map(order => (
                 <tr key={order.id} className="border-t">
                     <td className="p-2">{order.customerName}</td>
-                    <td className="p-2 text-center">${order.total}</td>
+                    <td className="p-2 text-center">{format(order.total)}</td>
                     <td className="p-2 text-center">{order.status}</td>
                     <td className="p-2 text-center space-x-2">
                         {order.status === 'pending' && (

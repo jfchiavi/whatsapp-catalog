@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { useCartStore } from "../../store/cart.store";
+import { useMoney } from "@/hooks/useMoney";
 import type { CartItem as CartItemType } from "../../store/cart.store";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 
 export const CartItem = ({ item }: Props) => {
   const { remove, update } = useCartStore();
+  const { format } = useMoney();
 
   return (
     <div className="flex gap-3 py-3 border-b">
@@ -20,7 +22,7 @@ export const CartItem = ({ item }: Props) => {
       <div className="flex-1 space-y-1">
         <p className="font-medium">{item.productName}</p>
         <p className="text-sm text-gray-500">
-          ${item.unitPriceSnapshot.toLocaleString()}
+          {format(item.unitPriceSnapshot)}
         </p>
         {Object.keys(item.variantAttributes).length > 0 && (
           <p className="text-xs text-gray-400">
@@ -55,7 +57,7 @@ export const CartItem = ({ item }: Props) => {
         </button>
 
         <p className="font-semibold">
-          ${(item.unitPriceSnapshot * item.quantity).toLocaleString()}
+          {format(item.unitPriceSnapshot * item.quantity)}
         </p>
       </div>
     </div>

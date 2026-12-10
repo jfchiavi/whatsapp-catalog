@@ -28,6 +28,7 @@ describe('Platform service', () => {
     const tenant = await createTenant({
       name: 'Test Platform Tenant',
       slug: testSlug,
+      countryCode: 'BO',
       whatsappNumber: '5491199999999',
     });
 
@@ -39,7 +40,7 @@ describe('Platform service', () => {
 
   it('rejects duplicate slug', async () => {
     await expect(
-      createTenant({ name: 'Another', slug: testSlug })
+      createTenant({ name: 'Another', slug: testSlug, countryCode: 'BO' })
     ).rejects.toThrow(AppError);
   });
 
@@ -73,6 +74,7 @@ describe('Platform service', () => {
     const other = await createTenant({
       name: 'Other Tenant',
       slug: 'other-tenant-' + Date.now(),
+      countryCode: 'BO',
     });
 
     await expect(

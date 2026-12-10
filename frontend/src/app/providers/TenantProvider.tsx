@@ -1,10 +1,17 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/services/api';
+import type { CountryData } from '@/types/country';
 
 export interface TenantConfig {
   id: string;
   name: string;
   slug: string;
+  domain: string | null;
+  countryCode: string;
+  currencyCode: string;
+  locale: string;
+  timezone: string;
+  country: CountryData;
   logoUrl: string | null;
   primaryColor: string;
   description: string | null;
@@ -80,7 +87,7 @@ export function TenantProvider({ children, slug }: TenantProviderProps) {
         }
 
         setTenant(resolvedTenant);
-      } catch (err) {
+      } catch {
         setError('Failed to resolve tenant');
         setTenant(null);
       } finally {

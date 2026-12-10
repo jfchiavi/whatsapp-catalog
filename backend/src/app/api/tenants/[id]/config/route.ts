@@ -4,7 +4,31 @@ import { prisma } from '@/lib/prisma';
 import { authMiddleware } from '@/middlewares/auth.middleware';
 import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { updateTenantConfigSchema } from '@/validators/tenant.schema';
+import { logAction } from '@/modules/audit/audit.service';
 import { handleError } from '@/lib/errors';
+import {
+  getEffectiveCurrency,
+  getEffectiveLocale,
+  getEffectiveTimezone,
+  validateTenantCountrySelection,
+} from '@/modules/countries/country.service';
+
+const tenantSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  domain: true,
+  countryCode: true,
+  currencyCode: true,
+  locale: true,
+  timezone: true,
+  logoUrl: true,
+  primaryColor: true,
+  description: true,
+  whatsappNumber: true,
+  active: true,
+  country: true,
+} as const;
 
 export async function GET(
   req: NextRequest,
@@ -13,7 +37,7 @@ export async function GET(
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  const perm = permissionMiddleware(auth.role, 'tenants');
+  const perm = permissionMiddleware(auth.role, 'settings');
   if (perm) return perm;
 
   try {
@@ -28,17 +52,7 @@ export async function GET(
 
     const tenant = await prisma.tenant.findUnique({
       where: { id },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        domain: true,
-        logoUrl: true,
-        primaryColor: true,
-        description: true,
-        whatsappNumber: true,
-        active: true,
-      },
+      select: tenantSelect,
     });
 
     if (!tenant) {
@@ -48,7 +62,15 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ success: true, data: tenant });
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...tenant,
+        effectiveCurrencyCode: getEffectiveCurrency(tenant),
+        effectiveLocale: getEffectiveLocale(tenant),
+        effectiveTimezone: getEffectiveTimezone(tenant),
+      },
+    });
   } catch (error) {
     return handleError(error);
   }
@@ -61,7 +83,7 @@ export async function PUT(
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  const perm = permissionMiddleware(auth.role, 'tenants');
+  const perm = permissionMiddleware(auth.role, 'settings');
   if (perm) return perm;
 
   try {
@@ -84,13 +106,31 @@ export async function PUT(
       );
     }
 
+    if (parsed.data.countryCode && auth.role !== 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { success: false, error: { code: 'FORBIDDEN', message: 'Only platform admins can change the country' } },
+        { status: 403 }
+      );
+    }
+
     // Verify tenant exists
-    const existing = await prisma.tenant.findUnique({ where: { id } });
+    const existing = await prisma.tenant.findUnique({
+      where: { id },
+      include: { country: true },
+    });
     if (!existing) {
       return NextResponse.json(
         { success: false, error: { code: 'TENANT_NOT_FOUND', message: 'Tenant not found' } },
         { status: 404 }
       );
+    }
+
+    if (parsed.data.countryCode || parsed.data.currencyCode !== undefined) {
+      await validateTenantCountrySelection({
+        countryCode: parsed.data.countryCode ?? existing.countryCode,
+        currencyCode:
+          parsed.data.currencyCode === undefined ? existing.currencyCode : parsed.data.currencyCode,
+      });
     }
 
     // Check slug uniqueness if changing
@@ -120,20 +160,31 @@ export async function PUT(
     const tenant = await prisma.tenant.update({
       where: { id },
       data: parsed.data,
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        domain: true,
-        logoUrl: true,
-        primaryColor: true,
-        description: true,
-        whatsappNumber: true,
-        active: true,
-      },
+      select: tenantSelect,
     });
 
-    return NextResponse.json({ success: true, data: tenant });
+    if (parsed.data.countryCode && parsed.data.countryCode !== existing.countryCode) {
+      await logAction({
+        tenantId: id,
+        userId: auth.userId,
+        action: 'UPDATE',
+        entity: 'Tenant',
+        entityId: id,
+        changes: {
+          countryCode: { from: existing.countryCode, to: parsed.data.countryCode },
+        },
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...tenant,
+        effectiveCurrencyCode: getEffectiveCurrency(tenant),
+        effectiveLocale: getEffectiveLocale(tenant),
+        effectiveTimezone: getEffectiveTimezone(tenant),
+      },
+    });
   } catch (error) {
     return handleError(error);
   }

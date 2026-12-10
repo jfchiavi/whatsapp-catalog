@@ -1,9 +1,11 @@
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
+import { validateTenantCountrySelection } from '@/modules/countries/country.service';
 
 export const getAllTenants = async () => {
   return prisma.tenant.findMany({
     include: {
+      country: true,
       _count: {
         select: {
           users: true,
@@ -20,6 +22,7 @@ export const getTenantById = async (id: string) => {
   const tenant = await prisma.tenant.findUnique({
     where: { id },
     include: {
+      country: true,
       _count: {
         select: {
           users: true,
@@ -40,7 +43,11 @@ export const getTenantById = async (id: string) => {
 export const createTenant = async (data: {
   name: string;
   slug: string;
+  countryCode: string;
   domain?: string;
+  currencyCode?: string;
+  locale?: string;
+  timezone?: string;
   logoUrl?: string;
   primaryColor?: string;
   description?: string;
@@ -54,16 +61,26 @@ export const createTenant = async (data: {
     throw new AppError('Tenant with this name or slug already exists', 409, 'TENANT_EXISTS');
   }
 
+  await validateTenantCountrySelection({
+    countryCode: data.countryCode,
+    currencyCode: data.currencyCode,
+  });
+
   return prisma.tenant.create({
     data: {
       name: data.name,
       slug: data.slug,
+      countryCode: data.countryCode,
+      currencyCode: data.currencyCode,
+      locale: data.locale,
+      timezone: data.timezone,
       domain: data.domain,
       logoUrl: data.logoUrl,
       primaryColor: data.primaryColor,
       description: data.description,
       whatsappNumber: data.whatsappNumber,
     },
+    include: { country: true },
   });
 };
 
@@ -72,6 +89,10 @@ export const updateTenant = async (
   data: {
     name?: string;
     slug?: string;
+    countryCode?: string;
+    currencyCode?: string | null;
+    locale?: string | null;
+    timezone?: string | null;
     domain?: string;
     logoUrl?: string;
     primaryColor?: string;
@@ -94,9 +115,17 @@ export const updateTenant = async (
     }
   }
 
+  if (data.countryCode || data.currencyCode) {
+    await validateTenantCountrySelection({
+      countryCode: data.countryCode ?? tenant.countryCode,
+      currencyCode: data.currencyCode === undefined ? tenant.currencyCode : data.currencyCode,
+    });
+  }
+
   return prisma.tenant.update({
     where: { id },
     data,
+    include: { country: true },
   });
 };
 

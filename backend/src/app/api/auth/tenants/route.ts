@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { hashPassword } from '@/lib/auth';
+import { validateTenantCountrySelection } from '@/modules/countries/country.service';
 import { registerTenantSchema } from '@/validators/tenant.schema';
 
 export async function POST(req: Request) {
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const { tenantName, slug, adminName, adminEmail, adminPassword } = parsed.data;
+  const { tenantName, slug, countryCode, currencyCode, locale, timezone, adminName, adminEmail, adminPassword } = parsed.data;
 
   const existingTenant = await prisma.tenant.findFirst({
     where: { OR: [{ name: tenantName }, { slug }] },
@@ -27,11 +28,33 @@ export async function POST(req: Request) {
     );
   }
 
+  try {
+    await validateTenantCountrySelection({ countryCode, currencyCode });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: {
+          code: error instanceof Error && 'code' in error ? String(error.code) : 'INVALID_COUNTRY',
+          message: error instanceof Error ? error.message : 'Invalid country selection',
+        },
+      },
+      { status: 400 }
+    );
+  }
+
   const hashedPassword = await hashPassword(adminPassword);
 
   const result = await prisma.$transaction(async (tx) => {
     const tenant = await tx.tenant.create({
-      data: { name: tenantName, slug },
+      data: {
+        name: tenantName,
+        slug,
+        countryCode,
+        currencyCode,
+        locale,
+        timezone,
+      },
     });
 
     const admin = await tx.user.create({

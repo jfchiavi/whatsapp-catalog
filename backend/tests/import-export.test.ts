@@ -18,7 +18,12 @@ describe('Import/Export service', () => {
 
   beforeAll(async () => {
     await prisma.tenant.create({
-      data: { id: tenantAId, name: 'Import Tenant', slug: `imp-a-${suffix}` },
+      data: {
+        id: tenantAId,
+        name: 'Import Tenant',
+        slug: `imp-a-${suffix}`,
+        country: { connect: { code: 'BO' } },
+      },
     });
     await prisma.user.create({
       data: {

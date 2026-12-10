@@ -76,7 +76,7 @@ export const CreateDiscountModal = ({ onClose, onSubmit, isSubmitting }: Props) 
             </div>
             <div>
               <label className="block text-sm text-gray-600 mb-1">
-                Valor {type === 'PERCENTAGE' ? '(%)' : '($)'}
+                Valor {type === 'PERCENTAGE' ? '(%)' : '(monto)'}
               </label>
               <input
                 type="number"

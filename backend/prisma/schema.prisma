@@ -44,6 +44,7 @@ enum DiscountType {
 enum PaymentGatewayType {
   LIBELULA
   CUCU
+  MERCADO_PAGO
 }
 
 enum BillingProviderType {
@@ -51,11 +52,34 @@ enum BillingProviderType {
   LIBELULA_NATIVE
 }
 
+model Country {
+  code                      String                    @id
+  slug                      String                    @unique
+  name                      String
+  defaultCurrencyCode       String
+  supportedCurrencies       String[]                  @default([])
+  locale                    String
+  timezone                  String
+  phonePrefix               String
+  supportedPaymentGateways  PaymentGatewayType[]      @default([])
+  supportedBillingProviders BillingProviderType[]     @default([])
+  active                    Boolean                   @default(true)
+  createdAt                 DateTime                  @default(now())
+  updatedAt                 DateTime                  @updatedAt
+
+  tenants                   Tenant[]
+}
+
 model Tenant {
   id             String   @id @default(uuid())
   name           String
   slug           String   @unique
   domain         String?  @unique
+  countryCode    String
+  country        Country  @relation(fields: [countryCode], references: [code])
+  currencyCode   String?
+  locale         String?
+  timezone       String?
   logoUrl        String?
   primaryColor   String?  @default("#000000")
   description    String?
@@ -85,6 +109,8 @@ model Tenant {
   discounts      Discount[]
   paymentConfigs TenantPaymentConfig[]
   billingConfigs TenantBillingConfig[]
+
+  @@index([countryCode])
 }
 
 model TenantPaymentConfig {
@@ -287,6 +313,7 @@ model Sale {
   branchId  String
   userId    String?
   total     Float
+  currencyCode String @default("BOB")
   createdAt DateTime @default(now())
   tenantId  String
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
@@ -384,6 +411,7 @@ model Order {
   customerNotes    String?
   status           String   @default("pending") // pending | contacted | confirmed | completed | cancelled
   totalSnapshot    Float
+  currencyCode     String   @default("BOB")
   whatsappMessage  String
   whatsappUrl      String
   gatewayTransactionId String?  @unique

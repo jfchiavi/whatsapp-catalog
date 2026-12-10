@@ -4,10 +4,20 @@ import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { getAllTenants, createTenant } from '@/modules/platform/platform.service';
 import { handleError } from '@/lib/errors';
 import { z } from 'zod';
+import {
+  countryCodeSchema,
+  currencyCodeSchema,
+  localeSchema,
+  timezoneSchema,
+} from '@/validators/country.schema';
 
 const createTenantSchema = z.object({
   name: z.string().min(2),
   slug: z.string().min(2).regex(/^[a-z0-9-]+$/, 'Slug must be lowercase alphanumeric with hyphens'),
+  countryCode: countryCodeSchema,
+  currencyCode: currencyCodeSchema.optional(),
+  locale: localeSchema.optional(),
+  timezone: timezoneSchema.optional(),
   domain: z.string().optional(),
   logoUrl: z.string().url().optional(),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),

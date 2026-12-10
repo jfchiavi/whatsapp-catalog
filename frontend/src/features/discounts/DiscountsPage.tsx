@@ -7,9 +7,11 @@ import {
   useUpdateDiscount,
 } from '@/hooks/useDiscounts';
 import { CreateDiscountModal } from './CreateDiscountModal';
+import { useMoney } from '@/hooks/useMoney';
 
 export default function DiscountsPage() {
   const { data: discounts, isLoading } = useDiscounts();
+  const { format } = useMoney();
   const createDiscount = useCreateDiscount();
   const updateDiscount = useUpdateDiscount();
   const deleteDiscount = useDeleteDiscount();
@@ -62,7 +64,7 @@ export default function DiscountsPage() {
                 <td className="p-2 font-medium">{discount.name}</td>
                 <td className="p-2 text-sm">{discount.type === 'PERCENTAGE' ? 'Porcentaje' : 'Fijo'}</td>
                 <td className="p-2 text-sm">
-                  {discount.type === 'PERCENTAGE' ? `${discount.value}%` : `$${discount.value.toFixed(2)}`}
+                  {discount.type === 'PERCENTAGE' ? `${discount.value}%` : format(discount.value)}
                 </td>
                 <td className="p-2 text-sm">{scopeLabel(discount)}</td>
                 <td className="p-2 text-xs text-gray-500">

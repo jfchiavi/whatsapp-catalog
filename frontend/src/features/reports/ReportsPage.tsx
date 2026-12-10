@@ -9,6 +9,7 @@ import {
   useBranchComparison,
 } from '@/hooks/useReports';
 import { formatDateInput, parseDateInput } from '@/utils/date';
+import { useMoney } from '@/hooks/useMoney';
 import { SalesLineChart } from './components/SalesLineChart';
 import { TopProductsBarChart } from './components/TopProductsBarChart';
 import { BranchComparisonBarChart } from './components/BranchComparisonBarChart';
@@ -23,6 +24,7 @@ const defaultFrom = new Date();
 defaultFrom.setDate(now.getDate() - 30);
 
 export default function ReportsPage() {
+  const { format } = useMoney();
     // 🔹 Estado usado por los hooks
   const [fromDate, setFromDate] = useState<Date>(defaultFrom);
   const [toDate, setToDate] = useState<Date>(now);
@@ -112,11 +114,11 @@ const handleExportPDF = async () => {
     return <div>Error al cargar reportes</div>;
   }
 
-  function sortedBranches(branches: any[]): { branchId: string; branchName: string; totalSales: number; totalAmount: number; }[] {
+  function sortedBranches(branches: { branchId: string; branchName: string; totalSales: number; totalAmount: number }[]): { branchId: string; branchName: string; totalSales: number; totalAmount: number; }[] {
     return [...branches].sort((a, b) => b.totalAmount - a.totalAmount);
   }
 
-  function topFiveStockInventory(inventory: any[]): { productId: string; name: string; totalStock: number; inventoryValue: number; }[] {
+  function topFiveStockInventory(inventory: { productId: string; name: string; totalStock: number; inventoryValue: number }[]): { productId: string; name: string; totalStock: number; inventoryValue: number; }[] {
   return [...inventory]
   .sort((a, b) => b.inventoryValue - a.inventoryValue)
   .slice(0, 5);
@@ -184,7 +186,7 @@ const handleExportPDF = async () => {
                 <tr key={row.date} className="border-t">
                   <td className="p-2">{row.date}</td>
                   <td className="p-2 text-center">{row.totalSales}</td>
-                  <td className="p-2 text-center">${row.totalAmount}</td>
+                  <td className="p-2 text-center">{format(row.totalAmount)}</td>
                 </tr>
               ))}
             </tbody>
@@ -211,7 +213,7 @@ const handleExportPDF = async () => {
                 <tr key={p.productId} className="border-t">
                   <td className="p-2">{p.name}</td>
                   <td className="p-2 text-center">{p.quantitySold}</td>
-                  <td className="p-2 text-center">${p.totalRevenue}</td>
+                  <td className="p-2 text-center">{format(p.totalRevenue)}</td>
                 </tr>
               ))}
             </tbody>
@@ -243,7 +245,7 @@ const handleExportPDF = async () => {
                 <tr key={i.productId} className="border-t">
                   <td className="p-2">{i.name}</td>
                   <td className="p-2 text-center">{i.totalStock}</td>
-                  <td className="p-2 text-center">${i.inventoryValue}</td>
+                  <td className="p-2 text-center">{format(i.inventoryValue)}</td>
                 </tr>
               ))}
             </tbody>
@@ -274,7 +276,7 @@ const handleExportPDF = async () => {
                 <tr key={b.branchId} className="border-t">
                   <td className="p-2">{b.branchName}</td>
                   <td className="p-2 text-center">{b.totalSales}</td>
-                  <td className="p-2 text-center">${b.totalAmount}</td>
+                  <td className="p-2 text-center">{format(b.totalAmount)}</td>
                 </tr>
               ))}
             </tbody>

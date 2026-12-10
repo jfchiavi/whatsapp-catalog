@@ -15,6 +15,7 @@ export const createSale = async (sale: CreateSaleBody): Promise<Sale> => {
                 quantity: item.quantity,
                 price: 0,
             })),
+            currencyCode: 'BOB',
             subtotal: 0,
             discount: 0,
             total: 0,

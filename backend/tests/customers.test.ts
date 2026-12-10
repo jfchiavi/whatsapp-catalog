@@ -17,8 +17,8 @@ describe('Customers service', () => {
   beforeAll(async () => {
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Cust Tenant A', slug: `cust-a-${suffix}` },
-        { id: tenantBId, name: 'Cust Tenant B', slug: `cust-b-${suffix}` },
+        { id: tenantAId, name: 'Cust Tenant A', slug: `cust-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'Cust Tenant B', slug: `cust-b-${suffix}`, countryCode: 'BO' },
       ],
     });
     await prisma.branch.create({

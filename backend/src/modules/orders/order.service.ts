@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
+import { roundMoney } from '@/lib/money';
 
 export const getOrders = async (tenantId: string, branchId?: string) => {
   const where: Record<string, unknown> = { tenantId };
@@ -149,13 +150,14 @@ export const confirmOrder = async (
       data: {
         userId,
         branchId: order.branchId,
-        total: order.totalSnapshot,
+        total: roundMoney(order.totalSnapshot, order.currencyCode),
+        currencyCode: order.currencyCode,
         tenantId,
         items: {
           create: order.items.map((item) => ({
             variantId: item.variantId,
             quantity: item.quantity,
-            price: item.unitPriceSnapshot,
+            price: roundMoney(item.unitPriceSnapshot, order.currencyCode),
             tenantId,
           })),
         },

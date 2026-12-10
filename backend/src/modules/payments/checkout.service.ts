@@ -62,6 +62,7 @@ const toOrderContext = (
     id: string;
     tenantId: string;
     totalSnapshot: number;
+    currencyCode: string;
     customerName: string;
     customerPhone: string;
     items: Array<{
@@ -77,6 +78,7 @@ const toOrderContext = (
   id: order.id,
   tenantId: order.tenantId,
   totalSnapshot: order.totalSnapshot,
+  currencyCode: order.currencyCode,
   customerName: order.customerName,
   customerPhone: order.customerPhone,
   customerEmail,

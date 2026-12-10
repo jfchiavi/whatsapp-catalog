@@ -15,6 +15,7 @@ export interface CustomerData {
 export interface CustomerOrderData {
   id: string;
   status: string;
+  currencyCode: string;
   totalSnapshot: number;
   customerName: string;
   customerPhone: string;

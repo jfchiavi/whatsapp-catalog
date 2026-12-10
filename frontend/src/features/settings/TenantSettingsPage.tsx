@@ -1,96 +1,200 @@
-import { useState } from 'react';
-import { useTenants, useDeleteTenant } from '../../hooks/useTenants';
-import { CreateTenantModal } from '../platform/CreateTenantModal';
-import { Pencil, Trash2, Plus } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { useTenantConfig, useUpdateTenantConfig } from '@/hooks/useTenantConfig';
 
 export default function TenantSettingsPage() {
-  const { data: tenants, isLoading } = useTenants();
-  const deleteTenant = useDeleteTenant();
-  const [showCreate, setShowCreate] = useState(false);
-  const [editingTenant, setEditingTenant] = useState<string | null>(null);
+  const { user } = useAuth();
+  const tenantId = user?.tenantId ?? null;
+  const { data: tenant, isLoading, error } = useTenantConfig(tenantId);
+  const updateTenant = useUpdateTenantConfig(tenantId);
 
-  if (isLoading) return <div>Cargando tenants...</div>;
+  if (!tenantId) {
+    return (
+      <div className="space-y-2">
+        <h1 className="text-xl font-bold">Configuración</h1>
+        <p className="text-gray-600">
+          Esta cuenta no pertenece a un tenant. Gestioná los tenants desde{' '}
+          <a className="text-blue-600 underline" href="/platform/tenants">
+            /platform/tenants
+          </a>
+          .
+        </p>
+      </div>
+    );
+  }
+
+  if (isLoading) return <div>Cargando configuración...</div>;
+  if (error || !tenant) return <div>No se pudo cargar la configuración del tenant.</div>;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const value = (key: string) => String(form.get(key) ?? '').trim();
+
+    updateTenant.mutate({
+      name: value('name'),
+      slug: value('slug'),
+      domain: value('domain') || null,
+      currencyCode: value('currencyCode') || null,
+      locale: value('locale') || null,
+      timezone: value('timezone') || null,
+      logoUrl: value('logoUrl') || null,
+      primaryColor: value('primaryColor') || '#000000',
+      description: value('description') || null,
+      whatsappNumber: value('whatsappNumber') || null,
+    });
+  };
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h1 className="text-xl font-bold">Configuración — Tenants</h1>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
-        >
-          <Plus size={18} />
-          Crear Tenant
-        </button>
+      <div>
+        <h1 className="text-xl font-bold">Configuración del tenant</h1>
+        <p className="text-sm text-gray-500">
+          {tenant.country.name} · {tenant.effectiveCurrencyCode} · {tenant.effectiveLocale} ·{' '}
+          {tenant.effectiveTimezone}
+        </p>
       </div>
 
-      {!tenants || tenants.length === 0 ? (
-        <div className="text-gray-500">No hay tenants creados</div>
-      ) : (
-        <table className="w-full border">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="p-2 text-left">Nombre</th>
-              <th className="p-2 text-left">Slug</th>
-              <th className="p-2 text-center">Usuarios</th>
-              <th className="p-2 text-center">Productos</th>
-              <th className="p-2 text-center">Sucursales</th>
-              <th className="p-2 text-center">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tenants.map((tenant) => (
-              <tr key={tenant.id} className="border-t">
-                <td className="p-2">
-                  <div className="flex items-center gap-2">
-                    {tenant.logoUrl && (
-                      <img src={tenant.logoUrl} className="w-8 h-8 rounded" />
-                    )}
-                    <div>
-                      <p className="font-medium">{tenant.name}</p>
-                      {tenant.domain && (
-                        <p className="text-xs text-gray-400">{tenant.domain}</p>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td className="p-2 text-sm text-gray-500">{tenant.slug}</td>
-                <td className="p-2 text-center">{tenant._count?.users ?? 0}</td>
-                <td className="p-2 text-center">{tenant._count?.products ?? 0}</td>
-                <td className="p-2 text-center">{tenant._count?.branches ?? 0}</td>
-                <td className="p-2 text-center space-x-1">
-                  <button
-                    onClick={() => setEditingTenant(tenant.id)}
-                    className="p-1 text-gray-500 hover:text-blue-600"
-                  >
-                    <Pencil size={16} />
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (confirm('¿Eliminar este tenant?')) {
-                        deleteTenant.mutate(tenant.id);
-                      }
-                    }}
-                    className="p-1 text-gray-500 hover:text-red-600"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <form onSubmit={handleSubmit} className="grid max-w-2xl gap-3">
+        <div>
+          <label className="mb-1 block text-sm font-medium">Nombre *</label>
+          <input
+            name="name"
+            defaultValue={tenant.name}
+            className="w-full rounded-lg border px-3 py-2"
+            required
+          />
+        </div>
 
-      {showCreate && (
-        <CreateTenantModal onClose={() => setShowCreate(false)} />
-      )}
-      {editingTenant && (
-        <CreateTenantModal
-          tenantId={editingTenant}
-          onClose={() => setEditingTenant(null)}
-        />
-      )}
+        <div>
+          <label className="mb-1 block text-sm font-medium">Slug *</label>
+          <input
+            name="slug"
+            defaultValue={tenant.slug}
+            pattern="^[a-z0-9-]+$"
+            className="w-full rounded-lg border px-3 py-2"
+            required
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm font-medium">País</label>
+            <input
+              value={`${tenant.country.name} (${tenant.countryCode})`}
+              readOnly
+              className="w-full rounded-lg border bg-gray-50 px-3 py-2 text-gray-600"
+            />
+            <p className="mt-1 text-xs text-gray-400">
+              Solo un administrador de plataforma puede cambiarlo.
+            </p>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">Moneda</label>
+            <select
+              name="currencyCode"
+              defaultValue={tenant.currencyCode ?? ''}
+              className="w-full rounded-lg border px-3 py-2"
+            >
+              <option value="">
+                Usar la del país ({tenant.country.defaultCurrencyCode})
+              </option>
+              {tenant.country.supportedCurrencies.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm font-medium">Locale</label>
+            <input
+              name="locale"
+              defaultValue={tenant.locale ?? ''}
+              placeholder={tenant.country.locale}
+              className="w-full rounded-lg border px-3 py-2"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">Zona horaria</label>
+            <input
+              name="timezone"
+              defaultValue={tenant.timezone ?? ''}
+              placeholder={tenant.country.timezone}
+              className="w-full rounded-lg border px-3 py-2"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium">Dominio</label>
+          <input
+            name="domain"
+            defaultValue={tenant.domain ?? ''}
+            placeholder="ej: mitienda.com"
+            className="w-full rounded-lg border px-3 py-2"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium">Logo URL</label>
+          <input
+            name="logoUrl"
+            type="url"
+            defaultValue={tenant.logoUrl ?? ''}
+            className="w-full rounded-lg border px-3 py-2"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium">Color primario</label>
+          <input
+            name="primaryColor"
+            type="color"
+            defaultValue={tenant.primaryColor}
+            className="h-10 w-full rounded-lg border"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium">Descripción</label>
+          <textarea
+            name="description"
+            defaultValue={tenant.description ?? ''}
+            rows={3}
+            className="w-full rounded-lg border px-3 py-2"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium">WhatsApp</label>
+          <input
+            name="whatsappNumber"
+            defaultValue={tenant.whatsappNumber ?? ''}
+            placeholder={`${tenant.country.phonePrefix}...`}
+            className="w-full rounded-lg border px-3 py-2"
+          />
+        </div>
+
+        {updateTenant.isError && (
+          <p className="text-sm text-red-600">No se pudieron guardar los cambios.</p>
+        )}
+        {updateTenant.isSuccess && (
+          <p className="text-sm text-green-600">Configuración actualizada.</p>
+        )}
+
+        <button
+          type="submit"
+          disabled={updateTenant.isPending}
+          className="w-fit rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
+        >
+          {updateTenant.isPending ? 'Guardando...' : 'Guardar cambios'}
+        </button>
+      </form>
     </div>
   );
 }

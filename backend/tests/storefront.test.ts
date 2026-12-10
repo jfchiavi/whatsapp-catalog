@@ -102,8 +102,8 @@ describe('Storefront service', () => {
   it('keeps draft private until publish and publishes only its tenant content', async () => {
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Storefront A', slug: slugA },
-        { id: tenantBId, name: 'Storefront B', slug: slugB },
+        { id: tenantAId, name: 'Storefront A', slug: slugA, countryCode: 'BO' },
+        { id: tenantBId, name: 'Storefront B', slug: slugB, countryCode: 'BO' },
       ],
     });
 
@@ -165,8 +165,8 @@ describe('Storefront service', () => {
     process.env.JWT_ACCESS_SECRET = 'storefront-test-secret';
     await prisma.tenant.createMany({
       data: [
-        { id: routeTenantAId, name: 'Route Store A', slug: routeSlugA },
-        { id: routeTenantBId, name: 'Route Store B', slug: routeSlugB },
+        { id: routeTenantAId, name: 'Route Store A', slug: routeSlugA, countryCode: 'BO' },
+        { id: routeTenantBId, name: 'Route Store B', slug: routeSlugB, countryCode: 'BO' },
       ],
     });
     const token = generateAccessToken({ userId: 'admin-a', role: 'ADMIN', tenantId: routeTenantAId });

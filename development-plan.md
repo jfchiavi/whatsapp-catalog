@@ -770,6 +770,197 @@ Auditar transacciones pagadas en Libélula por rango de fechas y permitir sincro
 
 ---
 
+## Slice 12: País y moneda (fundaciones + backfill)
+
+> Fuente: plan multi-país aprobado. Decisiones: URL path por país (`/bo`, `/ar`) con dominio propio opcional por tenant; credenciales de cobro por tenant; MercadoPago Checkout Pro; facturación AR fase 2; moneda derivada del país con override; `Float` + redondeo; `Country` en DB + registry de capacidades; backfill BO/BOB.
+
+### Objetivo
+
+Introducir país y moneda como conceptos de primer nivel, sin romper tenants ni datos existentes: `Country` en base de datos, `Tenant.countryCode/currencyCode`, endpoints de países, y creación/configuración de tenants con país y moneda.
+
+### Decisiones de contrato
+
+- `Country` guarda metadata (`defaultCurrencyCode`, `supportedCurrencies`, `locale`, `timezone`, `phonePrefix`) y capacidades (`supportedPaymentGateways`, `supportedBillingProviders`); las implementaciones concretas viven en el registry de código.
+- `Tenant.countryCode` es obligatorio y se backfillea a `BO` para los tenants existentes. Cambiarlo después de crear solo lo permite `SUPER_ADMIN` con auditoría.
+- `Tenant.currencyCode/locale/timezone` son overrides opcionales; el valor efectivo es `override ?? valor del país`.
+- La moneda y el país se resuelven en servidor desde el tenant; nunca se aceptan como autoridad desde body/query.
+- Se agrega `MERCADO_PAGO` al enum `PaymentGatewayType` de forma aditiva.
+
+### Checks de implementación
+
+#### Schema y migración
+- [x] Agregar enum `PaymentGatewayType.MERCADO_PAGO`.
+- [x] Crear modelo `Country` (code, slug, name, defaultCurrencyCode, supportedCurrencies, locale, timezone, phonePrefix, supportedPaymentGateways, supportedBillingProviders, active) con relación a `Tenant`.
+- [x] Agregar `Tenant.countryCode`, `currencyCode?`, `locale?`, `timezone?` con FK a `Country`.
+- [x] Migración aditiva: crear `Country`, sembrar BO y AR, agregar `Tenant.countryCode` nullable, backfill `BO`, luego `NOT NULL` + FK.
+- [x] Seed de países: BO (`BOB`, `es-BO`, `America/La_Paz`, `+591`, gateways `LIBELULA/CUCU`, billing `FACTELEC/LIBELULA_NATIVE`) y AR (`ARS`, `es-AR`, `America/Argentina/Buenos_Aires`, `+54`, gateway `MERCADO_PAGO`, billing vacío).
+
+#### Backend
+- [x] `modules/countries/country.service.ts`: `getCountries`, `getCountryByCode/Slug`, `getEffectiveTenantContext`, `assertGatewayAllowed`, `assertBillingAllowed`, `assertCurrencyAllowed`.
+- [x] `validators/country.schema.ts` y `validators/tenant.schema.ts` con `countryCode`, `currencyCode`, `locale`, `timezone`.
+- [x] `GET /api/countries` y `GET /api/countries/:slug`.
+- [x] Extender `GET /api/tenant/:slug/config` y `GET /api/tenants/:id/config` con país/moneda/locale/timezone.
+- [x] `POST /api/auth/tenants` y `POST/PUT /api/platform/tenants` aceptan y validan `countryCode`; el servicio de plataforma crea el tenant con país/moneda.
+- [x] `GET /api/auth/me` incluye `countryCode/currencyCode/locale/timezone` del tenant; `POST /api/auth/login` también los devuelve.
+
+#### Frontend
+- [x] `services/countries.api.ts` y tipos de país.
+- [x] Selector de país en `CreateTenantModal`; moneda derivada y override opcional.
+- [x] `TenantConfig`/`TenantSettings` con país/moneda/locale/timezone.
+- [x] Corregir `/dashboard/settings`: el ADMIN edita su tenant (no la lista global); el panel de plataforma queda en `/platform/tenants`.
+
+#### Tests
+- [x] Backfill de tenants existentes a BO/BOB (verificado en la DB local: 7/7 tenants con `countryCode = 'BO'`).
+- [x] Crear tenant AR y verificar moneda efectiva ARS (`tests/countries.test.ts`).
+- [x] Override de moneda permitido/rechazado según `supportedCurrencies` (`tests/countries.test.ts`).
+- [x] Aislamiento: un tenant no puede cambiar de país por body/header (`tests/countries.test.ts`).
+
+### Checks de validación manual
+
+- [ ] Los tenants existentes aparecen como Bolivia/BOB.
+- [ ] Crear un tenant Argentina y verificar ARS en la respuesta.
+- [ ] Un ADMIN de tenant ve y edita su configuración; no ve tenants de otros.
+
+---
+
+## Slice 13: Formato monetario y snapshots
+
+> Fuente: plan multi-país aprobado. Depende de Slice 12.
+
+### Objetivo
+
+Que cada monto se muestre y persista con la moneda/locale correctos, y que órdenes/ventas conserven la moneda con la que se crearon.
+
+### Checks de implementación
+
+- [x] `Order.currencyCode` y `Sale.currencyCode` (snapshots) al crear desde carrito, venta y confirmación/webhook. No existe importación de ventas en el código actual.
+- [x] Backfill de órdenes/ventas existentes a BOB (columnas `NOT NULL DEFAULT 'BOB'`; verificado `Sale` 26/26 en BOB).
+- [x] `backend/src/lib/money.ts`: decimales por moneda, `roundMoney`, `formatMoney`.
+- [x] `frontend/src/utils/money.ts` + hook `useMoney` con `Intl.NumberFormat` (currency + locale del tenant).
+- [x] Mensajes WhatsApp del backend con moneda/locale correctos; teléfono normalizado con `Country.phonePrefix`.
+- [x] Reemplazar `$`, `.toFixed(2)`, `es-AR`/`ARS` en catálogo, carrito, pedidos, ventas, productos, descuentos, clientes, dashboard y `lib/whatsapp.ts`.
+- [x] Retirar/relocalizar `businessConfig.currency`.
+
+### Checks de validación manual
+
+- [ ] Un tenant BO y uno AR muestran símbolo/formato distintos.
+- [ ] Una orden y una venta guardan y muestran su moneda original.
+- [ ] El mensaje de WhatsApp muestra el total en la moneda correcta.
+
+---
+
+## Slice 14: Generalización de pagos + validación por país
+
+> Fuente: plan multi-país aprobado. Depende de Slice 12.
+
+### Objetivo
+
+Desacoplar las credenciales de pago de Libélula y validar que cada tenant use solo pasarelas soportadas por su país, manteniendo Libélula funcionando.
+
+### Checks de implementación
+
+- [ ] `TenantPaymentConfig.credentialsEncrypted Json` con backfill `{ appkey: <ciphertext> }` y drop de `appkeyEncrypted`.
+- [ ] `PaymentGatewayCredentials` genérico (`{ gateway, credentials }`); actualizar Libélula y `payment-config.service`.
+- [ ] `Order.paymentGateway` y chequeo de gateway ∈ país en config y checkout.
+- [ ] Webhook `GET`/`POST` con body/headers; búsqueda por `paymentGateway + gatewayTransactionId`; `orderId` en `WebhookProcessResult`.
+- [ ] Mantener compatibilidad: la API de payment-config sigue aceptando `appkey` legado.
+- [ ] UI de configuración de pagos por tenant con credenciales específicas por gateway y máscara.
+
+### Checks de validación manual
+
+- [ ] Libélula sigue funcionando para BO sin cambios.
+- [ ] BO rechaza MercadoPago y AR rechaza Libélula con `PAYMENT_GATEWAY_NOT_SUPPORTED`.
+- [ ] El webhook GET de Libélula y la conciliación existente siguen operativos.
+
+---
+
+## Slice 15: MercadoPago Checkout Pro
+
+> Fuente: plan multi-país aprobado. Depende de Slice 14.
+
+### Objetivo
+
+Permitir que los tenants de Argentina cobren con MercadoPago Checkout Pro, con webhook firmado e idempotente.
+
+### Checks de implementación
+
+- [ ] `MercadoPagoPaymentStrategy` + registro en `builtin-strategies.ts`.
+- [ ] Credenciales `accessToken/publicKey/webhookSecret` cifradas.
+- [ ] `createPayment`: preferencia con `items`, `currency_id`, `external_reference = order.id`, `notification_url` con `tenantId`, `back_urls`.
+- [ ] Guardar `gatewayTransactionId = preference.id`, `gatewayPaymentUrl = init_point`, `gatewayQrUrl = null`.
+- [ ] Webhook POST: verificar `x-signature`, consultar el pago con el token del tenant, resolver por `external_reference`, confirmar orden y descontar stock con `processPaidOrder`.
+- [ ] Frontend: `CheckoutResult` usa link de pago (sin QR); mapear nuevos códigos de error.
+- [ ] Tests con `fetch` mockeado (preferencia, webhook aprobado, firma inválida, idempotencia).
+- [ ] (Opcional) conciliación `queryPayments` de MercadoPago.
+
+### Checks de validación manual
+
+- [ ] Un tenant AR genera preferencia y recibe `init_point`.
+- [ ] Un pago sandbox aprobado confirma la orden una sola vez.
+- [ ] Un tenant BO con Libélula no se ve afectado.
+
+---
+
+## Slice 16: Portada raíz por país y routing
+
+> Fuente: plan multi-país aprobado. Depende de Slices 12–15.
+
+### Objetivo
+
+Exponer `compratienda.com`, `compratienda.com/:countrySlug`, `compratienda.com/:countrySlug/:tenantSlug` y dominios propios por tenant, mostrando en la portada de país solo productos de tenants activos de ese país.
+
+### Checks de implementación
+
+- [ ] `GET /api/marketplace/products?country=` filtrando `tenant.active` y `tenant.countryCode`.
+- [ ] `GET /api/countries` con conteos para el selector.
+- [ ] Frontend: `PlatformHome` (selector), `CountryMarketplace` (`/:countrySlug`), rutas de tenant con país.
+- [ ] Redirect de `/t/:tenantSlug` a `/:countrySlug/:tenantSlug`.
+- [ ] `TenantProvider` con país/slug y resolución por dominio; `Header` y links con país.
+- [ ] Validar que el tenant pertenezca al país de la URL (404 si no).
+- [ ] Endurecer el flujo público: derivar tenant del contexto validado y no del body.
+
+### Checks de validación manual
+
+- [ ] `/bo` lista solo tenants BO y `/ar` solo AR.
+- [ ] `/bo/athelnova` y `athelnova.com` muestran el mismo tenant.
+- [ ] No se mezclan productos ni monedas entre países.
+- [ ] Las rutas viejas `/t/:slug` redirigen correctamente.
+
+---
+
+## Slice 17: Facturación AR (fase 2)
+
+> Fuente: plan multi-país aprobado. Se activa cuando se defina el proveedor.
+
+### Objetivo
+
+Emitir comprobantes electrónicos de Argentina sin afectar FactElec de Bolivia.
+
+### Checks de implementación
+
+- [ ] Generalizar `Variant.codigoProductoSin` a `taxMetadata`/código fiscal por proveedor manteniendo compatibilidad.
+- [ ] Nuevo `BillingProviderType` y `IBillingStrategy` para AR.
+- [ ] `Country.supportedBillingProviders` y validación en config.
+- [ ] Datos fiscales del tenant (CUIT, punto de venta, IVA) cifrados.
+- [ ] Webhook/orquestación de facturación AR con reintentos auditados.
+
+### Checks de validación manual
+
+- [ ] Emitir una factura AR sandbox sin romper FactElec BO.
+- [ ] La orden guarda `billingInvoiceId`/`billingInvoiceUrl` de AR.
+
+---
+
+## Transversal: pruebas y compatibilidad multi-país
+
+- [ ] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago y routing.
+- [ ] `npx tsc --noEmit`, `npm run build` backend/frontend y ESLint focalizado.
+- [ ] `npx prisma migrate status` y `prisma migrate diff` vacío.
+- [ ] Actualizar `AGENTS.md` con reglas de país/moneda.
+- [ ] Smoke en Docker con un tenant BO y uno AR.
+
+---
+
 ## Progreso
 
 Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evidencia en código, prueba automatizada o validación manual informada por el usuario; `[ ]` significa pendiente. El agente debe leer el estado actual antes de cambiar marcas y preguntar por los checks manuales que no estén demostrados.
@@ -791,7 +982,13 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Slice 9 completo (webhook idempotente + `FactElecBillingStrategy` + `codigoProductoSin`/`customerNit`/`Sale.userId` nullable y 6 tests; validación con sandbox pendiente)
 - [x] Slice 10 completo (frontend de checkout y estado de pago: bifurcación del CTA, resultado con QR/link/copia, tracking público y mapeo de errores; validación manual sandbox pendiente)
 - [x] Slice 11 completo (conciliación y consulta de pagos: estrategia Libélula, UI `/payments`, sync idempotente y 14 tests; validación con sandbox pendiente)
-- [ ] Próximo slice activo: todos los slices de pagos (6–11) están implementados. Pendientes: validación manual de sandbox Libélula/FactElec (Slices 8–11), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), resolver el drift histórico de `prisma migrate dev`, y luego avanzar con el tramo final (SEO configurable por tenant y analítica avanzada). Validación manual de Slices 0–5 en Docker pendiente
-- [x] Última actualización: Slice 11 implementado — `queryPayments`/`queryOrderPayment` opcionales en `IPaymentStrategy` (Libélula: `consultar_pagos` y `por_identificador`), servicio de conciliación con rangos ≤90 días y export CSV vía `toCSV`, `POST /api/orders/:id/sync-payment` reutilizando `processPaidOrder` (extraído del webhook), UI `/payments` con paginación y sidebar, botón "Sincronizar pago" en detalle de orden (ADMIN), 16 tests/143 totales, builds/lint OK y smoke en Docker
+- [x] Slice 12 completo (país/moneda: `Country`, tenant `countryCode/currencyCode`, endpoints, admin y 7 tests; validación manual de UI pendiente)
+- [x] Slice 13 completo (formato monetario y snapshots de moneda; backend 156 tests, `money`/`phone` tests y build frontend OK; validación manual BO/AR pendiente)
+- [ ] Slice 14 pendiente (generalización de credenciales de pago + validación por país)
+- [ ] Slice 15 pendiente (MercadoPago Checkout Pro)
+- [ ] Slice 16 pendiente (portada raíz por país y routing)
+- [ ] Slice 17 pendiente (facturación AR fase 2)
+- [ ] Próximo slice activo: Slice 14 (generalización de credenciales de pago + validación por país). Pendientes previos: validación manual de sandbox Libélula/FactElec (Slices 8–11), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slice 13) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Slice 13 completado — snapshots `Order.currencyCode`/`Sale.currencyCode` con backfill BOB, utilidades `money`/`phone`, moneda/locale en WhatsApp, formato multi-moneda en backend y frontend (dashboard, catálogo, carrito, pedidos, ventas, reportes, pagos y PDF) y retiro de `businessConfig.currency`. Backend 156 tests y build frontend OK.
 
 Cuando el usuario solicite **"Actualizar progreso"**, comparar este checklist con el código actual y con la evidencia proporcionada. Cuando solicite **"Continuar con el Slice #"**, trabajar únicamente en ese slice, mantener los contratos anteriores y actualizar esta sección al terminar.

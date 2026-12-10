@@ -86,7 +86,7 @@ export class LibelulaPaymentStrategy implements IPaymentStrategy {
       identificador_deuda: order.id,
       callback_url: getCallbackUrl(),
       nombre_cliente: order.customerName,
-      moneda: 'BOB',
+      moneda: order.currencyCode ?? 'BOB',
       ...(order.customerNit ? { nit: order.customerNit, razon_social: order.customerName } : {}),
       lineas_detalle_deuda: order.lines.map((line) => ({
         concepto: line.description,

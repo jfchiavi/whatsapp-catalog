@@ -7,6 +7,7 @@ import { Header } from '@/components/header/Header';
 import { ProductGallery } from '@/components/product/ProductGallery';
 import { QuantitySelector } from '@/components/product/QuantitySelector';
 import { ProductActions } from '@/components/product/ProductActions';
+import { useMoney } from '@/hooks/useMoney';
 
 const ATTRIBUTE_LABELS: Record<string, string> = {
   material: 'Material',
@@ -28,6 +29,7 @@ function TenantProductDetailContent() {
   const { id, tenantSlug } = useParams();
   const { tenant, loading: tenantLoading } = useTenant();
   const { data: product, isLoading, error } = useCatalogProduct(id || '');
+  const { format } = useMoney();
   const [qty, setQty] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const catalogPath = tenantSlug ? `/t/${tenantSlug}/catalogo` : '/catalogo';
@@ -150,7 +152,7 @@ function TenantProductDetailContent() {
               <div className="py-2">
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-black text-gray-900">
-                    ${selectedVariant.price.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {format(selectedVariant.price)}
                   </span>
                   <span className="text-sm text-gray-500 font-medium">/m² con IVA incluido</span>
                 </div>

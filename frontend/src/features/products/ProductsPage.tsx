@@ -11,11 +11,13 @@ import {
 } from '@/hooks/useProducts';
 import { useCreateVariant, useUpdateVariant, useDeleteVariant } from '@/hooks/useVariants';
 import { useExportProducts } from '@/hooks/useImportExport';
+import { useMoney } from '@/hooks/useMoney';
 import { RoleBasedRender } from '@/components/dashboard/auth/RoleBasedRender';
 import type { Product, Variant, CreateProductInput, UpdateProductInput, CreateVariantInput, UpdateVariantInput } from '@/types/product';
 
 export default function ProductsPage() {
   const exportProducts = useExportProducts();
+  const { format } = useMoney();
   const { data: products, isLoading, error } = useProducts();
   const createProductMutation = useCreateProduct();
   const updateProductMutation = useUpdateProduct();
@@ -162,8 +164,8 @@ export default function ProductsPage() {
                   {product.variants.map((variant) => (
                     <tr key={variant.id} className="border-t">
                       <td className="p-3 font-mono text-xs">{variant.sku}</td>
-                      <td className="p-3">${variant.price.toFixed(2)}</td>
-                      <td className="p-3">${variant.cost.toFixed(2)}</td>
+                      <td className="p-3">{format(variant.price)}</td>
+                      <td className="p-3">{format(variant.cost)}</td>
                       <td className="p-3 text-xs text-gray-600">
                         {Object.entries(variant.attributes).length > 0
                           ? Object.entries(variant.attributes)

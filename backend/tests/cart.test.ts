@@ -84,8 +84,10 @@ describe('Cart service', () => {
     expect(order.customerName).toBe('Test Customer');
     expect(order.customerPhone).toBe('+5491112345678');
     expect(order.status).toBe('pending');
+    expect(order.currencyCode).toBe('BOB');
     expect(order.whatsappMessage).toContain('Test Customer');
     expect(order.whatsappMessage).toContain('Total:');
+    expect(order.whatsappMessage).toContain('Bs');
     expect(order.whatsappUrl).toContain('wa.me/');
     expect(order.items.length).toBeGreaterThan(0);
   });
@@ -138,6 +140,7 @@ describe('Cart service', () => {
 
       expect(sale).toBeDefined();
       expect(sale.total).toBeGreaterThan(0);
+      expect(sale.currencyCode).toBe('BOB');
       expect(sale.items.length).toBeGreaterThan(0);
 
       const stockAfter = await prisma.stock.findUnique({

@@ -14,8 +14,8 @@ describe('Audit service and middleware', () => {
   beforeAll(async () => {
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Audit Tenant A', slug: `audit-a-${suffix}` },
-        { id: tenantBId, name: 'Audit Tenant B', slug: `audit-b-${suffix}` },
+        { id: tenantAId, name: 'Audit Tenant A', slug: `audit-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'Audit Tenant B', slug: `audit-b-${suffix}`, countryCode: 'BO' },
       ],
     });
     await prisma.user.create({

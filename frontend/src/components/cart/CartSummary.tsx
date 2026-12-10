@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useCartStore } from "../../store/cart.store";
+import { useMoney } from "@/hooks/useMoney";
 import { Button, WhatsappButton } from "../common/Button";
 import { CheckoutResult } from "./CheckoutResult";
 import { useInitiatePayment } from "@/hooks/useCheckout";
@@ -15,6 +16,7 @@ export const CartSummary = ({ onClose }: { onClose: () => void }) => {
   const { subtotal, pricing, submitOrder, isSubmitting, branchId, tenantId } =
     useCartStore();
   const initiatePayment = useInitiatePayment();
+  const { format } = useMoney();
 
   const [step, setStep] = useState<Step>("options");
   const [customerName, setCustomerName] = useState("");
@@ -109,17 +111,17 @@ export const CartSummary = ({ onClose }: { onClose: () => void }) => {
       <div className="space-y-1 text-sm">
         <div className="flex justify-between">
           <span>Subtotal</span>
-          <span>${subtotal().toLocaleString()}</span>
+          <span>{format(subtotal())}</span>
         </div>
         {discountTotal > 0 && (
           <div className="flex justify-between text-green-600">
             <span>Descuentos</span>
-            <span>-${discountTotal.toLocaleString()}</span>
+            <span>-{format(discountTotal)}</span>
           </div>
         )}
         <div className="flex justify-between font-semibold text-base">
           <span>Total</span>
-          <span>${total.toLocaleString()}</span>
+          <span>{format(total)}</span>
         </div>
       </div>
 

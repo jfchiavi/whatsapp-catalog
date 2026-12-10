@@ -2,6 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/auth.store";
 import { useOrder, useUpdateOrderStatus, useConfirmOrder } from "../../hooks/useCart";
 import { useSyncPayment } from "@/hooks/usePayments";
+import { useMoney } from "@/hooks/useMoney";
 import { RoleBasedRender } from "@/components/dashboard/auth/RoleBasedRender";
 import { ArrowLeft } from "lucide-react";
 
@@ -9,6 +10,7 @@ export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const { format } = useMoney();
   const tenantId = user?.tenantId || "";
 
   const { data: order, isLoading } = useOrder(tenantId, id || "");
@@ -130,9 +132,13 @@ export default function OrderDetailPage() {
                 </td>
                 <td className="py-2 text-gray-500">{item.skuSnapshot}</td>
                 <td className="py-2 text-center">{item.quantity}</td>
-                <td className="py-2 text-right">${item.unitPriceSnapshot.toFixed(2)}</td>
+                <td className="py-2 text-right">
+                  {format(item.unitPriceSnapshot, { currencyCode: order.currencyCode })}
+                </td>
                 <td className="py-2 text-right font-medium">
-                  ${(item.unitPriceSnapshot * item.quantity).toFixed(2)}
+                  {format(item.unitPriceSnapshot * item.quantity, {
+                    currencyCode: order.currencyCode,
+                  })}
                 </td>
               </tr>
             ))}
@@ -143,7 +149,7 @@ export default function OrderDetailPage() {
                 Total:
               </td>
               <td className="text-right py-2 font-bold text-lg">
-                ${order.totalSnapshot.toFixed(2)}
+                {format(order.totalSnapshot, { currencyCode: order.currencyCode })}
               </td>
             </tr>
           </tfoot>

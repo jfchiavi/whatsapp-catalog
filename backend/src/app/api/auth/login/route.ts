@@ -1,20 +1,44 @@
 import { NextResponse } from 'next/server';
+import type { Country, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import {
   comparePassword,
   generateAccessToken,
   generateRefreshToken,
 } from '@/lib/auth';
+import {
+  getEffectiveCurrency,
+  getEffectiveLocale,
+  getEffectiveTimezone,
+} from '@/modules/countries/country.service';
 import { loginSchema } from '@/validators/auth.schema';
 
-  export interface UserResponse {
+type UserWithTenant = Prisma.UserGetPayload<{
+  include: { tenant: { include: { country: true } } };
+}>;
+
+export interface UserResponse {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  branchId: string | null;
+  tenantId: string | null;
+  tenant: {
     id: string;
     name: string;
-    email: string;
-    role: string;
-    branchId: string | null;
-    tenantId: string | null;
-  };
+    slug: string;
+    countryCode: string;
+    currencyCode: string;
+    locale: string;
+    timezone: string;
+    country: Country;
+  } | null;
+  countryCode: string | null;
+  currencyCode: string | null;
+  locale: string | null;
+  timezone: string | null;
+}
 
 export async function POST(req: Request) {
   const body = await req.json();
@@ -29,7 +53,10 @@ export async function POST(req: Request) {
 
   const { email, password } = parsed.data;
 
-  const user = await prisma.user.findFirst({ where: { email } });
+  const user = await prisma.user.findFirst({
+    where: { email },
+    include: { tenant: { include: { country: true } } },
+  });
 
   if (!user) {
     return NextResponse.json(
@@ -79,7 +106,16 @@ export async function POST(req: Request) {
   });
 }
 
-function generateUserResponse(user: any): UserResponse {
+function generateUserResponse(user: UserWithTenant): UserResponse {
+  const tenant = user.tenant;
+  const location = tenant
+    ? {
+        currencyCode: getEffectiveCurrency(tenant),
+        locale: getEffectiveLocale(tenant),
+        timezone: getEffectiveTimezone(tenant),
+      }
+    : null;
+
   return {
     id: user.id,
     name: user.name,
@@ -87,5 +123,19 @@ function generateUserResponse(user: any): UserResponse {
     role: user.role,
     branchId: user.branchId, //if branchId is null, is Admin
     tenantId: user.tenantId,
+    tenant: tenant
+      ? {
+          id: tenant.id,
+          name: tenant.name,
+          slug: tenant.slug,
+          countryCode: tenant.countryCode,
+          country: tenant.country,
+          ...location!,
+        }
+      : null,
+    countryCode: tenant?.countryCode ?? null,
+    currencyCode: location?.currencyCode ?? null,
+    locale: location?.locale ?? null,
+    timezone: location?.timezone ?? null,
   };
 }

@@ -92,9 +92,9 @@ describe('Payment and billing strategies', () => {
 
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Strat Tenant A', slug: `strat-a-${suffix}` },
-        { id: tenantBId, name: 'Strat Tenant B', slug: `strat-b-${suffix}` },
-        { id: tenantCId, name: 'Strat Tenant C', slug: `strat-c-${suffix}` },
+        { id: tenantAId, name: 'Strat Tenant A', slug: `strat-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'Strat Tenant B', slug: `strat-b-${suffix}`, countryCode: 'BO' },
+        { id: tenantCId, name: 'Strat Tenant C', slug: `strat-c-${suffix}`, countryCode: 'BO' },
       ],
     });
 

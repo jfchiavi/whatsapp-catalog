@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShoppingCart } from 'lucide-react';
 import type { Product } from '@/types/product';
 import { useCartStore } from '@/store/cart.store';
+import { useMoney } from '@/hooks/useMoney';
 
 interface TenantProductCardProps {
   product: Product;
@@ -16,6 +17,7 @@ export const TenantProductCard: React.FC<TenantProductCardProps> = ({
   onProductClick,
 }) => {
   const { add } = useCartStore();
+  const { format } = useMoney();
   const defaultVariant = product.variants?.[0];
   const price = defaultVariant?.price ?? 0;
 
@@ -110,13 +112,13 @@ export const TenantProductCard: React.FC<TenantProductCardProps> = ({
           <div>
             <div className="flex items-baseline gap-1.5 flex-wrap">
               <span className="text-lg font-bold text-gray-900">
-                ${price.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {format(price)}
               </span>
               <span className="text-xs text-gray-500 font-normal">/m²</span>
 
               {hasDiscount && (
                 <span className="text-xs text-gray-400 line-through ml-1">
-                  ${originalPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {format(originalPrice)}
                 </span>
               )}
             </div>

@@ -44,6 +44,7 @@ export type WebhookOrder = {
   status: string;
   gatewayStatus: string | null;
   totalSnapshot: number;
+  currencyCode: string;
   customerName: string;
   customerPhone: string;
   customerEmail: string | null;
@@ -61,6 +62,7 @@ const toOrderContext = (order: WebhookOrder): OrderContext => ({
   id: order.id,
   tenantId: order.tenantId,
   totalSnapshot: order.totalSnapshot,
+  currencyCode: order.currencyCode,
   customerName: order.customerName,
   customerPhone: order.customerPhone,
   customerEmail: order.customerEmail,

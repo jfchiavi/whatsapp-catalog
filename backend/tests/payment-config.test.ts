@@ -28,8 +28,8 @@ describe('Payment and billing config', () => {
   beforeAll(async () => {
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'PayCfg Tenant A', slug: `paycfg-a-${suffix}` },
-        { id: tenantBId, name: 'PayCfg Tenant B', slug: `paycfg-b-${suffix}` },
+        { id: tenantAId, name: 'PayCfg Tenant A', slug: `paycfg-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'PayCfg Tenant B', slug: `paycfg-b-${suffix}`, countryCode: 'BO' },
       ],
     });
   });

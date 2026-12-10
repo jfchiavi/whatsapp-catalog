@@ -95,6 +95,7 @@ describe('Tenant registration', () => {
       body: JSON.stringify({
         tenantName: 'Test Tenant',
         slug: uniqueSlug,
+        countryCode: 'BO',
         adminName: 'Test Admin',
         adminEmail: uniqueEmail,
         adminPassword: 'testpassword123',
@@ -124,6 +125,7 @@ describe('Tenant registration', () => {
       body: JSON.stringify({
         tenantName: 'Test Tenant',
         slug: uniqueSlug,
+        countryCode: 'BO',
         adminName: 'Another Admin',
         adminEmail: `another-${uniqueEmail}`,
         adminPassword: 'testpassword123',

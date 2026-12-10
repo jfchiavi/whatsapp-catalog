@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authMiddleware } from '@/middlewares/auth.middleware';
 import { prisma } from '@/lib/prisma';
+import {
+  getEffectiveCurrency,
+  getEffectiveLocale,
+  getEffectiveTimezone,
+} from '@/modules/countries/country.service';
 
 export async function GET(req: NextRequest) {
   const auth = authMiddleware(req);
@@ -15,8 +20,48 @@ export async function GET(req: NextRequest) {
       role: true,
       branchId: true,
       tenantId: true,
+      tenant: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          countryCode: true,
+          currencyCode: true,
+          locale: true,
+          timezone: true,
+          country: true,
+        },
+      },
     },
   });
 
-  return NextResponse.json({ success: true, data: user });
+  if (!user) {
+    return NextResponse.json(
+      { success: false, error: { code: 'USER_NOT_FOUND', message: 'User not found' } },
+      { status: 404 }
+    );
+  }
+
+  const { tenant, ...rest } = user;
+  const location = tenant
+    ? {
+        currencyCode: getEffectiveCurrency(tenant),
+        locale: getEffectiveLocale(tenant),
+        timezone: getEffectiveTimezone(tenant),
+      }
+    : null;
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      ...rest,
+      tenant: tenant
+        ? {
+            ...tenant,
+            ...location,
+          }
+        : null,
+      ...location,
+    },
+  });
 }

@@ -23,8 +23,8 @@ describe('Discounts service', () => {
   beforeAll(async () => {
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Disc Tenant A', slug: `disc-a-${suffix}` },
-        { id: tenantBId, name: 'Disc Tenant B', slug: `disc-b-${suffix}` },
+        { id: tenantAId, name: 'Disc Tenant A', slug: `disc-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'Disc Tenant B', slug: `disc-b-${suffix}`, countryCode: 'BO' },
       ],
     });
 

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useSales } from '@/hooks/useSales';
+import { useMoney } from '@/hooks/useMoney';
 import { useExportSales } from '@/hooks/useImportExport';
 import { RoleBasedRender } from '@/components/dashboard/auth/RoleBasedRender';
 import { generateSalePDF } from '@/utils/pdfGenerator';
@@ -9,6 +10,7 @@ export default function SalesListPage() {
   const exportSales = useExportSales();
   const navigate = useNavigate();
   const { list } = useSales();
+  const { format } = useMoney();
 
   const handlePrint = async (sale: Sale) => {
     const pdf = await generateSalePDF(sale);
@@ -70,7 +72,7 @@ export default function SalesListPage() {
                 <td className="p-2">{sale.branch?.name ?? sale.branchId}</td>
                 <td className="p-2">{sale.user?.name ?? sale.userId ?? 'Sistema'}</td>
                 <td className="p-2 text-center">
-                  ${sale.total}
+                  {format(sale.total, { currencyCode: sale.currencyCode })}
                 </td>
                 <td className="p-2 text-center">
                   <span

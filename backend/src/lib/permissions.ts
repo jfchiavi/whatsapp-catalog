@@ -9,6 +9,7 @@ export const rolePermissions: Record<Role, string[]> = {
     'reports',
     'whatsapp_orders',
     'tenants',
+    'settings',
     'users',
     'audit',
     'notifications',

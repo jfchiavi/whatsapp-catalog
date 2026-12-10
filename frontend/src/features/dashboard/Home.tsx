@@ -5,6 +5,7 @@ import { useSalesReport, useProductsReport, useBranchComparison } from '@/hooks/
 import { useOrders } from '@/hooks/useCart';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useProducts } from '@/hooks/useProducts';
+import { useMoney } from '@/hooks/useMoney';
 
 const Card = ({
   title,
@@ -30,11 +31,9 @@ const NOW = new Date();
 const FROM_30 = new Date(NOW.getTime() - 30 * 86_400_000);
 const FROM_7 = new Date(NOW.getTime() - 7 * 86_400_000);
 
-const formatMoney = (value: number) =>
-  value.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
-
 export default function DashboardHome() {
   const user = useAuthStore((s) => s.user);
+  const { format } = useMoney();
   const tenantId = user?.tenantId || '';
   const branchId = user?.branchId || undefined;
 
@@ -67,13 +66,13 @@ export default function DashboardHome() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card
           title="Ventas últimos 7 días"
-          value={formatMoney(total7)}
+          value={format(total7)}
           icon={<TrendingUp size={22} />}
           accent="bg-green-100"
         />
         <Card
           title="Ventas últimos 30 días"
-          value={formatMoney(total30)}
+          value={format(total30)}
           icon={<ShoppingCart size={22} />}
           accent="bg-blue-100"
         />
@@ -104,7 +103,7 @@ export default function DashboardHome() {
               <div
                 key={item.date}
                 className="flex-1 flex flex-col items-center justify-end gap-1"
-                title={`${item.date}: ${formatMoney(item.totalAmount)}`}
+                title={`${item.date}: ${format(item.totalAmount)}`}
               >
                 <div
                   className="w-full bg-blue-500 rounded-t"
@@ -136,7 +135,7 @@ export default function DashboardHome() {
                   <tr key={product.productId} className="border-t">
                     <td className="py-2 text-sm">{product.name}</td>
                     <td className="py-2 text-sm text-center">{product.quantitySold}</td>
-                    <td className="py-2 text-sm text-right">{formatMoney(product.totalRevenue)}</td>
+                    <td className="py-2 text-sm text-right">{format(product.totalRevenue)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -162,7 +161,7 @@ export default function DashboardHome() {
                   <tr key={branch.branchId} className="border-t">
                     <td className="py-2 text-sm">{branch.branchName}</td>
                     <td className="py-2 text-sm text-center">{branch.totalSales}</td>
-                    <td className="py-2 text-sm text-right">{formatMoney(branch.totalAmount)}</td>
+                    <td className="py-2 text-sm text-right">{format(branch.totalAmount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -191,7 +190,9 @@ export default function DashboardHome() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-medium">{formatMoney(order.totalSnapshot)}</p>
+                  <p className="text-sm font-medium">
+                    {format(order.totalSnapshot, { currencyCode: order.currencyCode })}
+                  </p>
                   <span className="text-xs text-gray-500">{order.status}</span>
                 </div>
               </div>

@@ -1,9 +1,11 @@
 import { useAuthStore } from '@/store/auth.store';
+import { useMoney } from '@/hooks/useMoney';
 import { useOrders, useUpdateOrderStatus, useConfirmOrder } from '../../hooks/useCart';
 import { Link } from 'react-router-dom';
 
 export default function OrdersPage() {
   const user = useAuthStore((s) => s.user);
+  const { format } = useMoney();
   const tenantId = user?.tenantId || '';
   const branchId = user?.branchId || undefined;
 
@@ -56,7 +58,9 @@ export default function OrdersPage() {
                 <td className="p-2">{order.customerName}</td>
                 <td className="p-2 text-sm">{order.customerPhone}</td>
                 <td className="p-2 text-sm">{order.branch.name}</td>
-                <td className="p-2 text-center">${order.totalSnapshot.toFixed(2)}</td>
+                <td className="p-2 text-center">
+                  {format(order.totalSnapshot, { currencyCode: order.currencyCode })}
+                </td>
                 <td className="p-2 text-center">{statusBadge(order.status)}</td>
                 <td className="p-2 text-center space-x-1">
                   <Link

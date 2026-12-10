@@ -153,10 +153,10 @@ describe('Payment reconciliation', () => {
 
     await prisma.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'Recon Tenant A', slug: `recon-a-${suffix}` },
-        { id: tenantBId, name: 'Recon Tenant B', slug: `recon-b-${suffix}` },
-        { id: tenantCId, name: 'Recon Tenant C', slug: `recon-c-${suffix}` },
-        { id: tenantDId, name: 'Recon Tenant D', slug: `recon-d-${suffix}` },
+        { id: tenantAId, name: 'Recon Tenant A', slug: `recon-a-${suffix}`, countryCode: 'BO' },
+        { id: tenantBId, name: 'Recon Tenant B', slug: `recon-b-${suffix}`, countryCode: 'BO' },
+        { id: tenantCId, name: 'Recon Tenant C', slug: `recon-c-${suffix}`, countryCode: 'BO' },
+        { id: tenantDId, name: 'Recon Tenant D', slug: `recon-d-${suffix}`, countryCode: 'BO' },
       ],
     });
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, SlidersHorizontal, X } from 'lucide-react';
 import type { AttributeFacet } from '@/hooks/useTenantFilters';
+import { useMoney } from '@/hooks/useMoney';
 
 interface TenantFilterSidebarProps {
   facets: AttributeFacet[];
@@ -33,6 +34,8 @@ export const TenantFilterSidebar: React.FC<TenantFilterSidebarProps> = ({
   isMobileOpen = false,
   onCloseMobile,
 }) => {
+  const { currencyCode } = useMoney();
+
   // Manejo de secciones colapsables (por defecto abiertas)
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
 
@@ -90,7 +93,7 @@ export const TenantFilterSidebar: React.FC<TenantFilterSidebarProps> = ({
             onClick={() => toggleSection('price')}
             className="w-full flex items-center justify-between text-left text-sm font-bold text-gray-800 py-1"
           >
-            <span>Rango de Precio ($)</span>
+            <span>Rango de Precio ({currencyCode})</span>
             {collapsedSections['price'] ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
           </button>
 
@@ -99,7 +102,7 @@ export const TenantFilterSidebar: React.FC<TenantFilterSidebarProps> = ({
               <div className="flex items-center gap-2">
                 <input
                   type="number"
-                  placeholder={`Mín ($${priceBounds.min})`}
+                  placeholder={`Mín (${priceBounds.min})`}
                   value={priceRange.min ?? ''}
                   onChange={(e) =>
                     onPriceChange({
@@ -112,7 +115,7 @@ export const TenantFilterSidebar: React.FC<TenantFilterSidebarProps> = ({
                 <span className="text-gray-400 text-xs">-</span>
                 <input
                   type="number"
-                  placeholder={`Máx ($${priceBounds.max})`}
+                  placeholder={`Máx (${priceBounds.max})`}
                   value={priceRange.max ?? ''}
                   onChange={(e) =>
                     onPriceChange({

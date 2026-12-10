@@ -4,9 +4,11 @@ import { Link } from "react-router-dom";
 import { Button } from "../common/Button";
 import { ShoppingCart } from "lucide-react";
 import { useCartStore } from "../../store/cart.store";
+import { useMoney } from "../../hooks/useMoney";
 
 export const ProductCard = ({ product }: { product: Product }) => {
   const { add } = useCartStore();
+  const { format } = useMoney();
   const defaultVariant = product.variants[0];
 
   const handleAdd = () => {
@@ -26,7 +28,7 @@ export const ProductCard = ({ product }: { product: Product }) => {
       <div className="p-4 space-y-2">
         <h3 className="font-semibold">{product.name}</h3>
         {defaultVariant ? (
-          <p className="font-bold">${defaultVariant.price.toFixed(2)}</p>
+          <p className="font-bold">{format(defaultVariant.price)}</p>
         ) : (
           <p className="text-gray-400 text-sm">Sin variantes</p>
         )}

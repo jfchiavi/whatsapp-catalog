@@ -5,10 +5,12 @@ import { QuantitySelector } from "../../../components/product/QuantitySelector";
 import { ProductActions } from "../../../components/product/ProductActions";
 import { useState } from "react";
 import { useCatalogProduct } from "@/hooks/useCatalog";
+import { useMoney } from "@/hooks/useMoney";
 
 export default function ProductDetail() {
   const { id } = useParams();
   const { data: product, isLoading, error } = useCatalogProduct(id || "");
+  const { format } = useMoney();
   const [qty, setQty] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
 
@@ -38,7 +40,7 @@ export default function ProductDetail() {
 
           {selectedVariant && (
             <p className="text-xl font-semibold">
-              ${selectedVariant.price.toFixed(2)}
+              {format(selectedVariant.price)}
             </p>
           )}
 
