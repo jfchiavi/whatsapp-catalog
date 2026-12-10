@@ -8,12 +8,14 @@ import { useMoney } from '@/hooks/useMoney';
 interface TenantProductCardProps {
   product: Product;
   tenantSlug?: string;
+  countrySlug?: string;
   onProductClick?: (productId: string) => void;
 }
 
 export const TenantProductCard: React.FC<TenantProductCardProps> = ({
   product,
   tenantSlug,
+  countrySlug,
   onProductClick,
 }) => {
   const { add } = useCartStore();
@@ -41,9 +43,10 @@ export const TenantProductCard: React.FC<TenantProductCardProps> = ({
   else if (base.espesor) subtitleParts.push(String(base.espesor));
   const technicalSubtitle = subtitleParts.join(' · ');
 
-  // URL del detalle
+  // URL del detalle (con país cuando la ruta es /:countrySlug/:tenantSlug)
+  const storePath = countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : '';
   const detailUrl = tenantSlug
-    ? `/t/${tenantSlug}/product/${product.id}`
+    ? `${storePath || `/t/${tenantSlug}`}/product/${product.id}`
     : `/product/${product.id}`;
 
   const handleAddToCart = (e: React.MouseEvent) => {

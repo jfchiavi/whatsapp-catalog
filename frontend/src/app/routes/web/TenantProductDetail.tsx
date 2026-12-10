@@ -26,13 +26,15 @@ const ATTRIBUTE_LABELS: Record<string, string> = {
 };
 
 function TenantProductDetailContent() {
-  const { id, tenantSlug } = useParams();
+  const { id, tenantSlug, countrySlug } = useParams();
   const { tenant, loading: tenantLoading } = useTenant();
   const { data: product, isLoading, error } = useCatalogProduct(id || '');
   const { format } = useMoney();
   const [qty, setQty] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
-  const catalogPath = tenantSlug ? `/t/${tenantSlug}/catalogo` : '/catalogo';
+  const storePath =
+    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
+  const catalogPath = storePath ? `${storePath}/catalogo` : '/catalogo';
 
   if (tenantLoading || isLoading) {
     return (
@@ -237,10 +239,10 @@ function TenantProductDetailContent() {
 }
 
 export default function TenantProductDetail() {
-  const { tenantSlug } = useParams();
+  const { tenantSlug, countrySlug } = useParams();
 
   return (
-    <TenantProvider slug={tenantSlug}>
+    <TenantProvider slug={tenantSlug} countrySlug={countrySlug}>
       <TenantProductDetailContent />
     </TenantProvider>
   );

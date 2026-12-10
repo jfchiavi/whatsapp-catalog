@@ -85,13 +85,17 @@ export interface OrderData {
   customer?: { id: string; name: string; phone: string } | null;
 }
 
+// El tenant siempre viaja como contexto validado en el header `X-Tenant-ID`;
+// nunca se envía en el body ni en la query string.
+const tenantHeader = (tenantId: string) => ({ 'X-Tenant-ID': tenantId });
+
 export const createCart = async (tenantId: string, sessionId: string): Promise<CartData> => {
-  const { data } = await api.post('/carts', { tenantId, sessionId });
+  const { data } = await api.post('/carts', { sessionId }, { headers: tenantHeader(tenantId) });
   return data;
 };
 
 export const getCart = async (cartId: string, tenantId: string): Promise<CartData> => {
-  const { data } = await api.get(`/carts/${cartId}?tenantId=${tenantId}`);
+  const { data } = await api.get(`/carts/${cartId}`, { headers: tenantHeader(tenantId) });
   return data;
 };
 
@@ -101,11 +105,11 @@ export const addToCart = async (
   variantId: string,
   quantity: number
 ): Promise<CartItemData> => {
-  const { data } = await api.post(`/carts/${cartId}/items`, {
-    tenantId,
-    variantId,
-    quantity,
-  });
+  const { data } = await api.post(
+    `/carts/${cartId}/items`,
+    { variantId, quantity },
+    { headers: tenantHeader(tenantId) }
+  );
   return data;
 };
 
@@ -115,10 +119,11 @@ export const updateCartItem = async (
   itemId: string,
   quantity: number
 ): Promise<CartItemData> => {
-  const { data } = await api.patch(`/carts/${cartId}/items/${itemId}`, {
-    tenantId,
-    quantity,
-  });
+  const { data } = await api.patch(
+    `/carts/${cartId}/items/${itemId}`,
+    { quantity },
+    { headers: tenantHeader(tenantId) }
+  );
   return data;
 };
 
@@ -127,7 +132,7 @@ export const removeCartItem = async (
   tenantId: string,
   itemId: string
 ): Promise<void> => {
-  await api.delete(`/carts/${cartId}/items/${itemId}?tenantId=${tenantId}`);
+  await api.delete(`/carts/${cartId}/items/${itemId}`, { headers: tenantHeader(tenantId) });
 };
 
 export const setCartBranch = async (
@@ -135,10 +140,11 @@ export const setCartBranch = async (
   tenantId: string,
   branchId: string
 ): Promise<CartData> => {
-  const { data } = await api.patch(`/carts/${cartId}/branch`, {
-    tenantId,
-    branchId,
-  });
+  const { data } = await api.patch(
+    `/carts/${cartId}/branch`,
+    { branchId },
+    { headers: tenantHeader(tenantId) }
+  );
   return data;
 };
 
@@ -149,13 +155,11 @@ export const submitCartOrder = async (
   customerPhone: string,
   customerNotes?: string
 ): Promise<OrderData> => {
-  const { data } = await api.post('/orders', {
-    tenantId,
-    cartId,
-    customerName,
-    customerPhone,
-    customerNotes,
-  });
+  const { data } = await api.post(
+    '/orders',
+    { cartId, customerName, customerPhone, customerNotes },
+    { headers: tenantHeader(tenantId) }
+  );
   return data;
 };
 
@@ -163,9 +167,12 @@ export const fetchOrders = async (
   tenantId: string,
   branchId?: string
 ): Promise<OrderData[]> => {
-  const params = new URLSearchParams({ tenantId });
+  const params = new URLSearchParams();
   if (branchId) params.append('branchId', branchId);
-  const { data } = await api.get(`/orders?${params.toString()}`);
+  const query = params.toString();
+  const { data } = await api.get(`/orders${query ? `?${query}` : ''}`, {
+    headers: tenantHeader(tenantId),
+  });
   return data;
 };
 
@@ -173,7 +180,7 @@ export const fetchOrderById = async (
   tenantId: string,
   orderId: string
 ): Promise<OrderData> => {
-  const { data } = await api.get(`/orders/${orderId}?tenantId=${tenantId}`);
+  const { data } = await api.get(`/orders/${orderId}`, { headers: tenantHeader(tenantId) });
   return data;
 };
 
@@ -182,10 +189,11 @@ export const updateOrderStatus = async (
   orderId: string,
   status: string
 ): Promise<OrderData> => {
-  const { data } = await api.patch(`/orders/${orderId}/status`, {
-    tenantId,
-    status,
-  });
+  const { data } = await api.patch(
+    `/orders/${orderId}/status`,
+    { status },
+    { headers: tenantHeader(tenantId) }
+  );
   return data;
 };
 
@@ -194,9 +202,10 @@ export const confirmOrder = async (
   orderId: string,
   userId: string
 ) => {
-  const { data } = await api.post(`/orders/${orderId}/confirm`, {
-    tenantId,
-    userId,
-  });
+  const { data } = await api.post(
+    `/orders/${orderId}/confirm`,
+    { userId },
+    { headers: tenantHeader(tenantId) }
+  );
   return data;
 };

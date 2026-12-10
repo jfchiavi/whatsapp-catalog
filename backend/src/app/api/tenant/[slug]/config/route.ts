@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { handleError } from '@/lib/errors';
 import {
@@ -8,14 +9,25 @@ import {
 } from '@/modules/countries/country.service';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
     const { slug } = await params;
+    const { searchParams } = new URL(req.url);
+    const country = searchParams.get('country')?.trim();
+
+    const where: Prisma.TenantWhereInput = { slug, active: true };
+
+    // El tenant debe pertenecer al país de la URL; si no, 404.
+    if (country) {
+      where.country = {
+        OR: [{ slug: country.toLowerCase() }, { code: country.toUpperCase() }],
+      };
+    }
 
     const tenant = await prisma.tenant.findFirst({
-      where: { slug, active: true },
+      where,
       select: {
         id: true,
         name: true,

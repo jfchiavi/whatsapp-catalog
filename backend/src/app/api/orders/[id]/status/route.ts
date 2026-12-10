@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { updateOrderStatus } from '@/modules/orders/order.service';
 import { handleError } from '@/lib/errors';
+import { resolveTenantContext } from '@/middlewares/tenant.middleware';
 import { z } from 'zod';
 
 const statusSchema = z.object({
@@ -14,12 +15,12 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await req.json();
-    const { tenantId } = body;
 
-    if (!tenantId) {
+    const tenant = await resolveTenantContext(req);
+    if (!tenant) {
       return NextResponse.json(
-        { success: false, error: { code: 'VALIDATION_ERROR', message: 'tenantId required' } },
-        { status: 400 }
+        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
+        { status: 401 }
       );
     }
 
@@ -31,7 +32,7 @@ export async function PATCH(
       );
     }
 
-    const order = await updateOrderStatus(tenantId, id, parsed.data.status);
+    const order = await updateOrderStatus(tenant.tenantId, id, parsed.data.status);
     return NextResponse.json({ success: true, data: order });
   } catch (error) {
     return handleError(error);

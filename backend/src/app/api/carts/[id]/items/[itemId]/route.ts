@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { updateCartItemSchema } from '@/validators/cart.schema';
 import { updateCartItem, removeCartItem } from '@/modules/cart/cart.service';
 import { handleError } from '@/lib/errors';
+import { resolveTenantContext } from '@/middlewares/tenant.middleware';
 
 export async function PATCH(
   req: NextRequest,
@@ -10,12 +11,12 @@ export async function PATCH(
   try {
     const { id, itemId } = await params;
     const body = await req.json();
-    const { tenantId } = body;
 
-    if (!tenantId) {
+    const tenant = await resolveTenantContext(req);
+    if (!tenant) {
       return NextResponse.json(
-        { success: false, error: { code: 'VALIDATION_ERROR', message: 'tenantId required' } },
-        { status: 400 }
+        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
+        { status: 401 }
       );
     }
 
@@ -28,7 +29,7 @@ export async function PATCH(
     }
 
     const item = await updateCartItem(
-      tenantId,
+      tenant.tenantId,
       id,
       itemId,
       parsed.data.quantity
@@ -46,17 +47,16 @@ export async function DELETE(
 ) {
   try {
     const { id, itemId } = await params;
-    const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get('tenantId');
 
-    if (!tenantId) {
+    const tenant = await resolveTenantContext(req);
+    if (!tenant) {
       return NextResponse.json(
-        { success: false, error: { code: 'VALIDATION_ERROR', message: 'tenantId required' } },
-        { status: 400 }
+        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
+        { status: 401 }
       );
     }
 
-    await removeCartItem(tenantId, id, itemId);
+    await removeCartItem(tenant.tenantId, id, itemId);
     return NextResponse.json({ success: true, data: { message: 'Item removed' } });
   } catch (error) {
     return handleError(error);

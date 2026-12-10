@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { handleError } from '@/lib/errors';
 import { getCartPricing } from '@/modules/discounts/discounts.service';
+import { resolveTenantContext } from '@/middlewares/tenant.middleware';
 
 export async function GET(
   req: NextRequest,
@@ -9,20 +10,19 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get('tenantId');
 
-    if (!tenantId) {
+    const tenant = await resolveTenantContext(req);
+    if (!tenant) {
       return NextResponse.json(
-        { success: false, error: { code: 'VALIDATION_ERROR', message: 'tenantId required' } },
-        { status: 400 }
+        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
+        { status: 401 }
       );
     }
 
     const cart = await prisma.cart.findFirst({
       where: {
         id,
-        tenantId,
+        tenantId: tenant.tenantId,
         status: 'active',
         expiresAt: { gt: new Date() },
       },
@@ -45,7 +45,7 @@ export async function GET(
       );
     }
 
-    const pricing = await getCartPricing(tenantId, id);
+    const pricing = await getCartPricing(tenant.tenantId, id);
 
     return NextResponse.json({ success: true, data: { ...cart, pricing } });
   } catch (error) {

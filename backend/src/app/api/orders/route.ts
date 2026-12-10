@@ -3,15 +3,24 @@ import { submitCartSchema } from '@/validators/cart.schema';
 import { submitCart } from '@/modules/cart/cart.service';
 import { handleError } from '@/lib/errors';
 import { prisma } from '@/lib/prisma';
+import { resolveTenantContext } from '@/middlewares/tenant.middleware';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { cartId, tenantId } = body;
+    const { cartId } = body;
 
-    if (!cartId || !tenantId) {
+    const tenant = await resolveTenantContext(req);
+    if (!tenant) {
       return NextResponse.json(
-        { success: false, error: { code: 'VALIDATION_ERROR', message: 'cartId and tenantId required' } },
+        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
+        { status: 401 }
+      );
+    }
+
+    if (!cartId) {
+      return NextResponse.json(
+        { success: false, error: { code: 'VALIDATION_ERROR', message: 'cartId required' } },
         { status: 400 }
       );
     }
@@ -25,7 +34,7 @@ export async function POST(req: NextRequest) {
     }
 
     const order = await submitCart(
-      tenantId,
+      tenant.tenantId,
       cartId,
       parsed.data.customerName,
       parsed.data.customerPhone,
@@ -41,19 +50,19 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get('tenantId');
     const branchId = searchParams.get('branchId') || undefined;
 
-    if (!tenantId) {
+    const tenant = await resolveTenantContext(req);
+    if (!tenant) {
       return NextResponse.json(
-        { success: false, error: { code: 'VALIDATION_ERROR', message: 'tenantId required' } },
-        { status: 400 }
+        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
+        { status: 401 }
       );
     }
 
     const orders = await prisma.order.findMany({
       where: {
-        tenantId,
+        tenantId: tenant.tenantId,
         ...(branchId ? { branchId } : {}),
       },
       include: {

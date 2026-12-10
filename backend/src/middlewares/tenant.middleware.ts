@@ -1,31 +1,52 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { verifyAccessToken } from '@/lib/auth';
 
 export interface TenantContext {
   tenantId: string;
   tenantActive: boolean;
 }
 
-export const resolveTenant = async (req: NextRequest): Promise<TenantContext | null> => {
-  const headerTenantId = req.headers.get('X-Tenant-ID');
-
-  if (!headerTenantId) {
-    return null;
-  }
-
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: headerTenantId },
+const findActiveTenant = async (tenantId: string): Promise<TenantContext | null> => {
+  const tenant = await prisma.tenant.findFirst({
+    where: { id: tenantId, active: true },
     select: { id: true },
   });
 
-  if (!tenant) {
-    return null;
+  if (!tenant) return null;
+  return { tenantId: tenant.id, tenantActive: true };
+};
+
+export const resolveTenant = async (req: NextRequest): Promise<TenantContext | null> => {
+  const headerTenantId = req.headers.get('X-Tenant-ID');
+  if (!headerTenantId) return null;
+  return findActiveTenant(headerTenantId);
+};
+
+/**
+ * Resuelve el tenant desde el contexto validado: el header `X-Tenant-ID` del
+ * contexto público de tienda o, en su defecto, el JWT autenticado. En ninguno
+ * de los dos casos se acepta `tenantId` desde el body ni desde la query string.
+ */
+export const resolveTenantContext = async (
+  req: NextRequest
+): Promise<TenantContext | null> => {
+  const headerTenant = await resolveTenant(req);
+  if (headerTenant) return headerTenant;
+
+  const authHeader = req.headers.get('authorization');
+  if (authHeader?.startsWith('Bearer ')) {
+    try {
+      const payload = verifyAccessToken(authHeader.split(' ')[1]);
+      if (payload.tenantId) {
+        return findActiveTenant(payload.tenantId);
+      }
+    } catch {
+      // Token inválido: no hay contexto de tenant utilizable.
+    }
   }
 
-  return {
-    tenantId: tenant.id,
-    tenantActive: true,
-  };
+  return null;
 };
 
 export const tenantMiddleware = async (
@@ -33,8 +54,8 @@ export const tenantMiddleware = async (
   authTenantId?: string | null
 ): Promise<NextResponse | null> => {
   if (authTenantId) {
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: authTenantId },
+    const tenant = await prisma.tenant.findFirst({
+      where: { id: authTenantId, active: true },
       select: { id: true },
     });
 

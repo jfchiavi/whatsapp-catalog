@@ -5,10 +5,11 @@ import { CartButton } from './CartButton';
 import { recordStorefrontMetric } from '@/services/storefront.api';
 
 export const Header = () => {
-  const { tenantSlug } = useParams();
+  const { tenantSlug, countrySlug } = useParams();
   const { tenant } = useTenant();
   const isTenantStore = Boolean(tenant);
-  const storePath = tenantSlug ? `/t/${tenantSlug}` : '';
+  const storePath =
+    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
 
   return (
     <header className="sticky top-0 z-50 border-b border-gray-200 bg-white">

@@ -13,12 +13,14 @@ import type { TenantHomeContent } from '@/types/storefront';
 
 export function TenantHomeContent() {
   const hasRecordedView = useRef(false);
-  const { tenantSlug } = useParams();
+  const { tenantSlug, countrySlug } = useParams();
   const { tenant, loading: tenantLoading, error: tenantError } = useTenant();
   const metricTenantSlug = tenant?.slug;
   const { data: products = [], isLoading, error } = useCatalogProducts();
   const { data: publishedHome } = usePublishedTenantHome(tenant?.slug);
-  const catalogPath = tenantSlug ? `/t/${tenantSlug}/catalogo` : '/catalogo';
+  const storePath =
+    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
+  const catalogPath = storePath ? `${storePath}/catalogo` : '/catalogo';
   const publishedProducts = products.filter((product) => product.active);
   const heroProduct = publishedProducts.find((product) => product.imageUrl);
   const fallbackHero: Extract<TenantHomeContent['sections'][number], { type: 'hero' }> = {
@@ -69,6 +71,7 @@ export function TenantHomeContent() {
           sections={sections}
           tenantName={tenant.name}
           tenantSlug={tenantSlug}
+          countrySlug={countrySlug}
           metricTenantSlug={tenant.slug}
           whatsappNumber={tenant.whatsappNumber}
           products={publishedProducts}
@@ -105,6 +108,7 @@ export function TenantHomeContent() {
                     key={product.id}
                     product={product}
                     tenantSlug={tenantSlug}
+                    countrySlug={countrySlug}
                     onProductClick={(productId) => void recordStorefrontMetric(tenant.slug, 'FEATURED_PRODUCT_CLICK', productId)}
                   />
               ))}
@@ -137,10 +141,10 @@ export function TenantHomeContent() {
 }
 
 export default function TenantHome() {
-  const { tenantSlug } = useParams();
+  const { tenantSlug, countrySlug } = useParams();
 
   return (
-    <TenantProvider slug={tenantSlug}>
+    <TenantProvider slug={tenantSlug} countrySlug={countrySlug}>
       <TenantHomeContent />
     </TenantProvider>
   );

@@ -10,6 +10,7 @@ interface TenantHomeSectionsProps {
   sections: TenantHomeContent['sections'];
   tenantName: string;
   tenantSlug?: string;
+  countrySlug?: string;
   metricTenantSlug?: string;
   whatsappNumber?: string | null;
   products: Product[];
@@ -20,13 +21,16 @@ export function TenantHomeSections({
   sections,
   tenantName,
   tenantSlug,
+  countrySlug,
   metricTenantSlug,
   whatsappNumber,
   products,
 }: TenantHomeSectionsProps) {
   const [currentTime, setCurrentTime] = useState(0);
   const updateCurrentTime = useEffectEvent(() => setCurrentTime(Date.now()));
-  const catalogPath = tenantSlug ? `/t/${tenantSlug}/catalogo` : '/catalogo';
+  const storePath =
+    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
+  const catalogPath = storePath ? `${storePath}/catalogo` : '/catalogo';
 
   useEffect(() => {
     updateCurrentTime();
@@ -72,7 +76,7 @@ export function TenantHomeSections({
               <Link to={catalogPath} className="text-sm font-semibold text-gray-700 hover:text-gray-950">Ver catálogo</Link>
             </div>
             <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {featured.map((product) => <TenantProductCard key={product.id} product={product} tenantSlug={tenantSlug} onProductClick={(productId) => metricTenantSlug && void recordStorefrontMetric(metricTenantSlug, 'FEATURED_PRODUCT_CLICK', productId)} />)}
+              {featured.map((product) => <TenantProductCard key={product.id} product={product} tenantSlug={tenantSlug} countrySlug={countrySlug} onProductClick={(productId) => metricTenantSlug && void recordStorefrontMetric(metricTenantSlug, 'FEATURED_PRODUCT_CLICK', productId)} />)}
             </div>
           </section>
         );

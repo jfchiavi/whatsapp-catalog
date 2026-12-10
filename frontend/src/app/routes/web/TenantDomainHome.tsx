@@ -1,6 +1,6 @@
 import { TenantProvider } from '@/app/providers/TenantProvider';
 import { useTenant } from '@/hooks/useTenant';
-import Marketplace from './Marketplace';
+import PlatformHome from './PlatformHome';
 import { TenantHomeContent } from './TenantHome';
 
 function TenantDomainHomeContent() {
@@ -14,7 +14,7 @@ function TenantDomainHomeContent() {
     );
   }
 
-  return tenant ? <TenantHomeContent /> : <Marketplace />;
+  return tenant ? <TenantHomeContent /> : <PlatformHome />;
 }
 
 export default function TenantDomainHome() {

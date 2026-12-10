@@ -6,11 +6,14 @@ export interface MarketplaceProduct extends Product {
     id: string;
     name: string;
     slug: string;
+    active: boolean;
     logoUrl: string | null;
     primaryColor: string;
     currencyCode: string | null;
     locale: string | null;
     country: {
+      code: string;
+      slug: string;
       defaultCurrencyCode: string;
       locale: string;
     };
@@ -19,6 +22,7 @@ export interface MarketplaceProduct extends Product {
 
 export const getMarketplaceProducts = async (params?: {
   q?: string;
+  country?: string;
   page?: number;
   pageSize?: number;
 }): Promise<{ products: MarketplaceProduct[]; total: number }> => {

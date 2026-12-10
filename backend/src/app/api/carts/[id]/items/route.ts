@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { addToCartSchema } from '@/validators/cart.schema';
 import { addToCart } from '@/modules/cart/cart.service';
 import { handleError } from '@/lib/errors';
+import { resolveTenantContext } from '@/middlewares/tenant.middleware';
 
 export async function POST(
   req: NextRequest,
@@ -10,12 +11,12 @@ export async function POST(
   try {
     const { id } = await params;
     const body = await req.json();
-    const { tenantId } = body;
 
-    if (!tenantId) {
+    const tenant = await resolveTenantContext(req);
+    if (!tenant) {
       return NextResponse.json(
-        { success: false, error: { code: 'VALIDATION_ERROR', message: 'tenantId required' } },
-        { status: 400 }
+        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
+        { status: 401 }
       );
     }
 
@@ -28,7 +29,7 @@ export async function POST(
     }
 
     const item = await addToCart(
-      tenantId,
+      tenant.tenantId,
       id,
       parsed.data.variantId,
       parsed.data.quantity

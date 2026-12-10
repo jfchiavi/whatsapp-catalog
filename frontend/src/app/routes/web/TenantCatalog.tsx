@@ -11,7 +11,7 @@ import { TenantFilterSidebar } from '@/components/tenant/TenantFilterSidebar';
 import { Header } from '@/components/header/Header';
 
 function TenantCatalogContent() {
-  const { tenantSlug } = useParams();
+  const { tenantSlug, countrySlug } = useParams();
   const [searchParams] = useSearchParams();
   const { tenant, loading: tenantLoading, error: tenantError } = useTenant();
   const { data: rawProducts, isLoading, error } = useCatalogProducts();
@@ -198,7 +198,7 @@ function TenantCatalogContent() {
             {!isLoading && !error && filteredProducts.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredProducts.map((p) => (
-                  <TenantProductCard key={p.id} product={p} tenantSlug={tenantSlug} />
+                  <TenantProductCard key={p.id} product={p} tenantSlug={tenantSlug} countrySlug={countrySlug} />
                 ))}
               </div>
             )}
@@ -215,11 +215,11 @@ function TenantCatalogContent() {
 }
 
 export default function TenantCatalog() {
-  const { tenantSlug } = useParams();
+  const { tenantSlug, countrySlug } = useParams();
   const [searchParams] = useSearchParams();
 
   return (
-    <TenantProvider slug={tenantSlug}>
+    <TenantProvider slug={tenantSlug} countrySlug={countrySlug}>
       <TenantCatalogContent key={searchParams.toString()} />
     </TenantProvider>
   );

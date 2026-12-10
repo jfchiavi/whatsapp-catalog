@@ -3,7 +3,9 @@ import Home from "./routes/web/Home";
 import ProductDetail from "./routes/web/ProductDetail";
 import SearchResults from "./routes/web/SearchResults";
 import TenantHome from "./routes/web/TenantHome";
+import LegacyTenantRedirect from "./routes/web/LegacyTenantRedirect";
 import TenantDomainHome from "./routes/web/TenantDomainHome";
+import Marketplace from "./routes/web/Marketplace";
 import TenantCatalog from "./routes/web/TenantCatalog";
 import TenantProductDetail from "./routes/web/TenantProductDetail";
 import { DashboardLayout } from '@/components/dashboard/layout/DashboardLayout';
@@ -37,10 +39,16 @@ export const router = createBrowserRouter([
   { path: "/catalogo", element: <TenantCatalog /> },
   { path: "/product/:id", element: <TenantProductDetail /> },
 
-  // Tienda por tenant
-  { path: "/t/:tenantSlug", element: <TenantHome /> },
-  { path: "/t/:tenantSlug/catalogo", element: <TenantCatalog /> },
-  { path: "/t/:tenantSlug/product/:id", element: <TenantProductDetail /> },
+  // Portada por país y tienda por país/tenant
+  { path: "/:countrySlug", element: <Marketplace /> },
+  { path: "/:countrySlug/:tenantSlug", element: <TenantHome /> },
+  { path: "/:countrySlug/:tenantSlug/catalogo", element: <TenantCatalog /> },
+  { path: "/:countrySlug/:tenantSlug/product/:id", element: <TenantProductDetail /> },
+
+  // Legacy: redirige a /:countrySlug/:tenantSlug
+  { path: "/t/:tenantSlug", element: <LegacyTenantRedirect /> },
+  { path: "/t/:tenantSlug/catalogo", element: <LegacyTenantRedirect /> },
+  { path: "/t/:tenantSlug/product/:id", element: <LegacyTenantRedirect /> },
 
   // Legacy routes (mantener compatibilidad)
   { path: "/legacy", element: <Home /> },

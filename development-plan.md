@@ -911,13 +911,13 @@ Exponer `compratienda.com`, `compratienda.com/:countrySlug`, `compratienda.com/:
 
 ### Checks de implementación
 
-- [ ] `GET /api/marketplace/products?country=` filtrando `tenant.active` y `tenant.countryCode`.
-- [ ] `GET /api/countries` con conteos para el selector.
-- [ ] Frontend: `PlatformHome` (selector), `CountryMarketplace` (`/:countrySlug`), rutas de tenant con país.
-- [ ] Redirect de `/t/:tenantSlug` a `/:countrySlug/:tenantSlug`.
-- [ ] `TenantProvider` con país/slug y resolución por dominio; `Header` y links con país.
-- [ ] Validar que el tenant pertenezca al país de la URL (404 si no).
-- [ ] Endurecer el flujo público: derivar tenant del contexto validado y no del body.
+- [x] `GET /api/marketplace/products?country=` filtrando `tenant.active` y `tenant.countryCode`.
+- [x] `GET /api/countries` con conteos para el selector.
+- [x] Frontend: `PlatformHome` (selector), `CountryMarketplace` (`/:countrySlug`), rutas de tenant con país.
+- [x] Redirect de `/t/:tenantSlug` a `/:countrySlug/:tenantSlug`.
+- [x] `TenantProvider` con país/slug y resolución por dominio; `Header` y links con país.
+- [x] Validar que el tenant pertenezca al país de la URL (404 si no).
+- [x] Endurecer el flujo público: derivar tenant del contexto validado y no del body.
 
 ### Checks de validación manual
 
@@ -986,9 +986,9 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Slice 13 completo (formato monetario y snapshots de moneda; backend 156 tests, `money`/`phone` tests y build frontend OK; validación manual BO/AR pendiente)
 - [x] Slice 14 completo (generalización de credenciales de pago + validación por país; credenciales genéricas cifradas, `Order.paymentGateway`, webhook GET/POST, UI de configuración y backend 161 tests; validación manual pendiente)
 - [x] Slice 15 completo (MercadoPago Checkout Pro: preferencia, link de pago sin QR, webhook firmado, confirmación idempotente y 6 tests; conciliación MercadoPago opcional pendiente y validación manual pendiente)
-- [ ] Slice 16 pendiente (portada raíz por país y routing)
+- [x] Slice 16 completo (portada raíz por país y routing: marketplace filtrado por país, `PlatformHome`, rutas `/:countrySlug/:tenantSlug`, redirect de `/t/:slug`, validación de país 404, tenant del contexto validado y 10 tests; validación manual pendiente)
 - [ ] Slice 17 pendiente (facturación AR fase 2)
-- [ ] Próximo slice activo: Slice 16 (portada raíz por país y routing). Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago (Slices 8–11 y 15), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–15) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Slice 15 completado — `MercadoPagoPaymentStrategy` registrada, preferencia Checkout Pro con `external_reference`, `notification_url` con tenant, `back_urls` y moneda ARS, webhook POST con validación HMAC `x-signature`, consulta del pago con token del tenant, confirmación idempotente vía `processPaidOrder`, link de pago sin QR y mapeo de errores. Backend 167 tests, `tsc` backend/frontend, builds backend/frontend y ESLint focalizado OK.
+- [ ] Próximo slice activo: Slice 17 (facturación AR fase 2). Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago (Slices 8–11 y 15), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–15) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Slice 16 completado — marketplace filtrado por `country` solo con tenants activos, `GET /api/countries` con conteos, `PlatformHome` y `Marketplace` por país, rutas `/:countrySlug`, `/:countrySlug/:tenantSlug`, `.../catalogo` y `.../product/:id`, redirect legacy `/t/:tenantSlug`, `TenantProvider` validando país en `/tenant/[slug]/config`, links de Header/tarjetas/secciones con país y flujo público resolviendo el tenant desde el contexto validado (JWT o `X-Tenant-ID`) en vez del body. Backend 177 tests, builds backend/frontend, `tsc` y ESLint focalizado OK.
 
 Cuando el usuario solicite **"Actualizar progreso"**, comparar este checklist con el código actual y con la evidencia proporcionada. Cuando solicite **"Continuar con el Slice #"**, trabajar únicamente en ese slice, mantener los contratos anteriores y actualizar esta sección al terminar.

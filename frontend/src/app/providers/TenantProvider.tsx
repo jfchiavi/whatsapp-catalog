@@ -35,9 +35,11 @@ export const useTenant = () => useContext(TenantContext);
 interface TenantProviderProps {
   children: ReactNode;
   slug?: string;
+  /** País de la ruta (`/bo/athelnova`); el backend responde 404 si el tenant no pertenece a él. */
+  countrySlug?: string;
 }
 
-export function TenantProvider({ children, slug }: TenantProviderProps) {
+export function TenantProvider({ children, slug, countrySlug }: TenantProviderProps) {
   const [tenant, setTenant] = useState<TenantConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,9 +52,11 @@ export function TenantProvider({ children, slug }: TenantProviderProps) {
 
         let resolvedTenant: TenantConfig | null = null;
 
-        // Priority 1: slug from route params
+        // Priority 1: slug from route params (validado contra el país de la ruta)
         if (slug) {
-          const { data } = await api.get(`/tenant/${slug}/config`);
+          const { data } = await api.get(`/tenant/${slug}/config`, {
+            params: countrySlug ? { country: countrySlug } : undefined,
+          });
           resolvedTenant = data;
         }
 
@@ -96,7 +100,7 @@ export function TenantProvider({ children, slug }: TenantProviderProps) {
     };
 
     resolveTenant();
-  }, [slug]);
+  }, [slug, countrySlug]);
 
   return (
     <TenantContext.Provider value={{ tenant, loading, error }}>

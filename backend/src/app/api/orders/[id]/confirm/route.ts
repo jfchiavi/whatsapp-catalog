@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { confirmOrder } from '@/modules/orders/order.service';
 import { handleError } from '@/lib/errors';
+import { resolveTenantContext } from '@/middlewares/tenant.middleware';
 
 export async function POST(
   req: NextRequest,
@@ -9,16 +10,24 @@ export async function POST(
   try {
     const { id } = await params;
     const body = await req.json();
-    const { tenantId, userId } = body;
+    const { userId } = body;
 
-    if (!tenantId || !userId) {
+    const tenant = await resolveTenantContext(req);
+    if (!tenant) {
       return NextResponse.json(
-        { success: false, error: { code: 'VALIDATION_ERROR', message: 'tenantId and userId required' } },
+        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
+        { status: 401 }
+      );
+    }
+
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, error: { code: 'VALIDATION_ERROR', message: 'userId required' } },
         { status: 400 }
       );
     }
 
-    const sale = await confirmOrder(tenantId, id, userId);
+    const sale = await confirmOrder(tenant.tenantId, id, userId);
     return NextResponse.json({ success: true, data: sale });
   } catch (error) {
     return handleError(error);
