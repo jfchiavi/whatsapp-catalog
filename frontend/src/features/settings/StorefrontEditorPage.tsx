@@ -154,15 +154,37 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
                   <Field label="URL de imagen" value={section.imageUrl ?? ''} onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, imageUrl: value || null } : current)} />
                   <Field label="Texto CTA" value={section.ctaLabel} onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, ctaLabel: value } : current)} />
                 </>}
-                {section.type === 'categories' && <div className="sm:col-span-2 space-y-3">
-                  <p className="text-xs text-gray-500">Los enlaces usan valores disponibles en atributos de productos activos.</p>
-                  {section.items.map((item, itemIndex) => <div key={`${item.attributeKey}-${itemIndex}`} className="grid gap-2 sm:grid-cols-3">
-                    <Field label="Etiqueta" value={item.label} onChange={(label) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, label } : value) } : current)} />
-                    <label className="block text-sm text-gray-700"><span className="mb-1 block text-xs font-medium">Atributo</span><select value={item.attributeKey} onChange={(event) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, attributeKey: event.target.value, attributeValue: '' } : value) } : current)} className="w-full border border-gray-300 bg-white px-3 py-2 text-sm"><option value="">Elegí atributo</option>{[...attributeFacets.keys()].sort().map((key) => <option key={key} value={key}>{key}</option>)}</select></label>
-                    <div className="flex items-end gap-2"><label className="block min-w-0 flex-1 text-sm text-gray-700"><span className="mb-1 block text-xs font-medium">Valor</span><select value={item.attributeValue} onChange={(event) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, attributeValue: event.target.value } : value) } : current)} className="w-full border border-gray-300 bg-white px-3 py-2 text-sm" disabled={!item.attributeKey}><option value="">Elegí valor</option>{[...(attributeFacets.get(item.attributeKey) ?? [])].sort().map((value) => <option key={value} value={value}>{value}</option>)}</select></label><button type="button" aria-label="Eliminar enlace" title="Eliminar enlace" onClick={() => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.filter((_, i) => i !== itemIndex) } : current)} className="mb-1 p-2 text-gray-500 hover:text-red-700"><Trash2 size={15} /></button></div>
-                  </div>)}
-                  <button type="button" onClick={() => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: [...current.items, { label: '', attributeKey: '', attributeValue: '' }] } : current)} className="text-sm font-medium text-gray-800 underline">Agregar enlace de categoría</button>
-                </div>}
+                {section.type === 'categories' && (
+                  <div className="sm:col-span-2 space-y-3">
+                    <p className="text-xs text-gray-500">Los enlaces usan valores disponibles en atributos de productos activos.</p>
+                    {section.items.map((item, itemIndex) => (
+                      <div key={`${item.attributeKey}-${itemIndex}`} className="space-y-2 rounded-xl border border-gray-200 p-3">
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <Field label="Etiqueta" value={item.label} onChange={(label) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, label } : value) } : current)} />
+                          <Field label="Texto de apoyo" value={item.description ?? ''} onChange={(description) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, description } : value) } : current)} />
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                          <label className="block text-sm text-gray-700">
+                            <span className="mb-1 block text-xs font-medium">Atributo</span>
+                            <select value={item.attributeKey} onChange={(event) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, attributeKey: event.target.value, attributeValue: '' } : value) } : current)} className="w-full border border-gray-300 bg-white px-3 py-2 text-sm">
+                              <option value="">Elegí atributo</option>
+                              {[...attributeFacets.keys()].sort().map((key) => <option key={key} value={key}>{key}</option>)}
+                            </select>
+                          </label>
+                          <label className="block min-w-0 text-sm text-gray-700">
+                            <span className="mb-1 block text-xs font-medium">Valor</span>
+                            <select value={item.attributeValue} onChange={(event) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, attributeValue: event.target.value } : value) } : current)} className="w-full border border-gray-300 bg-white px-3 py-2 text-sm" disabled={!item.attributeKey}>
+                              <option value="">Elegí valor</option>
+                              {[...(attributeFacets.get(item.attributeKey) ?? [])].sort().map((value) => <option key={value} value={value}>{value}</option>)}
+                            </select>
+                          </label>
+                          <button type="button" aria-label="Eliminar enlace" title="Eliminar enlace" onClick={() => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.filter((_, i) => i !== itemIndex) } : current)} className="mb-1 self-end p-2 text-gray-500 hover:text-red-700"><Trash2 size={15} /></button>
+                        </div>
+                      </div>
+                    ))}
+                    <button type="button" onClick={() => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: [...current.items, { label: '', description: '', attributeKey: '', attributeValue: '' }] } : current)} className="text-sm font-medium text-gray-800 underline">Agregar enlace de categoría</button>
+                  </div>
+                )}
                 {section.type === 'featuredProducts' && <div className="sm:col-span-2">
                   <p className="mb-2 text-xs text-gray-500">Solo se guardan productos activos de esta tienda.</p>
                   <div className="grid gap-2 sm:grid-cols-2">

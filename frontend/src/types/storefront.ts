@@ -16,7 +16,7 @@ export interface TenantHeroSection extends TenantHomeSectionBase {
 export interface TenantCategoriesSection extends TenantHomeSectionBase {
   type: 'categories';
   title: string;
-  items: { label: string; attributeKey: string; attributeValue: string }[];
+  items: { label: string; description?: string; attributeKey: string; attributeValue: string }[];
 }
 
 export interface TenantFeaturedProductsSection extends TenantHomeSectionBase {

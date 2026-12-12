@@ -63,6 +63,7 @@ const tenantHomeSectionSchema = z.discriminatedUnion('type', [
     title: z.string().trim().min(2).max(100),
     items: z.array(z.object({
       label: z.string().trim().min(1).max(60),
+      description: z.string().trim().max(160).optional(),
       attributeKey: z.string().trim().min(1).max(80),
       attributeValue: z.string().trim().min(1).max(120),
     }).strict()).max(16),

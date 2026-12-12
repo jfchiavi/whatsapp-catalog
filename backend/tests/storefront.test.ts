@@ -89,6 +89,28 @@ describe('Storefront service', () => {
     expect(parsed.success).toBe(false);
   });
 
+  it('accepts optional category descriptions and keeps legacy category items valid', () => {
+    const content = (description?: string) => ({
+      version: 2,
+      industry: 'construction',
+      sections: [{
+        id: 'categories-one',
+        type: 'categories',
+        enabled: true,
+        title: 'Categorías',
+        items: [{
+          label: 'Pisos',
+          ...(description ? { description } : {}),
+          attributeKey: 'material',
+          attributeValue: 'Madera',
+        }],
+      }],
+    });
+
+    expect(tenantHomeV2Schema.safeParse(content('Pisos flotantes para interiores')).success).toBe(true);
+    expect(tenantHomeV2Schema.safeParse(content()).success).toBe(true);
+  });
+
   afterAll(async () => {
     await prisma.product.deleteMany({
       where: { tenantId: { in: [tenantAId, tenantBId, routeTenantAId, routeTenantBId] } },

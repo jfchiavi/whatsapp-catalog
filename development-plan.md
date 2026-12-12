@@ -237,7 +237,13 @@ Elevar la portada pública a una experiencia editorial luminosa, responsive y co
 - [x] Pasar el catálogo a fondo gris suave, grilla de 4 columnas en desktop y tarjetas con imagen cuadrada.
 - [x] Unificar el CTA de producto como “Agregar”, relleno con el color primario del tenant.
 - [x] Reutilizar el footer editorial en el catálogo y conservar el buscador del header inicializado desde `q`.
+- [x] Convertir destacados en un carrusel de tarjetas compactas dentro de un contenedor blanco sobre fondo gris.
+- [x] Ampliar beneficios con iconos grandes y contenedor gris, conservando textos y color primario.
+- [x] Rediseñar categorías como tarjetas horizontales con texto/CTA a la izquierda e imagen a la derecha.
+- [x] Agregar `description` opcional a las categorías en tipos, validador Zod y editor de storefront sin migración de datos.
+- [x] Aclarar la sección de contacto con superficies claras y acentos del tenant.
 - [x] Build frontend/TypeScript y ESLint focalizado de los archivos modificados sin errores; ESLint global conserva 11 errores preexistentes en archivos no relacionados.
+- [x] Prueba focalizada del validador confirma categorías con y sin `description` (1 prueba pasa).
 
 ### Checks de validación manual
 

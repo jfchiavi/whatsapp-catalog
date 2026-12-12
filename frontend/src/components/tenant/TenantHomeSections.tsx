@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
+  BadgePercent,
   Boxes,
   Clock3,
   CreditCard,
@@ -19,6 +20,7 @@ import {
   Phone,
   Ruler,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Truck,
 } from 'lucide-react';
@@ -47,6 +49,7 @@ function getCategoryIcon(label: string, index: number) {
   const normalized = label.toLowerCase();
   if (/medida|formato|tamaño|tamano/.test(normalized)) return Ruler;
   if (/color|acabado|tono/.test(normalized)) return Palette;
+  if (/cielo|techo|plafón|plafon/.test(normalized)) return LayoutGrid;
   if (/pared|piso|muro|interior|exterior/.test(normalized)) return Home;
   if (/instal|sistema|herramienta/.test(normalized)) return Hammer;
   if (/material|colecci|serie/.test(normalized)) return Layers;
@@ -55,6 +58,8 @@ function getCategoryIcon(label: string, index: number) {
 
 function getBenefitIcon(title: string, index: number) {
   const normalized = title.toLowerCase();
+  if (/compra|cliente|primera/.test(normalized)) return ShoppingBag;
+  if (/descuento|oferta|promoci|promo|%|off/.test(normalized)) return BadgePercent;
   if (/env[ií]o|entrega|despacho|log[ií]stica/.test(normalized)) return Truck;
   if (/financ|cuota|pago|tarjeta/.test(normalized)) return CreditCard;
   if (/atenci|asesor|personal|whatsapp/.test(normalized)) return Headphones;
@@ -175,34 +180,47 @@ export function TenantHomeSections({
                           metricTenantSlug &&
                           void recordStorefrontMetric(metricTenantSlug, 'CATEGORY_CLICK', item.label)
                         }
-                        className="group w-38 shrink-0 snap-start rounded-tenant focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tenant-primary sm:w-44 lg:w-52"
+                        className="group flex min-h-64 w-[88vw] shrink-0 snap-start overflow-hidden rounded-3xl border border-black/8 bg-white transition hover:border-tenant-primary/30 hover:shadow-lg hover:shadow-black/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tenant-primary sm:w-[calc(50%-0.625rem)]"
                       >
-                        <div className="relative aspect-[4/5] overflow-hidden rounded-tenant border border-black/8 bg-tenant-surface">
+                        <div className="flex w-[55%] flex-col justify-between p-6 sm:p-7">
+                          <div>
+                            <span className="flex size-10 items-center justify-center rounded-full bg-tenant-primary/10 text-tenant-primary">
+                              <Icon size={20} strokeWidth={1.6} aria-hidden="true" />
+                            </span>
+                            <h3 className="mt-4 line-clamp-2 text-2xl font-semibold leading-tight tracking-[-0.035em] text-tenant-ink">
+                              {item.label}
+                            </h3>
+                            <p className="mt-2 line-clamp-3 text-sm leading-6 text-tenant-ink/50">
+                              {item.description || 'Explorá esta selección de productos de la tienda.'}
+                            </p>
+                          </div>
+                          <span className="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-tenant-primary px-4 py-2 text-xs font-semibold text-white transition group-hover:brightness-110">
+                            Ver productos
+                            <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                          </span>
+                        </div>
+                        <div className="relative w-[45%] overflow-hidden bg-tenant-surface">
                           {imageUrl ? (
                             <img
                               src={imageUrl}
                               alt=""
-                              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+                              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
                               loading="lazy"
                             />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center">
+                            <div className="relative flex h-full w-full items-center justify-center">
+                              <div className="absolute -right-8 -top-8 size-32 rounded-full bg-tenant-primary/15" />
+                              <div className="absolute -bottom-10 -left-10 size-32 rounded-full border border-tenant-primary/20" />
                               <Icon
-                                size={34}
-                                strokeWidth={1.4}
-                                className="text-tenant-primary transition-transform duration-500 group-hover:scale-110"
+                                size={46}
+                                strokeWidth={1.3}
+                                className="relative text-tenant-primary transition-transform duration-500 group-hover:scale-110"
                                 aria-hidden="true"
                               />
                             </div>
                           )}
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-                          <span className="absolute right-3 top-3 flex size-8 translate-y-1 items-center justify-center rounded-full bg-white/95 text-tenant-ink opacity-0 shadow-sm transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-                            <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
-                          </span>
+                          <div className="absolute inset-0 bg-gradient-to-r from-white/10 to-transparent" />
                         </div>
-                        <h3 className="mt-3 text-sm font-semibold leading-5 text-tenant-ink transition-colors group-hover:text-tenant-primary">
-                          {item.label}
-                        </h3>
                       </Link>
                     );
                   })}
@@ -218,70 +236,64 @@ export function TenantHomeSections({
             .filter((product): product is Product => product !== undefined && product.active);
           if (!featured.length) return null;
 
-          const itemWidthClass =
-            featured.length <= 2
-              ? 'w-[82vw] sm:w-[calc(50%-0.625rem)]'
-              : featured.length === 3
-                ? 'w-[82vw] sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.834rem)]'
-                : 'w-[82vw] sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]';
+          const itemWidthClass = 'w-[82vw] shrink-0 snap-start sm:w-[15rem] lg:w-[16rem]';
 
           return (
             <section
               key={section.id}
               id="destacados"
               aria-labelledby={`${section.id}-title`}
-              className="border-y border-black/8 bg-tenant-surface/70"
+              className="bg-zinc-100 py-10 sm:py-14"
             >
-              <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8 lg:py-20">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                  <div className="max-w-2xl">
+              <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+                <div className="rounded-3xl border border-black/8 bg-white p-4 shadow-sm shadow-black/[0.03] sm:p-6 lg:p-7">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
                     <h2
                       id={`${section.id}-title`}
-                      className="text-3xl font-semibold tracking-[-0.04em] text-tenant-ink sm:text-4xl"
+                      className="text-2xl font-semibold tracking-[-0.04em] text-tenant-ink sm:text-3xl"
                     >
                       {section.title}
                     </h2>
-                    <p className="mt-2 text-sm leading-6 text-tenant-ink/50 sm:text-base">
-                      Una selección de productos destacados de la tienda.
-                    </p>
+                    <Link
+                      to={catalogPath}
+                      onClick={() =>
+                        metricTenantSlug && void recordStorefrontMetric(metricTenantSlug, 'CATALOG_CLICK')
+                      }
+                      className="group inline-flex items-center gap-2 text-sm font-semibold text-tenant-ink transition hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tenant-primary"
+                    >
+                      Ver todos
+                      <ArrowRight
+                        size={16}
+                        strokeWidth={1.75}
+                        className="transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </Link>
                   </div>
-                  <Link
-                    to={catalogPath}
-                    onClick={() =>
-                      metricTenantSlug && void recordStorefrontMetric(metricTenantSlug, 'CATALOG_CLICK')
-                    }
-                    className="group inline-flex items-center gap-2 text-sm font-semibold text-tenant-ink transition hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tenant-primary"
-                  >
-                    Ver todos
-                    <ArrowRight
-                      size={16}
-                      strokeWidth={1.75}
-                      className="transition-transform group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </div>
 
-                <div className="mt-8">
-                  <HorizontalCarousel ariaLabel={section.title} className="items-stretch pb-2">
-                    {featured.map((product) => (
-                      <div key={product.id} className={`${itemWidthClass} shrink-0 snap-start`}>
-                        <TenantProductCard
-                          product={product}
-                          tenantSlug={tenantSlug}
-                          countrySlug={countrySlug}
-                          onProductClick={(productId) =>
-                            metricTenantSlug &&
-                            void recordStorefrontMetric(
-                              metricTenantSlug,
-                              'FEATURED_PRODUCT_CLICK',
-                              productId
-                            )
-                          }
-                        />
-                      </div>
-                    ))}
-                  </HorizontalCarousel>
+                  <div className="mt-5">
+                    <HorizontalCarousel ariaLabel={section.title} className="items-stretch pb-2">
+                      {featured.map((product) => (
+                        <div key={product.id} className={itemWidthClass}>
+                          <TenantProductCard
+                            product={product}
+                            tenantSlug={tenantSlug}
+                            countrySlug={countrySlug}
+                            imageAspect="square"
+                            appearance="plain"
+                            onProductClick={(productId) =>
+                              metricTenantSlug &&
+                              void recordStorefrontMetric(
+                                metricTenantSlug,
+                                'FEATURED_PRODUCT_CLICK',
+                                productId
+                              )
+                            }
+                          />
+                        </div>
+                      ))}
+                    </HorizontalCarousel>
+                  </div>
                 </div>
               </div>
             </section>
@@ -366,7 +378,7 @@ export function TenantHomeSections({
               key={section.id}
               id="beneficios"
               aria-labelledby={`${section.id}-title`}
-              className="border-y border-black/8 bg-white"
+              className="bg-white"
             >
               <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
                 <h2
@@ -375,31 +387,31 @@ export function TenantHomeSections({
                 >
                   {section.title}
                 </h2>
-                <div className="mt-8 grid divide-y divide-black/8 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-                  {section.items.map((benefit, index) => {
-                    const Icon = getBenefitIcon(benefit.title, index);
-                    return (
-                      <div
-                        key={`${benefit.title}-${index}`}
-                        className="flex gap-3.5 py-5 first:pt-0 last:pb-0 sm:px-5 sm:py-0 sm:first:pl-0 sm:last:pr-0 lg:px-6"
-                      >
-                        <Icon
-                          size={22}
-                          strokeWidth={1.6}
-                          className="mt-0.5 shrink-0 text-tenant-primary"
-                          aria-hidden="true"
-                        />
-                        <div>
-                          <h3 className="text-sm font-semibold leading-5 text-tenant-ink">
+                <div className="mt-8 rounded-3xl bg-zinc-100 px-5 py-10 sm:px-8 sm:py-12 lg:px-10">
+                  <div className="flex flex-wrap justify-center gap-y-10">
+                    {section.items.map((benefit, index) => {
+                      const Icon = getBenefitIcon(benefit.title, index);
+                      return (
+                        <div
+                          key={`${benefit.title}-${index}`}
+                          className="flex w-full flex-col items-center px-3 text-center sm:w-1/2 lg:w-1/4"
+                        >
+                          <Icon
+                            size={54}
+                            strokeWidth={1.5}
+                            className="text-tenant-primary"
+                            aria-hidden="true"
+                          />
+                          <h3 className="mt-5 max-w-56 text-xl font-bold leading-7 text-tenant-ink">
                             {benefit.title}
                           </h3>
-                          <p className="mt-1 text-sm leading-6 text-tenant-ink/50">
+                          <p className="mt-2 max-w-56 text-sm leading-6 text-tenant-ink/55">
                             {benefit.description}
                           </p>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </section>
@@ -416,26 +428,26 @@ export function TenantHomeSections({
             aria-labelledby={`${section.id}-title`}
             className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8 lg:py-20"
           >
-            <div className="overflow-hidden rounded-3xl bg-tenant-ink text-white">
+            <div className="overflow-hidden rounded-3xl border border-black/8 bg-white">
               <div className={hasContactChannels ? 'grid lg:grid-cols-[1.05fr_0.95fr]' : 'grid'}>
                 <div className="px-6 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-16">
                   <h2
                     id={`${section.id}-title`}
-                    className="max-w-xl text-balance text-3xl font-semibold leading-[1.06] tracking-[-0.045em] sm:text-4xl"
+                    className="max-w-xl text-balance text-3xl font-semibold leading-[1.06] tracking-[-0.045em] text-tenant-ink sm:text-4xl"
                   >
                     {section.title}
                   </h2>
-                  <p className="mt-4 max-w-lg text-sm leading-7 text-white/55 sm:text-base">
+                  <p className="mt-4 max-w-lg text-sm leading-7 text-tenant-ink/55 sm:text-base">
                     Coordiná una visita, resolvé tus dudas o pedí asesoramiento para elegir el producto
                     adecuado.
                   </p>
-                  <div className="mt-8 space-y-3 text-sm text-white/75">
+                  <div className="mt-8 space-y-3 text-sm text-tenant-ink/70">
                     {section.address && (
                       <p className="flex gap-3">
                         <MapPin
                           size={18}
                           strokeWidth={1.6}
-                          className="mt-0.5 shrink-0 text-white/35"
+                          className="mt-0.5 shrink-0 text-tenant-primary"
                           aria-hidden="true"
                         />
                         <span>{section.address}</span>
@@ -446,7 +458,7 @@ export function TenantHomeSections({
                         <Clock3
                           size={18}
                           strokeWidth={1.6}
-                          className="mt-0.5 shrink-0 text-white/35"
+                          className="mt-0.5 shrink-0 text-tenant-primary"
                           aria-hidden="true"
                         />
                         <span>{section.hours}</span>
@@ -456,8 +468,8 @@ export function TenantHomeSections({
                 </div>
 
                 {hasContactChannels && (
-                  <div className="border-t border-white/10 bg-white/[0.045] px-6 py-10 sm:px-10 sm:py-12 lg:border-l lg:border-t-0 lg:px-12 lg:py-16">
-                    <p className="text-sm font-medium text-white/50">Canales directos</p>
+                  <div className="border-t border-black/8 bg-tenant-surface/70 px-6 py-10 sm:px-10 sm:py-12 lg:border-l lg:border-t-0 lg:px-12 lg:py-16">
+                    <p className="text-sm font-medium text-tenant-ink/45">Canales directos</p>
                     <div className="mt-5 space-y-2.5">
                       {whatsappNumber && (
                         <a
@@ -468,7 +480,7 @@ export function TenantHomeSections({
                             metricTenantSlug &&
                             void recordStorefrontMetric(metricTenantSlug, 'WHATSAPP_CLICK')
                           }
-                          className="flex min-h-12 items-center gap-3 rounded-full bg-tenant-primary px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                          className="flex min-h-12 items-center gap-3 rounded-full bg-tenant-primary px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tenant-primary"
                         >
                           <MessageCircle size={18} strokeWidth={1.75} aria-hidden="true" />
                           Escribinos por WhatsApp
@@ -478,18 +490,18 @@ export function TenantHomeSections({
                       {section.phone && (
                         <a
                           href={`tel:${section.phone}`}
-                          className="flex min-h-11 items-center gap-3 rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white/80 transition hover:border-white/30 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                          className="flex min-h-11 items-center gap-3 rounded-full border border-black/10 bg-white px-5 py-2.5 text-sm font-medium text-tenant-ink/75 transition hover:border-tenant-primary hover:text-tenant-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tenant-primary"
                         >
-                          <Phone size={17} strokeWidth={1.75} aria-hidden="true" />
+                          <Phone size={17} strokeWidth={1.75} className="text-tenant-primary" aria-hidden="true" />
                           {section.phone}
                         </a>
                       )}
                       {section.email && (
                         <a
                           href={`mailto:${section.email}`}
-                          className="flex min-h-11 items-center gap-3 rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white/80 transition hover:border-white/30 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                          className="flex min-h-11 items-center gap-3 rounded-full border border-black/10 bg-white px-5 py-2.5 text-sm font-medium text-tenant-ink/75 transition hover:border-tenant-primary hover:text-tenant-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tenant-primary"
                         >
-                          <Mail size={17} strokeWidth={1.75} aria-hidden="true" />
+                          <Mail size={17} strokeWidth={1.75} className="text-tenant-primary" aria-hidden="true" />
                           {section.email}
                         </a>
                       )}

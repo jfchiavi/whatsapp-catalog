@@ -11,6 +11,7 @@ interface TenantProductCardProps {
   countrySlug?: string;
   onProductClick?: (productId: string) => void;
   imageAspect?: 'portrait' | 'square';
+  appearance?: 'card' | 'plain';
 }
 
 function getString(value: unknown): string | null {
@@ -42,6 +43,7 @@ export const TenantProductCard = ({
   countrySlug,
   onProductClick,
   imageAspect = 'portrait',
+  appearance = 'card',
 }: TenantProductCardProps) => {
   const { add } = useCartStore();
   const { format } = useMoney();
@@ -75,6 +77,7 @@ export const TenantProductCard = ({
     ? `${storePath || `/t/${tenantSlug}`}/product/${product.id}`
     : `/product/${product.id}`;
   const imageAspectClass = imageAspect === 'square' ? 'aspect-square' : 'aspect-[4/5]';
+  const isPlain = appearance === 'plain';
 
   const secondaryBadge =
     customBadge ||
@@ -88,11 +91,17 @@ export const TenantProductCard = ({
   };
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-tenant border border-black/8 bg-white transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-[0_18px_45px_-30px_rgba(0,0,0,0.35)]">
+    <article
+      className={
+        isPlain
+          ? 'group flex h-full flex-col'
+          : 'group flex h-full flex-col overflow-hidden rounded-tenant border border-black/8 bg-white transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-[0_18px_45px_-30px_rgba(0,0,0,0.35)]'
+      }
+    >
       <Link
         to={detailUrl}
         onClick={() => onProductClick?.(product.id)}
-        className={`relative block ${imageAspectClass} overflow-hidden bg-tenant-surface`}
+        className={`relative block ${imageAspectClass} overflow-hidden bg-tenant-surface ${isPlain ? 'rounded-xl' : ''}`}
       >
         {primaryImage ? (
           <>
@@ -132,7 +141,7 @@ export const TenantProductCard = ({
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
+      <div className={`flex flex-1 flex-col ${isPlain ? 'pt-3' : 'p-4 sm:p-5'}`}>
         <div>
           <Link
             to={detailUrl}
@@ -150,7 +159,7 @@ export const TenantProductCard = ({
           )}
         </div>
 
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-black/8 pt-4">
+        <div className={`mt-auto flex items-end justify-between gap-3 ${isPlain ? 'pt-3' : 'border-t border-black/8 pt-4'}`}>
           <div className="min-w-0">
             {hasPrice ? (
               <>
