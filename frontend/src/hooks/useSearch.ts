@@ -4,8 +4,8 @@ import { useDebounce } from "./useDebounce";
 
 const HISTORY_KEY = "search-history";
 
-export const useSearch = () => {
-  const [query, setQuery] = useState("");
+export const useSearch = (initialQuery = "") => {
+  const [query, setQuery] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const { data: products = [] } = useCatalogProducts();
   const debounced = useDebounce(query, 300);

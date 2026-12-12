@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { TenantProvider } from '@/app/providers/TenantProvider';
 import { Header } from '@/components/header/Header';
 import { TenantProductCard } from '@/components/tenant/TenantProductCard';
 import { TenantHomeSections } from '@/components/tenant/TenantHomeSections';
+import { TenantFooter } from '@/components/tenant/TenantFooter';
 import { useCatalogProducts } from '@/hooks/useCatalog';
 import { usePublishedTenantHome } from '@/hooks/useStorefront';
 import { recordStorefrontMetric } from '@/services/storefront.api';
@@ -33,6 +34,10 @@ export function TenantHomeContent() {
     ctaLabel: 'Ver catálogo',
   };
   const sections = publishedHome?.content.sections ?? [fallbackHero];
+  const contactSection = sections.find(
+    (section): section is Extract<TenantHomeContent['sections'][number], { type: 'contact' }> =>
+      section.type === 'contact' && section.enabled
+  );
 
   useEffect(() => {
     if (!metricTenantSlug || hasRecordedView.current) return;
@@ -61,10 +66,10 @@ export function TenantHomeContent() {
 
   return (
     <div
-      className="min-h-screen bg-white text-gray-950"
-      style={{ '--primary-color': tenant.primaryColor || '#111827' } as React.CSSProperties}
+      className="min-h-screen bg-white text-tenant-ink"
+      style={{ '--tenant-primary': tenant.primaryColor } as CSSProperties}
     >
-      <Header />
+      <Header sections={sections} />
 
       <main>
         <TenantHomeSections
@@ -77,65 +82,82 @@ export function TenantHomeContent() {
           products={publishedProducts}
         />
 
-        <div className="mx-auto max-w-7xl px-4 pt-5 text-sm text-gray-500 sm:px-6 lg:px-8">
-          {publishedProducts.length} productos publicados
-        </div>
-
-        {!sections.some((section) => section.type === 'featuredProducts' && section.enabled) && <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-          <div className="flex items-end justify-between gap-4 border-b border-gray-200 pb-4">
-            <div>
-              <p className="text-xs font-semibold uppercase text-gray-500">Explorá la tienda</p>
-              <h2 className="mt-2 text-2xl font-semibold text-gray-950">Productos del catálogo</h2>
-            </div>
-            <Link
-              to={catalogPath}
-              onClick={() => tenant.slug && void recordStorefrontMetric(tenant.slug, 'CATALOG_CLICK')}
-              className="hidden items-center gap-2 text-sm font-semibold text-gray-700 hover:text-gray-950 sm:inline-flex"
-            >
-              Ver todos
-              <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
-
-          {error ? (
-            <p className="py-12 text-sm text-red-700" role="alert">
-              No se pudieron cargar los productos. Podés volver a intentarlo desde el catálogo.
-            </p>
-          ) : publishedProducts.length > 0 ? (
-            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {publishedProducts.slice(0, 3).map((product) => (
-                  <TenantProductCard
-                    key={product.id}
-                    product={product}
-                    tenantSlug={tenantSlug}
-                    countrySlug={countrySlug}
-                    onProductClick={(productId) => void recordStorefrontMetric(tenant.slug, 'FEATURED_PRODUCT_CLICK', productId)}
+        {!sections.some((section) => section.type === 'featuredProducts' && section.enabled) && (
+          <section className="border-y border-black/8 bg-tenant-surface/70">
+            <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8 lg:py-20">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-3xl font-semibold tracking-[-0.04em] text-tenant-ink sm:text-4xl">
+                    Productos del catálogo
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-tenant-ink/50 sm:text-base">
+                    {publishedProducts.length} productos publicados por {tenant.name}.
+                  </p>
+                </div>
+                <Link
+                  to={catalogPath}
+                  onClick={() => tenant.slug && void recordStorefrontMetric(tenant.slug, 'CATALOG_CLICK')}
+                  className="group hidden items-center gap-2 text-sm font-semibold text-tenant-ink transition hover:text-tenant-primary sm:inline-flex"
+                >
+                  Ver todos
+                  <ArrowRight
+                    size={16}
+                    strokeWidth={1.75}
+                    className="transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
                   />
-              ))}
-            </div>
-          ) : (
-            <div className="py-12 text-sm text-gray-600">
-              Todavía no hay productos publicados. Consultá el catálogo más adelante.
-            </div>
-          )}
+                </Link>
+              </div>
 
-          <Link
-            to={catalogPath}
-            onClick={() => tenant.slug && void recordStorefrontMetric(tenant.slug, 'CATALOG_CLICK')}
-            className="mt-6 inline-flex min-h-11 items-center gap-2 border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:border-gray-950 hover:text-gray-950 sm:hidden"
-          >
-            Ir al catálogo
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-        </section>}
+              {error ? (
+                <p className="py-12 text-sm text-red-700" role="alert">
+                  No se pudieron cargar los productos. Podés volver a intentarlo desde el catálogo.
+                </p>
+              ) : publishedProducts.length > 0 ? (
+                <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {publishedProducts.slice(0, 3).map((product) => (
+                    <TenantProductCard
+                      key={product.id}
+                      product={product}
+                      tenantSlug={tenantSlug}
+                      countrySlug={countrySlug}
+                      onProductClick={(productId) =>
+                        void recordStorefrontMetric(tenant.slug, 'FEATURED_PRODUCT_CLICK', productId)
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 text-sm text-tenant-ink/55">
+                  Todavía no hay productos publicados. Consultá el catálogo más adelante.
+                </div>
+              )}
+
+              <Link
+                to={catalogPath}
+                onClick={() => tenant.slug && void recordStorefrontMetric(tenant.slug, 'CATALOG_CLICK')}
+                className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-full border border-tenant-ink/20 px-5 py-2.5 text-sm font-semibold text-tenant-ink transition hover:border-tenant-primary hover:bg-tenant-primary hover:text-white sm:hidden"
+              >
+                Ir al catálogo
+                <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            </div>
+          </section>
+        )}
       </main>
 
-      <footer className="border-t border-gray-200 bg-slate-50">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-sm text-gray-600 sm:px-6 lg:px-8">
-          <span className="font-semibold text-gray-900">{tenant.name}</span>
-          {tenant.whatsappNumber && <span>WhatsApp: {tenant.whatsappNumber}</span>}
-        </div>
-      </footer>
+      <TenantFooter
+        tenantName={tenant.name}
+        tenantDescription={tenant.description}
+        logoUrl={tenant.logoUrl}
+        whatsappNumber={tenant.whatsappNumber}
+        contact={contactSection}
+        storePath={storePath}
+        catalogPath={catalogPath}
+        onWhatsAppClick={() =>
+          void recordStorefrontMetric(tenant.slug, 'WHATSAPP_CLICK')
+        }
+      />
     </div>
   );
 }

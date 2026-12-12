@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useCartStore } from "../../store/cart.store";
 import { useCatalogBranches } from "../../hooks/useCatalog";
 import { CartItem } from "./CartItem";
 import { CartSummary } from "./CartSummary";
-import { X } from "lucide-react";
+import { ShoppingBag, X } from "lucide-react";
 
 interface Props {
   open: boolean;
@@ -14,6 +14,7 @@ interface Props {
 export const CartDrawer = ({ open, onClose }: Props) => {
   const { items, branchId, setBranch, isLoading } = useCartStore();
   const { data: branches } = useCatalogBranches();
+  const reduceMotion = useReducedMotion();
   const autoBranchTriedRef = useRef(false);
 
   // La sucursal se auto-selecciona una sola vez (primera activa del tenant):
@@ -32,13 +33,22 @@ export const CartDrawer = ({ open, onClose }: Props) => {
     setBranch(branches[0].id);
   }, [branchId, branches, setBranch]);
 
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
   return (
     <AnimatePresence>
       {open && (
         <>
           {/* Overlay */}
           <motion.div
-            className="fixed inset-0 bg-black/40 z-40"
+            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]"
             onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -47,42 +57,56 @@ export const CartDrawer = ({ open, onClose }: Props) => {
 
           {/* Drawer */}
           <motion.aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Carrito de compras"
             className="
-              fixed z-50 bg-white
-              bottom-0 left-0 right-0 h-[85%]
-              md:top-0 md:right-0 md:left-auto md:h-full md:w-[420px]
-              rounded-t-xl md:rounded-none
-              flex flex-col
+              fixed bottom-0 right-0 z-50 flex h-[88%] w-full flex-col
+              rounded-t-2xl bg-white shadow-2xl shadow-black/20
+              md:inset-y-0 md:left-auto md:h-full md:w-[440px] md:rounded-none
             "
-            initial={{ y: "100%", x: "100%" }}
-            animate={{ y: 0, x: 0 }}
-            exit={{ y: "100%", x: "100%" }}
-            transition={{ type: "spring", damping: 25 }}
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={reduceMotion ? { duration: 0 } : { type: "spring", damping: 28, stiffness: 260 }}
           >
             {/* Header */}
-            <div className="p-4 border-b flex justify-between items-center">
-              <h2 className="font-bold">
-                Tu carrito ({items.length})
-              </h2>
-              <button onClick={onClose}>
-                <X />
+            <div className="flex items-center justify-between border-b border-black/8 px-5 py-4">
+              <div>
+                <h2 className="text-lg font-semibold tracking-[-0.03em] text-tenant-ink">
+                  Tu carrito
+                </h2>
+                <p className="mt-0.5 text-xs text-tenant-ink/45">
+                  {items.length === 0
+                    ? "Todavía no agregaste productos"
+                    : `${items.length} ${items.length === 1 ? "producto" : "productos"}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar carrito"
+                className="flex size-10 items-center justify-center rounded-full text-tenant-ink/55 transition hover:bg-tenant-surface hover:text-tenant-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
+              >
+                <X size={19} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
 
             {/* Branch Selector */}
             {branches && branches.length > 1 && (
-              <div className="p-4 border-b">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+              <div className="border-b border-black/8 px-5 py-4">
+                <label htmlFor="cart-branch" className="mb-1.5 block text-xs font-medium text-tenant-ink/55">
                   Sucursal
                 </label>
                 <select
+                  id="cart-branch"
                   value={branchId || ""}
                   onChange={(e) => {
                     if (e.target.value) {
                       setBranch(e.target.value);
                     }
                   }}
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-tenant-ink outline-none transition focus:border-tenant-primary focus:ring-2 focus:ring-tenant-primary/15"
                 >
                   {branches.map((branch) => (
                     <option key={branch.id} value={branch.id}>
@@ -95,19 +119,32 @@ export const CartDrawer = ({ open, onClose }: Props) => {
             )}
 
             {branches && branches.length === 1 && (
-              <div className="px-4 py-2 border-b text-xs text-gray-500">
-                Sucursal: <span className="font-medium text-gray-700">{branches[0].name}</span>
+              <div className="border-b border-black/8 px-5 py-2.5 text-xs text-tenant-ink/45">
+                Sucursal: <span className="font-medium text-tenant-ink/70">{branches[0].name}</span>
               </div>
             )}
 
             {/* Items */}
-            <div className="flex-1 overflow-auto p-4">
+            <div className="flex-1 overflow-auto px-5 py-2">
               {isLoading ? (
-                <p className="text-center text-gray-500">Cargando carrito...</p>
+                <p className="py-10 text-center text-sm text-tenant-ink/45">Cargando carrito...</p>
               ) : items.length === 0 ? (
-                <p className="text-center text-gray-500">
-                  Tu carrito está vacío
-                </p>
+                <div className="flex h-full flex-col items-center justify-center pb-12 text-center">
+                  <span className="flex size-16 items-center justify-center rounded-full bg-tenant-surface text-tenant-ink/35">
+                    <ShoppingBag size={25} strokeWidth={1.5} aria-hidden="true" />
+                  </span>
+                  <p className="mt-4 text-base font-semibold text-tenant-ink">Tu carrito está vacío</p>
+                  <p className="mt-1 max-w-56 text-sm leading-6 text-tenant-ink/45">
+                    Explorá el catálogo y agregá los productos que te interesen.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="mt-5 rounded-full bg-tenant-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+                  >
+                    Seguir comprando
+                  </button>
+                </div>
               ) : (
                 items.map((item) => (
                   <CartItem key={item.id} item={item} branchId={branchId} />
@@ -117,7 +154,7 @@ export const CartDrawer = ({ open, onClose }: Props) => {
 
             {/* Summary */}
             {items.length > 0 && branchId && (
-              <div className="p-4">
+              <div className="border-t border-black/8 p-5">
                 <CartSummary onClose={onClose} />
               </div>
             )}

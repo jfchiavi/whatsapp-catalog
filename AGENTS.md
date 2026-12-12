@@ -86,3 +86,6 @@ Usar `PascalCase` para clases, tipos e interfaces; `camelCase` para funciones, v
 ## Forma de trabajo SDD
 
 Trabajar por cortes verticales. Antes de implementar, identificar el slice, el contrato de aceptación y el tenant involucrado. Después de cada cambio ejecutar la prueba o build más estrecha disponible, actualizar `development-plan.md` y no marcar un check manual como completado sin evidencia del usuario.
+
+## Reglas de Frontend (`./frontend`)
+Antes de crear, rediseñar o modificar cualquier componente visual en `./frontend`, lee `./frontend/DESIGN.md` y aplica las guías del skill `@frontend-design`.

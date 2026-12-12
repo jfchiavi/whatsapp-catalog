@@ -1,10 +1,69 @@
 /* src/styles/index.css */
 
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
+@theme inline {
+  --color-primary: var(--tenant-primary);
+  --color-tenant-primary: var(--tenant-primary);
+  --color-tenant-surface: var(--tenant-surface);
+  --color-tenant-ink: var(--tenant-ink);
+  --radius-tenant: var(--tenant-radius);
+  --font-tenant: var(--tenant-font);
+}
+
+:root {
+  --tenant-primary: oklch(0.44 0.09 165);
+  --tenant-surface: oklch(0.982 0.003 240);
+  --tenant-ink: oklch(0.22 0.012 255);
+  --tenant-radius: 1rem;
+  --tenant-font: 'Manrope', 'Inter', system-ui, sans-serif;
+}
 
 @layer base {
   html {
-    font-family: 'Inter', system-ui, sans-serif;
+    scroll-behavior: smooth;
+    font-family: var(--tenant-font);
+  }
+
+  body {
+    background-color: white;
+    color: var(--tenant-ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  section[id] {
+    scroll-margin-top: 6rem;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--tenant-primary) 22%, white);
+    color: var(--tenant-ink);
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

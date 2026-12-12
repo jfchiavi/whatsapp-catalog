@@ -1,11 +1,22 @@
 import { Link } from "react-router-dom";
-import { Clock } from "lucide-react";
+import { Clock3, ImageOff, Search } from "lucide-react";
+import type { Product } from "@/types/product";
 
 interface Props {
   query: string;
-  results: any[];
+  results: Product[];
   history: string[];
   onSelect: (value: string) => void;
+  onClose?: () => void;
+  storePath?: string;
+}
+
+function getTechnicalLabel(product: Product) {
+  const base = product.baseAttributes ?? {};
+  return [base.material, base.medida]
+    .filter((value) => typeof value === "string" || typeof value === "number")
+    .map(String)
+    .join(" · ");
 }
 
 export const SearchDropdown = ({
@@ -13,22 +24,30 @@ export const SearchDropdown = ({
   results,
   history,
   onSelect,
+  onClose,
+  storePath,
 }: Props) => {
   if (!query) {
     return (
-      <div className="p-3">
-        <p className="text-xs text-gray-500 mb-2">Búsquedas recientes</p>
+      <div className="p-2">
+        <p className="px-3 pb-2 pt-1 text-xs font-medium text-tenant-ink/45">
+          Búsquedas recientes
+        </p>
         {history.length === 0 && (
-          <p className="text-sm text-gray-400">Sin historial</p>
+          <div className="flex items-center gap-2 px-3 py-4 text-sm text-tenant-ink/45">
+            <Search size={15} strokeWidth={1.75} aria-hidden="true" />
+            Buscá por producto, material o medida.
+          </div>
         )}
-        {history.map(h => (
+        {history.map((term) => (
           <button
-            key={h}
-            onClick={() => onSelect(h)}
-            className="flex items-center gap-2 w-full text-left p-2 hover:bg-gray-100 rounded"
+            key={term}
+            type="button"
+            onClick={() => onSelect(term)}
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-tenant-ink/75 transition hover:bg-tenant-surface hover:text-tenant-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
-            <Clock size={14} />
-            {h}
+            <Clock3 size={14} strokeWidth={1.75} className="text-tenant-ink/35" aria-hidden="true" />
+            {term}
           </button>
         ))}
       </div>
@@ -36,24 +55,42 @@ export const SearchDropdown = ({
   }
 
   return (
-    <div>
-      {results.map(p => (
+    <div className="p-2">
+      {results.map((product) => (
         <Link
-          key={p.id}
-          to={`/product/${p.id}`}
-          className="flex items-center gap-3 p-3 hover:bg-gray-100"
+          key={product.id}
+          to={storePath ? `${storePath}/product/${product.id}` : `/product/${product.id}`}
+          onClick={onClose}
+          className="flex items-center gap-3 rounded-xl p-2.5 transition hover:bg-tenant-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
         >
-          <img src={p.image} className="w-10 h-10 rounded object-cover" />
-          <div>
-            <p className="text-sm font-medium">{p.name}</p>
-            <p className="text-xs text-gray-500">{p.category}</p>
+          <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-tenant-surface">
+            {product.imageUrl ? (
+              <img
+                src={product.imageUrl}
+                alt=""
+                className="h-full w-full object-cover"
+                loading="lazy"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-tenant-ink/25">
+                <ImageOff size={17} strokeWidth={1.5} aria-hidden="true" />
+              </div>
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="line-clamp-1 text-sm font-medium text-tenant-ink">{product.name}</p>
+            {getTechnicalLabel(product) && (
+              <p className="mt-0.5 line-clamp-1 text-xs text-tenant-ink/45">
+                {getTechnicalLabel(product)}
+              </p>
+            )}
           </div>
         </Link>
       ))}
 
       {results.length === 0 && (
-        <p className="p-3 text-sm text-gray-500">
-          No se encontraron resultados
+        <p className="px-3 py-5 text-sm text-tenant-ink/45">
+          No encontramos productos para “{query}”.
         </p>
       )}
     </div>

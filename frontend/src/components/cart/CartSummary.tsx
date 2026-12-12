@@ -170,7 +170,7 @@ export const CartSummary = ({ onClose }: { onClose: () => void }) => {
               <Button
                 onClick={startOnline}
                 disabled={onlineDisabled}
-                className="w-full bg-black text-white py-3 rounded-lg disabled:opacity-50 hover:bg-zinc-800"
+                className="w-full bg-tenant-primary text-white py-3 rounded-full disabled:opacity-50 hover:brightness-110"
               >
                 Pagar en línea ahora
               </Button>
@@ -208,7 +208,7 @@ export const CartSummary = ({ onClose }: { onClose: () => void }) => {
               <Button
                 onClick={handleOnline}
                 disabled={onlineDisabled}
-                className="w-full bg-black text-white py-3 rounded-lg disabled:opacity-50 hover:bg-zinc-800"
+                className="w-full bg-tenant-primary text-white py-3 rounded-full disabled:opacity-50 hover:brightness-110"
               >
                 {busy ? "Procesando..." : createdOrder ? "Intentar pago de nuevo" : "Continuar al pago"}
               </Button>

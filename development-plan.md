@@ -216,6 +216,38 @@ Dar al ADMIN una lectura sencilla de la actividad de la portada para orientar la
 - [ ] Confirmar que un tenant sin publicación sigue usando el fallback.
 - [ ] Verificar el editor y la portada con dos tenants en Docker después de reconstruir backend y frontend.
 
+## Slice 1.5: Rediseño editorial del storefront público
+
+### Objetivo
+
+Elevar la portada pública a una experiencia editorial luminosa, responsive y consistente con la identidad de cada tenant, sin modificar el contrato de secciones, los tipos de producto, Zustand ni las queries de React Query.
+
+### Checks de implementación
+
+- [x] Mapear `--tenant-primary`, `--tenant-surface`, `--tenant-ink`, `--tenant-radius` y `--tenant-font` a tokens de Tailwind v4.
+- [x] Incorporar Announcement Bar, Navbar sticky, buscador tenant-aware y acceso al carrito con contador.
+- [x] Cohesionar el drawer del carrito, sus ítems y el resumen con la nueva dirección visual sin alterar el checkout.
+- [x] Agregar footer oscuro reutilizable con contacto, canales directos y enlaces rápidos.
+- [x] Implementar hero carrusel con Framer Motion, gradiente de legibilidad, CTA, flechas e indicadores; respeta `prefers-reduced-motion`.
+- [x] Convertir categorías y destacados en carruseles horizontales con tarjetas minimalistas y controles accesibles.
+- [x] Rediseñar la tarjeta de producto con `aspect-[4/5]`, segunda imagen condicional, descuento calculado, precio/unidad y CTA.
+- [x] Rediseñar promoción, beneficios y contacto; preservar vigencia de promociones, métricas y fallbacks.
+- [x] Mantener el buscador dentro del catálogo del tenant mediante `q` sin cambiar el contrato HTTP.
+- [x] Agregar variante ancha de header para catálogo con `--tenant-primary`, buscador central y carrito con icono `ShoppingCart`.
+- [x] Pasar el catálogo a fondo gris suave, grilla de 4 columnas en desktop y tarjetas con imagen cuadrada.
+- [x] Unificar el CTA de producto como “Agregar”, relleno con el color primario del tenant.
+- [x] Reutilizar el footer editorial en el catálogo y conservar el buscador del header inicializado desde `q`.
+- [x] Build frontend/TypeScript y ESLint focalizado de los archivos modificados sin errores; ESLint global conserva 11 errores preexistentes en archivos no relacionados.
+
+### Checks de validación manual
+
+- [ ] Revisar portada, catálogo y detalle en mobile, tablet y desktop con dos tenants de colores distintos.
+- [ ] Confirmar que el buscador del navbar filtra el catálogo del tenant y que el dropdown navega al detalle correcto.
+- [ ] Verificar carruseles con teclado, botones, foco visible y preferencia de movimiento reducido.
+- [ ] Confirmar que el contador y el drawer del carrito siguen funcionando desde portada, catálogo y detalle.
+- [ ] Validar que promociones vencidas/futuras siguen ocultándose y que las métricas registran los clics.
+- [ ] Revisar el preview del editor con contenido sin imagen y con imágenes reales.
+
 ## Slice 2: Sucursales y gestión de stock
 
 ### Objetivo

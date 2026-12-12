@@ -1,5 +1,5 @@
 import { useParams, Link } from 'react-router-dom';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { TenantProvider } from '@/app/providers/TenantProvider';
 import { useTenant } from '@/hooks/useTenant';
 import { useCatalogProduct } from '@/hooks/useCatalog';
@@ -94,7 +94,7 @@ function TenantProductDetailContent() {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50/30" style={{ '--primary-color': tenant?.primaryColor } as React.CSSProperties}>
+    <div className="min-h-screen bg-tenant-surface/40" style={{ '--tenant-primary': tenant?.primaryColor } as CSSProperties}>
       <Header />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

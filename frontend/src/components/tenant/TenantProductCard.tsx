@@ -1,6 +1,6 @@
-import React from 'react';
+import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart } from 'lucide-react';
+import { ImageOff, ShoppingCart } from 'lucide-react';
 import type { Product } from '@/types/product';
 import { useCartStore } from '@/store/cart.store';
 import { useMoney } from '@/hooks/useMoney';
@@ -10,139 +10,191 @@ interface TenantProductCardProps {
   tenantSlug?: string;
   countrySlug?: string;
   onProductClick?: (productId: string) => void;
+  imageAspect?: 'portrait' | 'square';
 }
 
-export const TenantProductCard: React.FC<TenantProductCardProps> = ({
+function getString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null;
+}
+
+function getProductImages(product: Product) {
+  const base = product.baseAttributes || {};
+  const gallery = Array.isArray(base.images)
+    ? base.images.filter((image): image is string => typeof image === 'string')
+    : [];
+  const candidates = [
+    getString(base.secondaryImageUrl),
+    getString(base.secondaryImage),
+    getString(base.hoverImage),
+    getString(base.imageUrl2),
+    ...gallery,
+  ].filter((image): image is string => Boolean(image));
+
+  const primaryImage = product.imageUrl || candidates[0] || null;
+  const secondaryImage = candidates.find((image) => image !== primaryImage) || null;
+
+  return { primaryImage, secondaryImage };
+}
+
+export const TenantProductCard = ({
   product,
   tenantSlug,
   countrySlug,
   onProductClick,
-}) => {
+  imageAspect = 'portrait',
+}: TenantProductCardProps) => {
   const { add } = useCartStore();
   const { format } = useMoney();
   const defaultVariant = product.variants?.[0];
   const price = defaultVariant?.price ?? 0;
+  const hasPrice = Boolean(defaultVariant) && price > 0;
 
-  // Atributos base
   const base = product.baseAttributes || {};
-
-  // Badges
   const isOpportunity = Boolean(base.isOpportunity);
   const isFeatured = Boolean(base.isFeatured);
   const isOffer = Boolean(base.isOffer);
-  const customBadge = typeof base.badge === 'string' ? base.badge : null;
+  const customBadge = getString(base.badge);
 
-  // Precios tachados / de lista
   const originalPrice = base.originalPrice ? Number(base.originalPrice) : null;
-  const hasDiscount = originalPrice && originalPrice > price;
+  const hasDiscount = Boolean(originalPrice && price > 0 && originalPrice > price);
+  const discountPercent = hasDiscount
+    ? Math.min(99, Math.round(((originalPrice! - price) / originalPrice!) * 100))
+    : null;
 
-  // Subtítulo técnico (material · medida o formato)
-  const subtitleParts: string[] = [];
-  if (base.material) subtitleParts.push(String(base.material));
-  if (base.medida) subtitleParts.push(String(base.medida));
-  else if (base.espesor) subtitleParts.push(String(base.espesor));
+  const subtitleParts = [getString(base.material), getString(base.medida) || getString(base.espesor)].filter(
+    (value): value is string => Boolean(value)
+  );
   const technicalSubtitle = subtitleParts.join(' · ');
+  const unitLabel =
+    getString(base.unit) || getString(base.unidad) || getString(base.unitLabel) || null;
 
-  // URL del detalle (con país cuando la ruta es /:countrySlug/:tenantSlug)
+  const { primaryImage, secondaryImage } = getProductImages(product);
+
   const storePath = countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : '';
   const detailUrl = tenantSlug
     ? `${storePath || `/t/${tenantSlug}`}/product/${product.id}`
     : `/product/${product.id}`;
+  const imageAspectClass = imageAspect === 'square' ? 'aspect-square' : 'aspect-[4/5]';
 
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!defaultVariant) return;
+  const secondaryBadge =
+    customBadge ||
+    (isOpportunity ? 'Oportunidad' : isOffer ? 'Oferta' : isFeatured ? 'Destacado' : null);
+
+  const handleAddToCart = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!defaultVariant || !hasPrice) return;
     add(defaultVariant.id, 1);
   };
 
   return (
-    <div className="group flex flex-col bg-white rounded-xl border border-gray-200/90 overflow-hidden shadow-2xs hover:shadow-md transition-all duration-200">
-      {/* Contenedor de Imagen y Badges */}
-      <Link to={detailUrl} onClick={() => onProductClick?.(product.id)} className="relative block aspect-4/3 w-full overflow-hidden bg-gray-50">
-        <img
-          src={product.imageUrl || 'https://picsum.photos/400/300?blur=2'}
-          alt={product.name}
-          className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
-          loading="lazy"
-        />
+    <article className="group flex h-full flex-col overflow-hidden rounded-tenant border border-black/8 bg-white transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-[0_18px_45px_-30px_rgba(0,0,0,0.35)]">
+      <Link
+        to={detailUrl}
+        onClick={() => onProductClick?.(product.id)}
+        className={`relative block ${imageAspectClass} overflow-hidden bg-tenant-surface`}
+      >
+        {primaryImage ? (
+          <>
+            <img
+              src={primaryImage}
+              alt={product.name}
+              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+              loading="lazy"
+            />
+            {secondaryImage && (
+              <img
+                src={secondaryImage}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                loading="lazy"
+              />
+            )}
+          </>
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-tenant-surface text-tenant-ink/25">
+            <ImageOff size={30} strokeWidth={1.4} aria-hidden="true" />
+            <span className="text-xs font-medium">Imagen próximamente</span>
+          </div>
+        )}
 
-        {/* Badges superpuestos en la esquina superior izquierda */}
-        <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 items-start z-10">
-          {isOpportunity && (
-            <span className="bg-amber-500 text-white text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-sm shadow-xs">
-              Oportunidad Tendencia
+        <div className="absolute left-3 top-3 z-10 flex flex-col items-start gap-1.5">
+          {discountPercent !== null && (
+            <span className="rounded-full bg-tenant-ink px-2.5 py-1 text-[10px] font-bold tracking-[0.02em] text-white shadow-sm">
+              {discountPercent}% OFF
             </span>
           )}
-          {isFeatured && (
-            <span className="bg-emerald-600 text-white text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-sm shadow-xs">
-              Destacado
-            </span>
-          )}
-          {isOffer && !isOpportunity && (
-            <span className="bg-rose-500 text-white text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-sm shadow-xs">
-              Oferta
-            </span>
-          )}
-          {customBadge && (
-            <span className="bg-gray-900 text-white text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-sm shadow-xs">
-              {customBadge}
+          {secondaryBadge && (
+            <span className="rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-tenant-ink shadow-sm backdrop-blur">
+              {secondaryBadge}
             </span>
           )}
         </div>
       </Link>
 
-      {/* Contenido / Información */}
-      <div className="flex flex-col flex-1 p-4 justify-between">
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div>
-          {/* Título del producto */}
-          <Link to={detailUrl} onClick={() => onProductClick?.(product.id)} className="block group-hover:text-primary transition-colors">
-            <h3 className="font-semibold text-gray-900 text-base leading-snug line-clamp-2">
+          <Link
+            to={detailUrl}
+            onClick={() => onProductClick?.(product.id)}
+            className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tenant-primary"
+          >
+            <h3 className="line-clamp-2 min-h-10 text-[15px] font-semibold leading-5 tracking-[-0.015em] text-tenant-ink transition-colors group-hover:text-tenant-primary">
               {product.name}
             </h3>
           </Link>
-
-          {/* Subtítulo técnico */}
           {technicalSubtitle && (
-            <p className="mt-1 text-xs text-gray-500 line-clamp-1 font-medium">
+            <p className="mt-1.5 line-clamp-1 text-xs font-medium text-tenant-ink/45">
               {technicalSubtitle}
             </p>
           )}
         </div>
 
-        {/* Sección de Precio y Botón de Compra */}
-        <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-          <div>
-            <div className="flex items-baseline gap-1.5 flex-wrap">
-              <span className="text-lg font-bold text-gray-900">
-                {format(price)}
-              </span>
-              <span className="text-xs text-gray-500 font-normal">/m²</span>
-
-              {hasDiscount && (
-                <span className="text-xs text-gray-400 line-through ml-1">
-                  {format(originalPrice)}
-                </span>
-              )}
-            </div>
-            {product.variants.length > 1 && (
-              <span className="text-[11px] text-gray-400 block mt-0.5">
-                {product.variants.length} variantes
-              </span>
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-black/8 pt-4">
+          <div className="min-w-0">
+            {hasPrice ? (
+              <>
+                {hasDiscount && (
+                  <p className="text-xs text-tenant-ink/40 line-through">{format(originalPrice!)}</p>
+                )}
+                <div className="flex flex-wrap items-baseline gap-x-1.5">
+                  <span className="text-xl font-bold tracking-[-0.035em] text-tenant-ink">
+                    {format(price)}
+                  </span>
+                  {unitLabel && <span className="text-xs font-medium text-tenant-ink/45">/ {unitLabel}</span>}
+                </div>
+                {product.variants.length > 1 && (
+                  <p className="mt-0.5 text-[11px] text-tenant-ink/40">
+                    {product.variants.length} variantes
+                  </p>
+                )}
+              </>
+            ) : (
+              <span className="text-sm font-medium text-tenant-ink/55">Precio a consultar</span>
             )}
           </div>
 
-          <button
-            onClick={handleAddToCart}
-            disabled={!defaultVariant}
-            aria-label="Agregar al carrito"
-            title="Agregar al carrito"
-            className="flex items-center justify-center p-2.5 rounded-lg bg-gray-900 text-white hover:bg-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
-          >
-            <ShoppingCart size={16} />
-          </button>
+          {hasPrice ? (
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              aria-label={`Comprar ${product.name}`}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-tenant-primary px-3.5 py-2 text-xs font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
+            >
+              <ShoppingCart size={14} strokeWidth={1.75} aria-hidden="true" />
+              Agregar
+            </button>
+          ) : (
+            <Link
+              to={detailUrl}
+              onClick={() => onProductClick?.(product.id)}
+              className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-tenant-primary px-3.5 py-2 text-xs font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
+            >
+              Consultar
+            </Link>
+          )}
         </div>
       </div>
-    </div>
+    </article>
   );
 };

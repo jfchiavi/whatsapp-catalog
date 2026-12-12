@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { ImageOff, Minus, Plus, Trash2 } from "lucide-react";
 import { useCartStore } from "../../store/cart.store";
 import { useMoney } from "@/hooks/useMoney";
 import type { CartItem as CartItemType } from "../../store/cart.store";
@@ -13,50 +13,73 @@ export const CartItem = ({ item }: Props) => {
   const { format } = useMoney();
 
   return (
-    <div className="flex gap-3 py-3 border-b">
-      <img
-        src={item.productImageUrl || "https://picsum.photos/100/100"}
-        className="w-16 h-16 object-cover rounded"
-      />
+    <div className="flex gap-3.5 border-b border-black/8 py-4">
+      <div className="size-18 shrink-0 overflow-hidden rounded-xl bg-tenant-surface">
+        {item.productImageUrl ? (
+          <img
+            src={item.productImageUrl}
+            alt=""
+            className="h-full w-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-tenant-ink/25">
+            <ImageOff size={20} strokeWidth={1.5} aria-hidden="true" />
+          </div>
+        )}
+      </div>
 
-      <div className="flex-1 space-y-1">
-        <p className="font-medium">{item.productName}</p>
-        <p className="text-sm text-gray-500">
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 text-sm font-semibold leading-5 text-tenant-ink">
+          {item.productName}
+        </p>
+        <p className="mt-0.5 text-xs text-tenant-ink/45">
           {format(item.unitPriceSnapshot)}
         </p>
         {Object.keys(item.variantAttributes).length > 0 && (
-          <p className="text-xs text-gray-400">
+          <p className="mt-0.5 line-clamp-1 text-[11px] text-tenant-ink/40">
             {Object.entries(item.variantAttributes)
-              .map(([k, v]) => `${k}: ${v}`)
+              .map(([key, value]) => `${key}: ${value}`)
               .join(", ")}
           </p>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="mt-2.5 flex items-center gap-2">
           <button
+            type="button"
             onClick={() => update(item.id, Math.max(1, item.quantity - 1))}
-            className="w-7 h-7 border rounded"
+            aria-label={`Reducir cantidad de ${item.productName}`}
+            className="flex size-7 items-center justify-center rounded-full border border-black/10 text-tenant-ink transition hover:border-tenant-primary hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
-            −
+            <Minus size={12} strokeWidth={2} aria-hidden="true" />
           </button>
 
-          <span>{item.quantity}</span>
+          <span className="min-w-5 text-center text-xs font-semibold tabular-nums">
+            {item.quantity}
+          </span>
 
           <button
+            type="button"
             onClick={() => update(item.id, item.quantity + 1)}
-            className="w-7 h-7 border rounded"
+            aria-label={`Aumentar cantidad de ${item.productName}`}
+            className="flex size-7 items-center justify-center rounded-full border border-black/10 text-tenant-ink transition hover:border-tenant-primary hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
-            +
+            <Plus size={12} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
       </div>
 
       <div className="flex flex-col items-end justify-between">
-        <button onClick={() => remove(item.id)}>
-          <Trash2 size={18} className="text-gray-400 hover:text-red-500" />
+        <button
+          type="button"
+          onClick={() => remove(item.id)}
+          aria-label={`Quitar ${item.productName} del carrito`}
+          className="flex size-8 items-center justify-center rounded-full text-tenant-ink/35 transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+        >
+          <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
-        <p className="font-semibold">
+        <p className="text-sm font-semibold text-tenant-ink">
           {format(item.unitPriceSnapshot * item.quantity)}
         </p>
       </div>

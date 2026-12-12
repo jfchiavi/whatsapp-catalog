@@ -51,8 +51,12 @@ function isProductOffer(product: Product): boolean {
   return false;
 }
 
-export function useTenantFilters(products: Product[] = [], initialAttributes: Record<string, string[]> = {}) {
-  const [searchTerm, setSearchTerm] = useState('');
+export function useTenantFilters(
+  products: Product[] = [],
+  initialAttributes: Record<string, string[]> = {},
+  initialSearchTerm = ''
+) {
+  const [searchTerm, setSearchTerm] = useState(initialSearchTerm);
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string[]>>(initialAttributes);
   const [onlyOffers, setOnlyOffers] = useState(false);
   const [priceRange, setPriceRange] = useState<{ min?: number; max?: number }>({});
