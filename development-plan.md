@@ -970,6 +970,40 @@ Exponer `compratienda.com`, `compratienda.com/:countrySlug`, `compratienda.com/:
 
 ---
 
+## Slice 16.1: Marketplace editorial por país
+
+### Objetivo
+
+Convertir `/` y `/:countrySlug` en experiencias editoriales navegables, con búsqueda, filtros, tiendas activas, ordenamiento y paginación real derivados del backend, sin exponer imágenes genéricas ni romper los dominios personalizados de tenant.
+
+### Checks de implementación
+
+- [x] `GET /api/marketplace/products` valida `search` (con alias legado `q`), `country`, `tenantSlug`, `sort`, `page` y `pageSize`.
+- [x] Búsqueda por nombre, `baseAttributes` y atributos de variantes con parámetros SQL y escape de comodines.
+- [x] Orden `newest`, `price_asc` y `price_desc` usando el precio mínimo de variantes y `NULLS LAST`.
+- [x] Paginación PostgreSQL real con orden secundario determinístico y `meta.total` correcto.
+- [x] Nuevo `GET /api/marketplace/tenants?country=` con tiendas activas y conteo de productos activos.
+- [x] Pruebas de marketplace ampliadas: búsqueda, atributos, tienda, orden, paginación, validación y listado de tiendas (9 pruebas pasan).
+- [x] Rediseño editorial de `/` con hero, tarjetas de país, conteos reales, moneda y bloques de valor.
+- [x] Header sticky del marketplace con búsqueda, breadcrumb, selector de país y URL como estado navegable.
+- [x] Tira de tiendas activas con acciones independientes para filtrar y visitar el storefront.
+- [x] Tarjetas multitenant con precio mínimo, moneda/locale del tenant, CTA y fallback sin imágenes genéricas.
+- [x] Skeletons, empty state, paginación y limpieza de filtros.
+- [x] Eliminación de `picsum.photos` en tarjetas y galerías públicas.
+- [x] Runner Vitest/Testing Library agregado al frontend; servicio, card, paginación, Home y estado URL del marketplace cubiertos (8 pruebas pasan).
+- [x] Build frontend y typecheck backend correctos; ESLint focalizado sin errores.
+
+### Checks de validación manual
+
+- [ ] Recorrer `/`, `/bo` y `/ar` en desktop y mobile verificando países, monedas y tiendas.
+- [ ] Buscar por nombre y atributo, filtrar por tienda, cambiar orden y comprobar que la página vuelve a 1.
+- [ ] Navegar por páginas y confirmar que no hay productos repetidos ni faltantes.
+- [ ] Abrir un producto sin `imageUrl` y verificar el fallback multitenant en card y detalle.
+- [ ] Cambiar de país desde el header y confirmar que se limpian búsqueda, tienda, orden y página.
+- [ ] Compartir una URL con `search`, `tenantSlug`, `sort` y `page` y verificar que reconstruye el estado.
+
+---
+
 ## Slice 17: Facturación AR (fase 2)
 
 > Fuente: plan multi-país aprobado + relevamiento de LaPyme/facturas (SDK npm `facturas` para ARCA).

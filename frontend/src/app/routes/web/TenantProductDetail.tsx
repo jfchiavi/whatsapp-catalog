@@ -111,9 +111,7 @@ function TenantProductDetailContent() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14">
           {/* Galería de imágenes */}
           <div>
-            <ProductGallery
-              images={[product.imageUrl || "https://picsum.photos/600/450"]}
-            />
+            <ProductGallery images={product.imageUrl ? [product.imageUrl] : []} />
           </div>
 
           {/* Información y Compra */}

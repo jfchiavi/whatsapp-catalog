@@ -2,7 +2,7 @@
 import type { Product } from "../../types/product";
 import { Link } from "react-router-dom";
 import { Button } from "../common/Button";
-import { ShoppingCart } from "lucide-react";
+import { Package, ShoppingCart } from "lucide-react";
 import { useCartStore } from "../../store/cart.store";
 import { useMoney } from "../../hooks/useMoney";
 
@@ -19,11 +19,17 @@ export const ProductCard = ({ product }: { product: Product }) => {
   return (
     <div className="bg-white rounded shadow hover:shadow-lg transition">
       <Link to={`/product/${product.id}`}>
-        <img
-          src={product.imageUrl || "https://picsum.photos/400/300"}
-          alt={product.name}
-          className="rounded-t h-48 w-full object-cover"
-        />
+        {product.imageUrl ? (
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            className="h-48 w-full rounded-t object-cover"
+          />
+        ) : (
+          <div className="flex h-48 w-full items-center justify-center rounded-t bg-tenant-surface text-tenant-ink/30">
+            <Package size={28} strokeWidth={1.5} aria-hidden="true" />
+          </div>
+        )}
       </Link>
       <div className="p-4 space-y-2">
         <h3 className="font-semibold">{product.name}</h3>
