@@ -4,6 +4,7 @@ import { SlidersHorizontal, ArrowUpDown } from 'lucide-react';
 import { TenantProvider } from '@/app/providers/TenantProvider';
 import { useTenant } from '@/hooks/useTenant';
 import { useCatalogProducts } from '@/hooks/useCatalog';
+import { usePublishedTenantHome } from '@/hooks/useStorefront';
 import { useTenantFilters } from '@/hooks/useTenantFilters';
 import type { SortOption } from '@/hooks/useTenantFilters';
 import { TenantProductCard } from '@/components/tenant/TenantProductCard';
@@ -17,6 +18,7 @@ function TenantCatalogContent() {
   const [searchParams] = useSearchParams();
   const { tenant, loading: tenantLoading, error: tenantError } = useTenant();
   const { data: rawProducts, isLoading, error } = useCatalogProducts();
+  const { data: publishedHome } = usePublishedTenantHome(tenant?.slug);
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const storePath =
     countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
@@ -75,7 +77,7 @@ function TenantCatalogContent() {
       className="min-h-screen bg-zinc-100 flex flex-col"
       style={{ '--tenant-primary': tenant.primaryColor } as CSSProperties}
     >
-      <Header variant="catalog" />
+      <Header variant="catalog" sections={publishedHome?.content.sections} />
 
       <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
         {/* Encabezado del catálogo */}

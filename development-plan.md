@@ -225,7 +225,7 @@ Elevar la portada pública a una experiencia editorial luminosa, responsive y co
 ### Checks de implementación
 
 - [x] Mapear `--tenant-primary`, `--tenant-surface`, `--tenant-ink`, `--tenant-radius` y `--tenant-font` a tokens de Tailwind v4.
-- [x] Incorporar Announcement Bar, Navbar sticky, buscador tenant-aware y acceso al carrito con contador.
+- [x] Incorporar Navbar sticky, buscador tenant-aware y acceso al carrito con contador.
 - [x] Cohesionar el drawer del carrito, sus ítems y el resumen con la nueva dirección visual sin alterar el checkout.
 - [x] Agregar footer oscuro reutilizable con contacto, canales directos y enlaces rápidos.
 - [x] Implementar hero carrusel con Framer Motion, gradiente de legibilidad, CTA, flechas e indicadores; respeta `prefers-reduced-motion`.
@@ -233,7 +233,7 @@ Elevar la portada pública a una experiencia editorial luminosa, responsive y co
 - [x] Rediseñar la tarjeta de producto con `aspect-[4/5]`, segunda imagen condicional, descuento calculado, precio/unidad y CTA.
 - [x] Rediseñar promoción, beneficios y contacto; preservar vigencia de promociones, métricas y fallbacks.
 - [x] Mantener el buscador dentro del catálogo del tenant mediante `q` sin cambiar el contrato HTTP.
-- [x] Agregar variante ancha de header para catálogo con `--tenant-primary`, buscador central y carrito con icono `ShoppingCart`.
+- [x] Agregar variante ancha de header para catálogo con `--tenant-primary`, enlaces publicados, buscador a la derecha y carrito con icono `ShoppingCart`.
 - [x] Pasar el catálogo a fondo gris suave, grilla de 4 columnas en desktop y tarjetas con imagen cuadrada.
 - [x] Unificar el CTA de producto como “Agregar”, relleno con el color primario del tenant.
 - [x] Reutilizar el footer editorial en el catálogo y conservar el buscador del header inicializado desde `q`.
@@ -242,6 +242,10 @@ Elevar la portada pública a una experiencia editorial luminosa, responsive y co
 - [x] Rediseñar categorías como tarjetas horizontales con texto/CTA a la izquierda e imagen a la derecha.
 - [x] Agregar `description` opcional a las categorías en tipos, validador Zod y editor de storefront sin migración de datos.
 - [x] Aclarar la sección de contacto con superficies claras y acentos del tenant.
+- [x] Quitar el Announcement Bar innecesario de la portada del tenant.
+- [x] Igualar el header del catálogo al de la portada, conservando el color del tenant y agregando enlaces de categorías publicadas.
+- [x] Renderizar el drawer del carrito mediante portal para evitar que `backdrop-filter` del header recorte su altura.
+- [x] Asegurar área scrolleable de productos y resumen acotado dentro del drawer.
 - [x] Build frontend/TypeScript y ESLint focalizado de los archivos modificados sin errores; ESLint global conserva 11 errores preexistentes en archivos no relacionados.
 - [x] Prueba focalizada del validador confirma categorías con y sin `description` (1 prueba pasa).
 

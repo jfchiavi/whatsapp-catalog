@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useCartStore } from "../../store/cart.store";
 import { useCatalogBranches } from "../../hooks/useCatalog";
@@ -42,7 +43,7 @@ export const CartDrawer = ({ open, onClose }: Props) => {
     };
   }, [open]);
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <>
@@ -61,9 +62,8 @@ export const CartDrawer = ({ open, onClose }: Props) => {
             aria-modal="true"
             aria-label="Carrito de compras"
             className="
-              fixed bottom-0 right-0 z-50 flex h-[88%] w-full flex-col
-              rounded-t-2xl bg-white shadow-2xl shadow-black/20
-              md:inset-y-0 md:left-auto md:h-full md:w-[440px] md:rounded-none
+              fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col
+              bg-white shadow-2xl shadow-black/20 md:w-[460px]
             "
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
@@ -71,7 +71,7 @@ export const CartDrawer = ({ open, onClose }: Props) => {
             transition={reduceMotion ? { duration: 0 } : { type: "spring", damping: 28, stiffness: 260 }}
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-black/8 px-5 py-4">
+            <div className="flex shrink-0 items-center justify-between border-b border-black/8 px-5 py-4">
               <div>
                 <h2 className="text-lg font-semibold tracking-[-0.03em] text-tenant-ink">
                   Tu carrito
@@ -94,7 +94,7 @@ export const CartDrawer = ({ open, onClose }: Props) => {
 
             {/* Branch Selector */}
             {branches && branches.length > 1 && (
-              <div className="border-b border-black/8 px-5 py-4">
+              <div className="shrink-0 border-b border-black/8 px-5 py-4">
                 <label htmlFor="cart-branch" className="mb-1.5 block text-xs font-medium text-tenant-ink/55">
                   Sucursal
                 </label>
@@ -119,13 +119,13 @@ export const CartDrawer = ({ open, onClose }: Props) => {
             )}
 
             {branches && branches.length === 1 && (
-              <div className="border-b border-black/8 px-5 py-2.5 text-xs text-tenant-ink/45">
+              <div className="shrink-0 border-b border-black/8 px-5 py-2.5 text-xs text-tenant-ink/45">
                 Sucursal: <span className="font-medium text-tenant-ink/70">{branches[0].name}</span>
               </div>
             )}
 
             {/* Items */}
-            <div className="flex-1 overflow-auto px-5 py-2">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2">
               {isLoading ? (
                 <p className="py-10 text-center text-sm text-tenant-ink/45">Cargando carrito...</p>
               ) : items.length === 0 ? (
@@ -153,14 +153,15 @@ export const CartDrawer = ({ open, onClose }: Props) => {
             </div>
 
             {/* Summary */}
-            {items.length > 0 && branchId && (
-              <div className="border-t border-black/8 p-5">
+            {items.length > 0 && (
+              <div className="max-h-[45%] shrink-0 overflow-y-auto border-t border-black/8 p-5">
                 <CartSummary onClose={onClose} />
               </div>
             )}
           </motion.aside>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };
