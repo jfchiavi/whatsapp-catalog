@@ -30,9 +30,9 @@ export async function PATCH(
       );
     }
 
-    if (auth.role === 'BRANCH_MANAGER' && movement.fromBranchId !== auth.branchId) {
+    if (auth.branchId && movement.fromBranchId !== auth.branchId) {
       return NextResponse.json(
-        { success: false, error: { code: 'FORBIDDEN', message: 'Branch managers can only cancel transfers from their own branch' } },
+        { success: false, error: { code: 'FORBIDDEN', message: 'Branch-bound users can only cancel transfers from their own branch' } },
         { status: 403 }
       );
     }

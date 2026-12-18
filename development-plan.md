@@ -1187,6 +1187,40 @@ Cerrar el flujo operativo completo con efectos comerciales atómicos, filtros, a
 
 ---
 
+## Backoffice Fase C: catálogo, sucursales e inventario
+
+### Objetivo
+
+Permitir que un administrador opere productos, atributos de storefront, variantes, sucursales y transferencias sin depender de CSV ni de un `branchId` personal.
+
+### Checks de implementación
+
+- [x] `ProductsPage` migrada a `DataTable` con búsqueda por nombre/SKU, filtro activo/inactivo, ordenamiento por columnas y expansión de variantes por fila.
+- [x] `DataTable` soporta filas expandibles con `renderExpanded` y `getRowCanExpand`, manteniendo paginación, orden y estados existentes.
+- [x] Editor único `ProductEditorModal` para crear/editar producto y gestionar variantes en el mismo diálogo, con guardado de producto y variante, errores visibles, pending y confirmación de borrado.
+- [x] `AttributesEditor` administra `baseAttributes` con claves tipadas (texto, número, booleano o JSON), validación de claves duplicadas/valores inválidos y soporte para categorías/facetas del storefront. Se reutiliza para atributos de variante.
+- [x] Validaciones de producto normalizadas: fechas de vencimiento aceptan strings JSON, errores de validación usan envelope consistente y `GET /products/:id` devuelve 404 si no existe.
+- [x] Reglas de borrado con errores útiles: producto con variantes/descuentos devuelve `PRODUCT_HAS_VARIANTS`/`PRODUCT_HAS_DISCOUNTS`; variante con stock, ventas, pedidos, carrito, movimientos o descuentos devuelve `VARIANT_IN_USE`. La UI explica que se puede desactivar el producto.
+- [x] Nuevo permiso `branches` para ADMIN/SUPER_ADMIN; mutaciones de sucursales lo exigen y las rutas de lectura conservan acceso operativo. Nueva página `/branches` con búsqueda, tabla, alta, edición y desactivación con confirmación y errores.
+- [x] Desactivación de sucursal bloqueada ante stock positivo, transferencias pendientes, pedidos abiertos o usuarios activos asignados (`BRANCH_HAS_*`), con mensajes específicos en UI.
+- [x] `StockPage` reorganizada en vistas “Stock por sucursal”, “Stock por producto” y “Transferencias”, con búsqueda por producto/SKU, selector de sucursal/producto, acciones en menú y estados vacíos/error.
+- [x] Backend de stock aplica sucursal efectiva del JWT a stock por sucursal, stock por producto, historial, transferencias pendientes, ajustes, transferencias, recepción y cancelación.
+- [x] Recepción y cancelación de transferencias son idempotentes mediante reclamo condicional de estado; transferencias descuentan stock con actualización condicional para evitar negativos concurrentes. La UI valida cantidades recibidas y permite operar a ADMIN sin sucursal o a usuarios con sucursal efectiva.
+- [x] Pruebas backend nuevas de reglas de borrado, permiso de sucursales, alcance de stock, desactivación de sucursales y recepción concurrente; pruebas frontend de expansión de `DataTable` y `AttributesEditor`.
+
+### Checks manuales pendientes
+
+- [ ] Crear producto con atributos tipados (texto, número, booleano y JSON) y verificar que las categorías/facetas del storefront lo reflejen.
+- [ ] Editar producto, agregar/editar/eliminar variantes desde el editor único y confirmar errores de SKU duplicado, stock/historial y producto con variantes.
+- [ ] Buscar y ordenar productos, expandir variantes y probar el menú de acciones con teclado y en mobile.
+- [ ] Crear/editar sucursales como ADMIN y verificar que SELLER/BRANCH_MANAGER no puedan acceder a `/branches` ni mutar sucursales por API.
+- [ ] Intentar desactivar sucursales con stock, transferencias pendientes, pedidos abiertos y usuarios activos; verificar mensajes y luego desactivar una sucursal vacía.
+- [ ] Revisar stock por sucursal y por producto con ADMIN y BRANCH_MANAGER; verificar que el usuario con sucursal solo vea su sucursal.
+- [ ] Crear, recibir parcialmente y cancelar transferencias como ADMIN y como BRANCH_MANAGER; validar cantidades inválidas y que no se procese dos veces.
+- [ ] Recorrer en navegador los modales de ajuste, transferencia, recepción e historial con foco, Escape y scroll lock.
+
+---
+
 ## Transversal: pruebas y compatibilidad multi-país
 
 - [x] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago, routing y facturación AR (199 pruebas backend).
@@ -1227,8 +1261,10 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Backoffice Fase 0 completo (hardening de auth/RBAC/tenant, pedidos por sucursal, redacción de ventas y variantes públicas, verificación de webhooks, CORS PATCH, refresh/logout y variantes GET; backend 213 pruebas, builds y ESLint focalizado OK; validación manual pendiente).
 - [x] Backoffice Fase A completo (QueryClient compartido, primitivas UI, Toast, Dialog/Drawer accesible, ConfirmDialog, DataTable TanStack, shell y navegación mobile responsive, route guards por permiso, conciliación y clientes migrados, 11 modales migrados; frontend 19 pruebas, `tsc -b`, build y ESLint focalizado 0 errores; validación manual pendiente).
 - [x] Backoffice Fase B completo (pedidos con filtros/acciones/confirmaciones, cierre atómico e idempotente, venta manual con sucursal obligatoria y stock validado, contrato/PDF de venta, `/sales/:id`, conciliación enlazada a pedidos, estados parciales de pago/factura y conversión real WhatsApp → venta; backend 218 pruebas y frontend 24 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
-- [ ] Próximo trabajo activo: Backoffice Fase C — catálogo, sucursales e inventario; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Backoffice Fase B completado — filtros y acciones de pedidos con `ActionMenu` accesible, cierre atómico/idempotente, venta manual con sucursal obligatoria y stock validado, contrato de venta/PDF corregidos, página `/sales/:id`, conciliación enlazada a pedidos, estados parciales de pago/facturación y conversión WhatsApp → venta transaccional. Backend 25 archivos / 218 pruebas; frontend 13 archivos / 24 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
+- [x] Backoffice Fase C completo (catálogo con búsqueda/filtro/orden y variantes expandibles, editor único producto-variantes con atributos tipados, reglas de borrado con errores útiles, página y permisos de sucursales, desactivación con validaciones, stock por sucursal/producto, transferencias idempotentes y alcance efectivo por sucursal; backend 26 archivos / 224 pruebas y frontend 14 archivos / 27 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
+- [ ] Próximo trabajo activo: Backoffice Fase D — usuarios, clientes, descuentos y notificaciones; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Backoffice Fase C completado — productos con búsqueda, filtro, orden y variantes expandibles; editor único producto-variantes con `AttributesEditor` tipado; borrado seguro con `PRODUCT_HAS_VARIANTS`/`VARIANT_IN_USE`; permiso y página `/branches` con reglas de desactivación; stock por sucursal/producto; rutas de stock con sucursal efectiva; transferencias con reclamo condicional e idempotencia. Backend 26 archivos / 224 pruebas; frontend 14 archivos / 27 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
+- [x] Última actualización anterior: Backoffice Fase B completado — filtros y acciones de pedidos con `ActionMenu` accesible, cierre atómico/idempotente, venta manual con sucursal obligatoria y stock validado, contrato de venta/PDF corregidos, página `/sales/:id`, conciliación enlazada a pedidos, estados parciales de pago/facturación y conversión WhatsApp → venta transaccional. Backend 25 archivos / 218 pruebas; frontend 13 archivos / 24 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
 - [x] Última actualización anterior: Backoffice Fase A completado — primitivas compartidas, Toast, Dialog/Drawer accesible, ConfirmDialog, DataTable TanStack, shell y navegación mobile responsive, route guards por permiso, conciliación y clientes migrados, 11 modales migrados y 11 pruebas frontend nuevas (19 totales). `tsc -b`, build y ESLint focalizado OK; validación manual pendiente.
 - [x] Última actualización anterior: Slice 17 completado — SDK `facturas` 0.28.1 (ESM, Node ≥ 22) integrado como `ArcaBillingStrategy` con credenciales AR cifradas por tenant, input fiscal validado con `preview()` real, importes en centavos, store `arca_store` en Postgres para idempotencia/tickets WSAA, mapeo de los 4 resultados de ARCA, `assertBillingAllowed` por país, UI de facturación en configuración, `taxMetadata` de variante con `vatRate` para RI, retry `POST /api/orders/:id/billing/retry` + botón en el detalle de pedido. Backend 199 tests, builds backend/frontend, `tsc`, ESLint focalizado y `migrate diff` OK.
 - [x] Última actualización anterior: relevamiento de LaPyme/facturas — proveedor, integración multitenant, requisitos por tenant AR y riesgos registrados en el plan.

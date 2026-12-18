@@ -44,7 +44,7 @@ export async function PUT(
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  const perm = permissionMiddleware(auth.role, 'dashboard');
+  const perm = permissionMiddleware(auth.role, 'branches');
   if (perm) return perm;
 
   try {
@@ -73,7 +73,7 @@ export async function DELETE(
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  const perm = permissionMiddleware(auth.role, 'dashboard');
+  const perm = permissionMiddleware(auth.role, 'branches');
   if (perm) return perm;
 
   try {

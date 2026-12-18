@@ -15,6 +15,7 @@ import {
   UserRound,
   FileSpreadsheet,
   CreditCard,
+  Store,
 } from 'lucide-react';
 import type { Permission } from '@/types/permissions';
 import type { UserRole } from '@/types/auth';
@@ -94,6 +95,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     path: '/users',
     icon: Users,
     permission: 'users',
+  },
+  {
+    label: 'Sucursales',
+    path: '/branches',
+    icon: Store,
+    permission: 'branches',
   },
   {
     label: 'Descuentos',

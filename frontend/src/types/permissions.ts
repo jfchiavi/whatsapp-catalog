@@ -13,4 +13,5 @@ export type Permission =
   | 'discounts'
   | 'customers'
   | 'import_export'
-  | 'settings';
+  | 'settings'
+  | 'branches';

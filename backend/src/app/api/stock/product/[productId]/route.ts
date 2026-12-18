@@ -17,7 +17,11 @@ export async function GET(
 
   try {
     const { productId } = await params;
-    const stock = await getStockByProduct(productId, requireTenantId(auth.tenantId));
+    const stock = await getStockByProduct(
+      productId,
+      requireTenantId(auth.tenantId),
+      auth.branchId ?? undefined
+    );
     return NextResponse.json({ success: true, data: stock });
   } catch (error) {
     return handleError(error);

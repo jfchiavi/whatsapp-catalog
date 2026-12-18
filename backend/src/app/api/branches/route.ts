@@ -24,14 +24,24 @@ export async function POST(req: NextRequest) {
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  const perm2 = permissionMiddleware(auth.role, 'dashboard');
+  const perm2 = permissionMiddleware(auth.role, 'branches');
   if (perm2) return perm2;
 
   const body = await req.json();
   const parsed = createBranchSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json(parsed.error, { status: 400 });
+    return NextResponse.json(
+      {
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid input',
+          details: parsed.error.flatten(),
+        },
+      },
+      { status: 400 }
+    );
   }
 
   try {

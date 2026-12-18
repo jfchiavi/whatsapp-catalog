@@ -6,7 +6,7 @@ import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { auditMiddleware } from '@/middlewares/audit.middleware';
 import { updateProductSchema } from '@/validators/product.schema';
 import { getProductById, updateProduct, deleteProduct } from '@/modules/products/product.service';
-import { AppError, handleError } from '@/lib/errors';
+import { handleError } from '@/lib/errors';
 
 
 export async function GET(
@@ -22,6 +22,12 @@ export async function GET(
   try {
     const { id } = await params;
     const product = await getProductById(id, requireTenantId(auth.tenantId));
+    if (!product) {
+      return NextResponse.json(
+        { success: false, error: { code: 'NOT_FOUND', message: 'Product not found' } },
+        { status: 404 }
+      );
+    }
     return NextResponse.json({ success: true, data: product });
   } catch (error) {
     return handleError(error);
@@ -44,8 +50,17 @@ async function putHandler(
       const { id } = await params;
 
       if (!parsed.success) {
-        const nerror = new AppError(parsed.error.message, 400);
-        return handleError(nerror);
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid input',
+              details: parsed.error.flatten(),
+            },
+          },
+          { status: 400 }
+        );
       }
 
       const product = await updateProduct(id, requireTenantId(auth.tenantId), {

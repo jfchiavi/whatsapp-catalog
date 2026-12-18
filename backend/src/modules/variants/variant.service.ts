@@ -119,5 +119,30 @@ export const deleteVariant = async (id: string, tenantId: string) => {
     throw new AppError('Variant not found', 404, 'NOT_FOUND');
   }
 
-  return prisma.variant.delete({ where: { id } });
+  const [stockCount, movementCount, saleItemCount, orderItemCount, cartItemCount, discountCount] =
+    await Promise.all([
+      prisma.stock.count({ where: { variantId: id, tenantId } }),
+      prisma.stockMovement.count({ where: { variantId: id, tenantId } }),
+      prisma.saleItem.count({ where: { variantId: id, tenantId } }),
+      prisma.orderItem.count({ where: { variantId: id, tenantId } }),
+      prisma.cartItem.count({ where: { variantId: id, tenantId } }),
+      prisma.discount.count({ where: { variantId: id, tenantId } }),
+    ]);
+
+  if (
+    stockCount > 0 ||
+    movementCount > 0 ||
+    saleItemCount > 0 ||
+    orderItemCount > 0 ||
+    cartItemCount > 0 ||
+    discountCount > 0
+  ) {
+    throw new AppError(
+      'Variant has stock or transactional history and cannot be deleted; deactivate the product instead',
+      409,
+      'VARIANT_IN_USE'
+    );
+  }
+
+  return prisma.variant.delete({ where: { id: variant.id } });
 };

@@ -23,9 +23,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (auth.role === 'BRANCH_MANAGER' && parsed.data.fromBranchId !== auth.branchId) {
+  if (auth.branchId && parsed.data.fromBranchId !== auth.branchId) {
     return NextResponse.json(
-      { success: false, error: { code: 'FORBIDDEN', message: 'Branch managers can only transfer from their own branch' } },
+      { success: false, error: { code: 'FORBIDDEN', message: 'Branch-bound users can only transfer from their own branch' } },
       { status: 403 }
     );
   }

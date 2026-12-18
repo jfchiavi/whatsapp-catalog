@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { AppError } from '@/lib/errors';
 import { Prisma } from '@prisma/client';
 
 export const getProducts = async (tenantId: string) => {
@@ -56,8 +57,16 @@ export const updateProduct = async (
     active?: boolean;
   }>
 ) => {
-  return prisma.product.update({
+  const product = await prisma.product.findFirst({
     where: { id, tenantId },
+  });
+
+  if (!product) {
+    throw new AppError('Product not found', 404, 'NOT_FOUND');
+  }
+
+  return prisma.product.update({
+    where: { id: product.id },
     data: {
       name: data.name,
       imageUrl: data.imageUrl,
@@ -70,5 +79,37 @@ export const updateProduct = async (
 };
 
 export const deleteProduct = async (id: string, tenantId: string) => {
-  return prisma.product.delete({ where: { id, tenantId } });
+  const product = await prisma.product.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!product) {
+    throw new AppError('Product not found', 404, 'NOT_FOUND');
+  }
+
+  const variantsCount = await prisma.variant.count({
+    where: { productId: product.id, tenantId },
+  });
+
+  if (variantsCount > 0) {
+    throw new AppError(
+      'Product has variants and cannot be deleted; deactivate it instead',
+      409,
+      'PRODUCT_HAS_VARIANTS'
+    );
+  }
+
+  const discountsCount = await prisma.discount.count({
+    where: { productId: product.id, tenantId },
+  });
+
+  if (discountsCount > 0) {
+    throw new AppError(
+      'Product has associated discounts and cannot be deleted',
+      409,
+      'PRODUCT_HAS_DISCOUNTS'
+    );
+  }
+
+  return prisma.product.delete({ where: { id: product.id } });
 };

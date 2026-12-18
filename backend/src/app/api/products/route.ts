@@ -34,7 +34,17 @@ async function postHandler(req: NextRequest) {
   const parsed = createProductSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json(parsed.error, { status: 400 });
+    return NextResponse.json(
+      {
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid input',
+          details: parsed.error.flatten(),
+        },
+      },
+      { status: 400 }
+    );
   }
   try {
       const product = await createProduct({

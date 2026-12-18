@@ -26,6 +26,7 @@ import OrderDetailPage from '@/features/orders/OrderDetailPage';
 import TenantsPage from '@/features/platform/TenantsPage';
 import PlatformDashboard from '@/features/platform/PlatformDashboard';
 import UsersPage from '@/features/users/UsersPage';
+import BranchesPage from '@/features/branches/BranchesPage';
 import DiscountsPage from '@/features/discounts/DiscountsPage';
 import CustomersPage from '@/features/customers/CustomersPage';
 import CustomerDetailPage from '@/features/customers/CustomerDetailPage';
@@ -89,6 +90,7 @@ export const router = createBrowserRouter([
           { path: '/orders', lazy: async () => {return {Component: OrdersPage }}},
           { path: '/orders/:id', lazy: async () => {return {Component: OrderDetailPage }}},
           { path: '/users', lazy: async () => {return {Component: UsersPage }}},
+          { path: '/branches', lazy: async () => {return {Component: BranchesPage }}},
           { path: '/discounts', lazy: async () => {return {Component: DiscountsPage }}},
           { path: '/customers', lazy: async () => {return {Component: CustomersPage }}},
           { path: '/customers/:id', lazy: async () => {return {Component: CustomerDetailPage }}},

@@ -17,6 +17,7 @@ export interface StockByBranch {
   branchId: string;
   quantity: number;
   tenantId: string;
+  branch?: { id: string; name: string };
   variant: {
     id: string;
     sku: string;

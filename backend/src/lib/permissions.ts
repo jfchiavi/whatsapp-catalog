@@ -16,6 +16,7 @@ export const rolePermissions: Record<Role, string[]> = {
     'discounts',
     'customers',
     'import_export',
+    'branches',
   ],
   ADMIN: [
     'dashboard',
@@ -32,6 +33,7 @@ export const rolePermissions: Record<Role, string[]> = {
     'customers',
     'import_export',
     'settings',
+    'branches',
   ],
   BRANCH_MANAGER: [
     'dashboard',

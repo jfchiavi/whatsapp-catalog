@@ -15,8 +15,13 @@ export function ReceiveTransferModal({
 }) {
   const [receivedQuantity, setReceivedQuantity] = useState(movement.quantity);
   const receiveTransfer = useReceiveTransfer();
+  const invalidQuantity =
+    !Number.isInteger(receivedQuantity) ||
+    receivedQuantity < 0 ||
+    receivedQuantity > movement.quantity;
 
   const handleSubmit = () => {
+    if (invalidQuantity) return;
     receiveTransfer.mutate(
       { movementId: movement.id, receivedQuantity },
       { onSuccess: () => onClose() }
@@ -37,7 +42,7 @@ export function ReceiveTransferModal({
             type="submit"
             form="receive-transfer-form"
             loading={receiveTransfer.isPending}
-            disabled={receiveTransfer.isPending}
+            disabled={receiveTransfer.isPending || invalidQuantity}
           >
             {receiveTransfer.isPending ? 'Recibiendo...' : 'Confirmar recepción'}
           </Button>
@@ -68,8 +73,13 @@ export function ReceiveTransferModal({
         <FormField
           label="Cantidad recibida"
           htmlFor="receive-transfer-quantity"
+          error={
+            invalidQuantity
+              ? `Ingresá una cantidad entera entre 0 y ${movement.quantity}.`
+              : undefined
+          }
           hint={
-            receivedQuantity !== movement.quantity
+            !invalidQuantity && receivedQuantity !== movement.quantity
               ? `Recepción parcial: ${receivedQuantity} de ${movement.quantity}.`
               : undefined
           }

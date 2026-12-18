@@ -89,6 +89,34 @@ export const deactivateBranch = async (id: string, tenantId: string) => {
     );
   }
 
+  const hasOpenOrders = await prisma.order.findFirst({
+    where: {
+      branchId: id,
+      tenantId,
+      status: { in: ['pending', 'contacted', 'confirmed'] },
+    },
+  });
+
+  if (hasOpenOrders) {
+    throw new AppError(
+      'Cannot deactivate branch with open orders',
+      400,
+      'BRANCH_HAS_OPEN_ORDERS'
+    );
+  }
+
+  const hasActiveUsers = await prisma.user.findFirst({
+    where: { branchId: id, tenantId, active: true },
+  });
+
+  if (hasActiveUsers) {
+    throw new AppError(
+      'Cannot deactivate branch with active users assigned',
+      400,
+      'BRANCH_HAS_ACTIVE_USERS'
+    );
+  }
+
   return prisma.branch.update({
     where: { id },
     data: { active: false },

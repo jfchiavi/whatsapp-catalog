@@ -11,15 +11,21 @@ export const getStockByVariant = async (variantId: string, tenantId: string) => 
   });
 };
 
-export const getStockByProduct = async (productId: string, tenantId: string) => {
+export const getStockByProduct = async (
+  productId: string,
+  tenantId: string,
+  branchId?: string
+) => {
   return prisma.stock.findMany({
     where: {
+      branchId,
       variant: { productId, tenantId },
     },
     include: {
       branch: true,
       variant: { include: { product: true } },
     },
+    orderBy: [{ branch: { name: 'asc' } }, { variant: { sku: 'asc' } }],
   });
 };
 
@@ -125,22 +131,19 @@ export const transferStock = async (
   }
 
   const result = await prisma.$transaction(async (tx) => {
-    const fromStock = await tx.stock.findUnique({
+    const stockUpdate = await tx.stock.updateMany({
       where: {
-        tenantId_variantId_branchId: { tenantId, variantId, branchId: fromBranchId },
-      },
-    });
-
-    if (!fromStock || fromStock.quantity < quantity) {
-      throw new AppError('Insufficient stock', 400, 'INSUFFICIENT_STOCK');
-    }
-
-    await tx.stock.update({
-      where: {
-        tenantId_variantId_branchId: { tenantId, variantId, branchId: fromBranchId },
+        tenantId,
+        variantId,
+        branchId: fromBranchId,
+        quantity: { gte: quantity },
       },
       data: { quantity: { decrement: quantity } },
     });
+
+    if (stockUpdate.count === 0) {
+      throw new AppError('Insufficient stock', 400, 'INSUFFICIENT_STOCK');
+    }
 
     const movement = await tx.stockMovement.create({
       data: {
@@ -192,6 +195,23 @@ export const receiveTransfer = async (
   const toBranchId = movement.toBranchId!;
 
   const result = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.stockMovement.updateMany({
+      where: {
+        id: movementId,
+        tenantId,
+        type: 'TRANSFER',
+        status: 'PENDING',
+      },
+      data: {
+        status: 'COMPLETED',
+        receivedQuantity,
+      },
+    });
+
+    if (claimed.count === 0) {
+      throw new AppError('Transfer not found or already processed', 404, 'NOT_FOUND');
+    }
+
     await tx.stock.upsert({
       where: {
         tenantId_variantId_branchId: {
@@ -209,15 +229,7 @@ export const receiveTransfer = async (
       },
     });
 
-    const updated = await tx.stockMovement.update({
-      where: { id: movementId },
-      data: {
-        status: 'COMPLETED',
-        receivedQuantity,
-      },
-    });
-
-    return updated;
+    return tx.stockMovement.findUniqueOrThrow({ where: { id: movementId } });
   });
 
   await notifyLowStock(tenantId);
@@ -244,6 +256,20 @@ export const cancelTransfer = async (
   const fromBranchId = movement.fromBranchId!;
 
   return prisma.$transaction(async (tx) => {
+    const claimed = await tx.stockMovement.updateMany({
+      where: {
+        id: movementId,
+        tenantId,
+        type: 'TRANSFER',
+        status: 'PENDING',
+      },
+      data: { status: 'CANCELLED' },
+    });
+
+    if (claimed.count === 0) {
+      throw new AppError('Transfer not found or already processed', 404, 'NOT_FOUND');
+    }
+
     await tx.stock.update({
       where: {
         tenantId_variantId_branchId: {
@@ -255,12 +281,7 @@ export const cancelTransfer = async (
       data: { quantity: { increment: movement.quantity } },
     });
 
-    const updated = await tx.stockMovement.update({
-      where: { id: movementId },
-      data: { status: 'CANCELLED' },
-    });
-
-    return updated;
+    return tx.stockMovement.findUniqueOrThrow({ where: { id: movementId } });
   });
 };
 

@@ -23,9 +23,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (auth.role === 'BRANCH_MANAGER' && parsed.data.branchId !== auth.branchId) {
+  if (auth.branchId && parsed.data.branchId !== auth.branchId) {
     return NextResponse.json(
-      { success: false, error: { code: 'FORBIDDEN', message: 'Branch managers can only adjust stock for their own branch' } },
+      { success: false, error: { code: 'FORBIDDEN', message: 'Branch-bound users can only adjust stock for their own branch' } },
       { status: 403 }
     );
   }

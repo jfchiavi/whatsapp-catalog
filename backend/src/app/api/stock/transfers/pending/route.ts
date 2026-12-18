@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url);
-    const branchId = searchParams.get('branchId') || undefined;
+    const branchId = auth.branchId ?? searchParams.get('branchId') ?? undefined;
 
     const transfers = await getPendingTransfers(requireTenantId(auth.tenantId), branchId);
     return NextResponse.json({ success: true, data: transfers });

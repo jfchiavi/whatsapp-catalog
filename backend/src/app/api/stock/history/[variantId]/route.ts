@@ -18,7 +18,7 @@ export async function GET(
   try {
     const { variantId } = await params;
     const { searchParams } = new URL(req.url);
-    const branchId = searchParams.get('branchId') || undefined;
+    const branchId = auth.branchId ?? searchParams.get('branchId') ?? undefined;
 
     const history = await getStockHistory(variantId, requireTenantId(auth.tenantId), branchId);
     return NextResponse.json({ success: true, data: history });

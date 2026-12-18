@@ -74,6 +74,33 @@ describe('DataTable', () => {
     expect(screen.getByText('Probá con otro filtro.')).toBeInTheDocument();
   });
 
+  it('renders expandable row content', () => {
+    const expandableColumns: ColumnDef<TestRow>[] = [
+      {
+        id: 'name',
+        header: 'Nombre',
+        cell: ({ row }) => (
+          <button type="button" onClick={() => row.toggleExpanded()}>
+            Expandir {row.original.name}
+          </button>
+        ),
+      },
+    ];
+
+    render(
+      <DataTable
+        columns={expandableColumns}
+        data={[rows[0]]}
+        renderExpanded={(row) => <div>Detalle de {row.name}</div>}
+        ariaLabel="Tabla expandible"
+      />
+    );
+
+    expect(screen.queryByText('Detalle de Zeta')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Zeta' }));
+    expect(screen.getByText('Detalle de Zeta')).toBeInTheDocument();
+  });
+
   it('shows errors and lets the user retry', () => {
     const onRetry = vi.fn();
     render(

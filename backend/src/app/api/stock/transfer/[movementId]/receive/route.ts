@@ -44,9 +44,9 @@ export async function PATCH(
       );
     }
 
-    if (auth.role === 'BRANCH_MANAGER' && movement.toBranchId !== auth.branchId) {
+    if (auth.branchId && movement.toBranchId !== auth.branchId) {
       return NextResponse.json(
-        { success: false, error: { code: 'FORBIDDEN', message: 'Branch managers can only receive transfers into their own branch' } },
+        { success: false, error: { code: 'FORBIDDEN', message: 'Branch-bound users can only receive transfers into their own branch' } },
         { status: 403 }
       );
     }

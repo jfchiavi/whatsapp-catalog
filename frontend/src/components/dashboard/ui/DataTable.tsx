@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import {
   flexRender,
   getCoreRowModel,
+  getExpandedRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type ExpandedState,
   type OnChangeFn,
   type PaginationState,
   type SortingState,
@@ -51,6 +53,8 @@ interface DataTableProps<TData> {
   maxHeightClass?: string;
   className?: string;
   getRowId?: (row: TData, index: number) => string;
+  renderExpanded?: (row: TData) => ReactNode;
+  getRowCanExpand?: (row: TData) => boolean;
 }
 
 const HIDE_BELOW_CLASSES = {
@@ -84,8 +88,11 @@ export function DataTable<TData>({
   maxHeightClass = 'max-h-[70vh]',
   className,
   getRowId,
+  renderExpanded,
+  getRowCanExpand,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
+  const [expanded, setExpanded] = useState<ExpandedState>({});
   const [internalPagination, setInternalPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: initialPageSize,
@@ -113,15 +120,20 @@ export function DataTable<TData>({
   const table = useReactTable({
     data,
     columns,
-    state: { sorting, pagination: paginationState },
+    state: { sorting, pagination: paginationState, expanded },
     onSortingChange: setSorting,
     onPaginationChange,
+    onExpandedChange: setExpanded,
     enableSorting: canSort,
     manualPagination: Boolean(manualPagination),
     pageCount: manualPagination?.pageCount,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: manualPagination ? undefined : getPaginationRowModel(),
+    getExpandedRowModel: renderExpanded ? getExpandedRowModel() : undefined,
+    getRowCanExpand: renderExpanded
+      ? (row) => (getRowCanExpand ? getRowCanExpand(row.original) : true)
+      : undefined,
     getRowId,
   });
 
@@ -237,31 +249,37 @@ export function DataTable<TData>({
 
                 {!isLoading &&
                   rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="transition-colors hover:bg-zinc-50/70"
-                    >
-                      {row.getVisibleCells().map((cell) => {
-                        const meta = cell.column.columnDef.meta;
-                        return (
-                          <td
-                            key={cell.id}
-                            className={cn(
-                              'border-b border-zinc-100 px-3 py-3 text-zinc-700 first:pl-4 last:pr-4',
-                              ALIGN_CLASSES[meta?.align ?? 'left'],
-                              meta?.align === 'right' && 'tabular-nums',
-                              meta?.hideBelow && HIDE_BELOW_CLASSES[meta.hideBelow],
-                              meta?.className
-                            )}
-                          >
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext()
-                            )}
+                    <Fragment key={row.id}>
+                      <tr className="transition-colors hover:bg-zinc-50/70">
+                        {row.getVisibleCells().map((cell) => {
+                          const meta = cell.column.columnDef.meta;
+                          return (
+                            <td
+                              key={cell.id}
+                              className={cn(
+                                'border-b border-zinc-100 px-3 py-3 text-zinc-700 first:pl-4 last:pr-4',
+                                ALIGN_CLASSES[meta?.align ?? 'left'],
+                                meta?.align === 'right' && 'tabular-nums',
+                                meta?.hideBelow && HIDE_BELOW_CLASSES[meta.hideBelow],
+                                meta?.className
+                              )}
+                            >
+                              {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext()
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      {row.getIsExpanded() && renderExpanded && (
+                        <tr className="bg-zinc-50/60">
+                          <td colSpan={Math.max(1, columnCount)} className="p-0">
+                            {renderExpanded(row.original)}
                           </td>
-                        );
-                      })}
-                    </tr>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
 
                 {!isLoading && rows.length === 0 && (

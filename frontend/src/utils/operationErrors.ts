@@ -13,6 +13,24 @@ const MESSAGES: Record<string, string> = {
   INVALID_STATUS_TRANSITION: 'El pedido no permite esa transición de estado.',
   FORBIDDEN: 'Tu rol no tiene permisos para realizar esta acción.',
   NOT_FOUND: 'No se encontró el recurso solicitado.',
+  CONFLICT: 'Ya existe un registro con ese SKU.',
+  PRODUCT_HAS_VARIANTS:
+    'El producto tiene variantes y no se puede eliminar. Desactivalo para ocultarlo del catálogo.',
+  PRODUCT_HAS_DISCOUNTS:
+    'El producto tiene descuentos asociados y no se puede eliminar.',
+  VARIANT_IN_USE:
+    'La variante tiene stock, ventas, pedidos o movimientos asociados. Desactivá el producto para dejar de venderlo.',
+  BRANCH_HAS_STOCK:
+    'La sucursal tiene stock disponible. Transferí o ajustá todo el stock antes de desactivarla.',
+  BRANCH_HAS_PENDING_TRANSFERS:
+    'La sucursal tiene transferencias pendientes. Recibí o cancelá las transferencias antes de desactivarla.',
+  BRANCH_HAS_OPEN_ORDERS:
+    'La sucursal tiene pedidos abiertos. Cerralos o cancelalos antes de desactivarla.',
+  BRANCH_HAS_ACTIVE_USERS:
+    'La sucursal tiene usuarios activos asignados. Reasignalos antes de desactivarla.',
+  SAME_BRANCH: 'La sucursal de origen y destino deben ser distintas.',
+  QUANTITY_EXCEEDED: 'La cantidad recibida supera la cantidad transferida.',
+  INVALID_QUANTITY: 'La cantidad recibida no puede ser negativa.',
 };
 
 export function describeOperationError(error: unknown, fallback: string): string {
