@@ -8,5 +8,5 @@ export const createWhatsappOrderSchema = z.object({
 });
 
 export const updateWhatsappStatusSchema = z.object({
-  status: z.enum(['pending', 'processing', 'completed']),
+  status: z.enum(['pending', 'processing']),
 });

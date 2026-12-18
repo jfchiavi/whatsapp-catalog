@@ -16,6 +16,7 @@ import ProductsPage from '@/features/products/ProductsPage';
 import StockPage from '@/features/stock/StockPage';
 import SalesListPage from '@/features/sales/SalesListPage';
 import CreateSalePage from '@/features/sales/CreateSalePage';
+import SaleDetailPage from '@/features/sales/SaleDetailPage';
 import ReportsPage from '@/features/reports/ReportsPage';
 import TenantSettingsPage from '@/features/settings/TenantSettingsPage';
 import StorefrontEditorPage from '@/features/settings/StorefrontEditorPage';
@@ -81,7 +82,7 @@ export const router = createBrowserRouter([
           { path: '/stock', lazy: async () => {return {Component: StockPage }}},
           { path: '/sales', lazy: async () => {return {Component: SalesListPage }} },
           { path: '/sales/new', lazy: async () => {return {Component: CreateSalePage }} },
-          //TODO: /sales/:id       → SaleDetailPage (opcional)
+          { path: '/sales/:id', lazy: async () => {return {Component: SaleDetailPage }} },
           { path: '/reports', lazy: async () => {return {Component: ReportsPage }}},
           { path: '/payments', lazy: async () => {return {Component: ReconciliationPage }}},
           { path: '/whatsapp-orders', lazy: async () => {return {Component: WhatsAppOrdersPage }}},

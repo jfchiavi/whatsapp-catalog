@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { isAxiosError } from 'axios';
 import type { ColumnDef } from '@tanstack/react-table';
+import { Link } from 'react-router-dom';
 import { Download, Search } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { useExportReconciliation, useReconciliation } from '@/hooks/usePayments';
@@ -72,11 +73,18 @@ export default function ReconciliationPage() {
       accessorKey: 'identifier',
       header: 'Orden',
       meta: { hideBelow: 'sm' },
-      cell: ({ row }) => (
-        <span className="font-mono text-xs text-zinc-500">
-          {row.original.identifier ? row.original.identifier.slice(0, 8) : '—'}
-        </span>
-      ),
+      cell: ({ row }) =>
+        row.original.identifier ? (
+          <Link
+            to={`/orders/${row.original.identifier}`}
+            className="font-mono text-xs text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+            title="Abrir pedido asociado"
+          >
+            {row.original.identifier.slice(0, 8)}
+          </Link>
+        ) : (
+          <span className="font-mono text-xs text-zinc-500">—</span>
+        ),
     },
     {
       accessorKey: 'paidAt',

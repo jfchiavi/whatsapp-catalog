@@ -1,11 +1,48 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { roundMoney } from '@/lib/money';
 
-export const getOrders = async (tenantId: string, branchId?: string) => {
-  const where: Record<string, unknown> = { tenantId };
-  if (branchId) {
-    where.branchId = branchId;
+export type OrderFilters = {
+  branchId?: string;
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  customer?: string;
+};
+
+export const getOrders = async (tenantId: string, filters: OrderFilters = {}) => {
+  const where: Prisma.OrderWhereInput = { tenantId };
+
+  if (filters.branchId) {
+    where.branchId = filters.branchId;
+  }
+
+  if (filters.status) {
+    where.status = filters.status;
+  }
+
+  if (filters.dateFrom || filters.dateTo) {
+    where.createdAt = {
+      ...(filters.dateFrom
+        ? { gte: new Date(`${filters.dateFrom}T00:00:00.000Z`) }
+        : {}),
+      ...(filters.dateTo
+        ? { lte: new Date(`${filters.dateTo}T23:59:59.999Z`) }
+        : {}),
+    };
+  }
+
+  if (filters.customer) {
+    where.OR = [
+      { customerName: { contains: filters.customer, mode: 'insensitive' } },
+      { customerPhone: { contains: filters.customer, mode: 'insensitive' } },
+      {
+        customer: {
+          is: { name: { contains: filters.customer, mode: 'insensitive' } },
+        },
+      },
+    ];
   }
 
   return prisma.order.findMany({
@@ -100,55 +137,62 @@ export const confirmOrder = async (
   userId: string | null,
   branchId?: string | null
 ) => {
-  const order = await prisma.order.findFirst({
-    where: {
-      id: orderId,
-      tenantId,
-      ...(branchId ? { branchId } : {}),
-    },
-    include: {
-      items: true,
-    },
-  });
-
-  if (!order) {
-    throw new AppError('Order not found', 404, 'NOT_FOUND');
-  }
-
-  if (order.status !== 'confirmed') {
-    throw new AppError('Order must be confirmed before completing', 400, 'ORDER_NOT_CONFIRMED');
-  }
-
   return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findFirst({
+      where: {
+        id: orderId,
+        tenantId,
+        ...(branchId ? { branchId } : {}),
+      },
+      include: {
+        items: true,
+      },
+    });
+
+    if (!order) {
+      throw new AppError('Order not found', 404, 'NOT_FOUND');
+    }
+
+    if (order.status === 'completed') {
+      throw new AppError('Order has already been processed', 409, 'ORDER_ALREADY_PROCESSED');
+    }
+
+    if (order.status !== 'confirmed') {
+      throw new AppError('Order must be confirmed before completing', 400, 'ORDER_NOT_CONFIRMED');
+    }
+
+    const claim = await tx.order.updateMany({
+      where: {
+        id: orderId,
+        tenantId,
+        status: 'confirmed',
+        ...(branchId ? { branchId } : {}),
+      },
+      data: { status: 'completed' },
+    });
+
+    if (claim.count === 0) {
+      throw new AppError('Order has already been processed', 409, 'ORDER_ALREADY_PROCESSED');
+    }
+
     for (const item of order.items) {
-      const stock = await tx.stock.findUnique({
+      const stockUpdate = await tx.stock.updateMany({
         where: {
-          tenantId_variantId_branchId: {
-            tenantId,
-            variantId: item.variantId,
-            branchId: order.branchId,
-          },
+          tenantId,
+          variantId: item.variantId,
+          branchId: order.branchId,
+          quantity: { gte: item.quantity },
         },
+        data: { quantity: { decrement: item.quantity } },
       });
 
-      if (!stock || stock.quantity < item.quantity) {
+      if (stockUpdate.count === 0) {
         throw new AppError(
           `Insufficient stock for variant ${item.variantId}`,
           400,
           'INSUFFICIENT_STOCK'
         );
       }
-
-      await tx.stock.update({
-        where: {
-          tenantId_variantId_branchId: {
-            tenantId,
-            variantId: item.variantId,
-            branchId: order.branchId,
-          },
-        },
-        data: { quantity: { decrement: item.quantity } },
-      });
 
       await tx.stockMovement.create({
         data: {
@@ -164,7 +208,7 @@ export const confirmOrder = async (
       });
     }
 
-    const sale = await tx.sale.create({
+    return tx.sale.create({
       data: {
         userId,
         branchId: order.branchId,
@@ -181,6 +225,8 @@ export const confirmOrder = async (
         },
       },
       include: {
+        branch: true,
+        user: { select: { id: true, name: true, email: true, role: true } },
         items: {
           include: {
             variant: { include: { product: true } },
@@ -188,12 +234,5 @@ export const confirmOrder = async (
         },
       },
     });
-
-    await tx.order.update({
-      where: { id: orderId },
-      data: { status: 'completed' },
-    });
-
-    return sale;
   });
 };

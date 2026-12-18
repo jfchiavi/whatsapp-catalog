@@ -12,6 +12,7 @@ import {
   updateOrderStatus,
   confirmOrder,
   retryOrderBilling,
+  type OrderFilters,
 } from '../services/cart.api';
 
 export const useCart = (tenantId: string | null, sessionId: string | null) => {
@@ -148,10 +149,15 @@ export const useSubmitCart = () => {
   });
 };
 
-export const useOrders = (tenantId: string, branchId?: string) => {
+export const useOrders = (tenantId: string, branchOrFilters?: string | OrderFilters) => {
+  const filters: OrderFilters =
+    typeof branchOrFilters === 'string'
+      ? { branchId: branchOrFilters }
+      : (branchOrFilters ?? {});
+
   return useQuery({
-    queryKey: ['orders', tenantId, branchId],
-    queryFn: () => fetchOrders(tenantId, branchId),
+    queryKey: ['orders', tenantId, filters],
+    queryFn: () => fetchOrders(tenantId, filters),
     enabled: !!tenantId,
   });
 };

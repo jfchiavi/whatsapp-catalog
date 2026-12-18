@@ -1,29 +1,36 @@
-export type PaymentMethod = 'cash' | 'card' | 'transfer';
-
-
-export interface SaleItem {
-    productId: string;
-    name: string;
-    quantity: number;
-    price: number;
-    variant?: string;
+export interface SaleItemProduct {
+  id: string;
+  name: string;
+  imageUrl?: string | null;
 }
 
+export interface SaleItemVariant {
+  id: string;
+  sku: string;
+  product: SaleItemProduct;
+}
+
+export interface SaleItem {
+  id: string;
+  saleId: string;
+  variantId: string;
+  quantity: number;
+  price: number;
+  tenantId: string;
+  variant?: SaleItemVariant | null;
+}
 
 export interface Sale {
-    id: string;
-    createdAt: string;
-    branchId: string | null;
-    userId: string | null;
-    user?: { id: string; name: string; email?: string };
-    branch?: { id: string; name: string };
-    items: SaleItem[];
-    currencyCode: string;
-    subtotal: number;
-    discount: number;
-    total: number;
-    paymentMethod: PaymentMethod;
-    status: 'draft' | 'completed' | 'cancelled';
+  id: string;
+  tenantId: string;
+  createdAt: string;
+  branchId: string | null;
+  userId: string | null;
+  user?: { id: string; name: string; email?: string; role?: string } | null;
+  branch?: { id: string; name: string } | null;
+  items: SaleItem[];
+  currencyCode: string;
+  total: number;
 }
 
 export type CreateSaleBody = {
@@ -33,3 +40,12 @@ export type CreateSaleBody = {
     quantity: number;
   }>;
 };
+
+export interface SaleDraftItem {
+  variantId: string;
+  productName: string;
+  sku: string;
+  unitPrice: number;
+  quantity: number;
+  availableStock: number;
+}

@@ -1,219 +1,189 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSales } from '@/hooks/useSales';
-import { useProducts } from '@/hooks/useProducts';
+import { useBranches } from '@/hooks/useBranches';
 import { useMoney } from '@/hooks/useMoney';
 import { useAuthStore } from '@/store/auth.store';
-
-interface SaleItem {
-  productId: string;
-  variantId: string;
-  name: string;
-  sku: string;
-  price: number;
-  quantity: number;
-}
+import { PageHeader } from '@/components/dashboard/ui/PageHeader';
+import { Card } from '@/components/dashboard/ui/Card';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Alert } from '@/components/dashboard/ui/Alert';
+import { EmptyState } from '@/components/dashboard/ui/EmptyState';
+import { FormField, Select } from '@/components/dashboard/ui/Field';
+import { Skeleton } from '@/components/dashboard/ui/Skeleton';
+import { useToast } from '@/components/dashboard/ui/toast-context';
+import { SaleItemsEditor } from './components/SaleItemsEditor';
+import { isSaleDraftValid, saleDraftTotal } from './saleDraft';
+import { describeOperationError } from '@/utils/operationErrors';
+import type { SaleDraftItem } from '@/types/sales';
 
 export default function CreateSalePage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const { create } = useSales();
-  const productsQuery = useProducts();
   const { format } = useMoney();
-  const user = useAuthStore(s => s.user);
+  const user = useAuthStore((state) => state.user);
+  const branchesQuery = useBranches();
 
-  const [selectedProductId, setSelectedProductId] = useState('');
-  const [selectedVariantId, setSelectedVariantId] = useState('');
-  const [quantity, setQuantity] = useState(1);
-  const [items, setItems] = useState<SaleItem[]>([]);
+  const lockedBranchId = user?.branchId ?? '';
+  const activeBranches = (branchesQuery.data ?? []).filter((branch) => branch.active);
 
-  const products = productsQuery.data || [];
+  const [selectedBranchId, setSelectedBranchId] = useState(lockedBranchId);
+  const [items, setItems] = useState<SaleDraftItem[]>([]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const selectedProduct = products.find((p) => p.id === selectedProductId);
-  const selectedVariant = selectedProduct?.variants.find(
-    (v) => v.id === selectedVariantId
-  );
+  const total = saleDraftTotal(items);
+  const validItems = isSaleDraftValid(items);
 
-  const total = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
-
-  const handleAddItem = () => {
-    if (!selectedProduct || !selectedVariant) return;
-
-    const existing = items.find(
-      (i) => i.variantId === selectedVariant.id
-    );
-
-    if (existing) {
-      setItems(
-        items.map((i) =>
-          i.variantId === selectedVariant.id
-            ? { ...i, quantity: i.quantity + quantity }
-            : i
-        )
-      );
-    } else {
-      setItems([
-        ...items,
-        {
-          productId: selectedProduct.id,
-          variantId: selectedVariant.id,
-          name: selectedProduct.name,
-          sku: selectedVariant.sku,
-          price: selectedVariant.price,
-          quantity,
-        },
-      ]);
-    }
-
-    setSelectedProductId('');
-    setSelectedVariantId('');
-    setQuantity(1);
-  };
-
-  const handleRemoveItem = (variantId: string) => {
-    setItems(items.filter((i) => i.variantId !== variantId));
+  const handleBranchChange = (branchId: string) => {
+    setSelectedBranchId(branchId);
+    setItems([]);
+    setSubmitError(null);
   };
 
   const handleConfirmSale = async () => {
-    if (items.length === 0) return;
+    if (!selectedBranchId || !validItems || create.isPending) return;
+    setSubmitError(null);
 
-    await create.mutateAsync({
-      ...(user!.branchId ? { branchId: user!.branchId } : {}),
-      items: items.map((item) => ({
-        variantId: item.variantId,
-        quantity: item.quantity,
-      })),
-    });
-
-    navigate('/sales');
+    try {
+      const sale = await create.mutateAsync({
+        branchId: selectedBranchId,
+        items: items.map((item) => ({
+          variantId: item.variantId,
+          quantity: item.quantity,
+        })),
+      });
+      toast.success('Venta registrada', 'El stock se actualizó y el comprobante está disponible.');
+      navigate(`/sales/${sale.id}`, { state: { created: true } });
+    } catch (error) {
+      const message = describeOperationError(
+        error,
+        'No se pudo registrar la venta. Revisá el stock e intentá nuevamente.'
+      );
+      setSubmitError(message);
+      toast.error('No se pudo registrar la venta', message);
+    }
   };
 
-  if (productsQuery.isLoading) {
-    return <div>Cargando productos...</div>;
-  }
-
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">Nueva venta</h1>
+    <div className="space-y-5">
+      <PageHeader
+        title="Nueva venta"
+        description="Seleccioná la sucursal, agregá productos activos con stock y confirmá el comprobante."
+        actions={
+          <Button variant="outline" onClick={() => navigate('/sales')}>
+            Volver a ventas
+          </Button>
+        }
+      />
 
-      <div className="flex gap-2 items-end">
-        <select
-          value={selectedProductId}
-          onChange={(e) => {
-            setSelectedProductId(e.target.value);
-            setSelectedVariantId('');
-          }}
-          className="border rounded px-2 py-1 w-64"
-        >
-          <option value="">Seleccionar producto</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-
-        {selectedProduct && selectedProduct.variants.length > 0 && (
-          <select
-            value={selectedVariantId}
-            onChange={(e) => setSelectedVariantId(e.target.value)}
-            className="border rounded px-2 py-1 w-64"
-          >
-            <option value="">Seleccionar variante</option>
-            {selectedProduct.variants.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.sku} — {format(v.price)}
-                {Object.keys(v.attributes).length > 0 &&
-                  ` (${Object.values(v.attributes).join(', ')})`}
-              </option>
-            ))}
-          </select>
-        )}
-
-        <input
-          type="number"
-          min={1}
-          value={quantity}
-          onChange={(e) => setQuantity(Number(e.target.value))}
-          className="border rounded px-2 py-1 w-24"
-          placeholder="Cantidad"
-        />
-
-        <button
-          onClick={handleAddItem}
-          disabled={!selectedVariant}
-          className="bg-black text-white px-4 py-1 rounded"
-        >
-          Agregar
-        </button>
-      </div>
-
-      <div className="bg-white rounded-xl shadow-sm overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead className="bg-gray-100">
-            <tr>
-              <th className="p-2 text-left">Producto</th>
-              <th className="p-2 text-left">SKU</th>
-              <th className="p-2 text-center">Precio</th>
-              <th className="p-2 text-center">Cantidad</th>
-              <th className="p-2 text-center">Subtotal</th>
-              <th className="p-2 text-center"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.variantId} className="border-t">
-                <td className="p-2">{item.name}</td>
-                <td className="p-2 font-mono text-xs">{item.sku}</td>
-                <td className="p-2 text-center">{format(item.price)}</td>
-                <td className="p-2 text-center">{item.quantity}</td>
-                <td className="p-2 text-center">
-                  {format(item.price * item.quantity)}
-                </td>
-                <td className="p-2 text-center">
-                  <button
-                    onClick={() => handleRemoveItem(item.variantId)}
-                    className="text-red-600"
-                  >
-                    Quitar
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        {items.length === 0 && (
-          <div className="p-4 text-center text-gray-500">
-            No hay productos agregados
+      <Card className="p-4">
+        {branchesQuery.isLoading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-10 w-full max-w-md" />
           </div>
+        ) : branchesQuery.isError ? (
+          <Alert
+            variant="error"
+            action={
+              <Button variant="outline" size="sm" onClick={() => void branchesQuery.refetch()}>
+                Reintentar
+              </Button>
+            }
+          >
+            No se pudieron cargar las sucursales.
+          </Alert>
+        ) : (
+          <FormField
+            label="Sucursal"
+            htmlFor="sale-branch"
+            required
+            hint={
+              lockedBranchId
+                ? 'Tu usuario está asociado a esta sucursal; el stock se descontará de acá.'
+                : 'Seleccioná la sucursal desde la que se registrará la venta.'
+            }
+            className="max-w-md"
+          >
+            <Select
+              id="sale-branch"
+              value={selectedBranchId}
+              onChange={(event) => handleBranchChange(event.target.value)}
+              disabled={Boolean(lockedBranchId) || create.isPending}
+              required
+            >
+              <option value="">Seleccionar sucursal</option>
+              {activeBranches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name} ({branch.type})
+                </option>
+              ))}
+              {lockedBranchId &&
+                !activeBranches.some((branch) => branch.id === lockedBranchId) && (
+                  <option value={lockedBranchId}>Sucursal asignada</option>
+                )}
+            </Select>
+          </FormField>
         )}
-      </div>
+      </Card>
 
-      <div className="flex justify-end">
-        <div className="text-lg font-semibold">
-          Total: {format(total)}
+      {submitError && (
+        <Alert variant="error" title="No se pudo registrar la venta">
+          {submitError}
+        </Alert>
+      )}
+
+      {!selectedBranchId ? (
+        <Card>
+          <EmptyState
+            title="Elegí una sucursal para comenzar"
+            description="El catálogo disponible y el stock se cargan según la sucursal seleccionada."
+          />
+        </Card>
+      ) : (
+        <SaleItemsEditor
+          key={selectedBranchId}
+          branchId={selectedBranchId}
+          items={items}
+          onChange={(nextItems) => {
+            setItems(nextItems);
+            setSubmitError(null);
+          }}
+          disabled={create.isPending}
+        />
+      )}
+
+      <Card className="flex flex-wrap items-center justify-between gap-4 p-4">
+        <div>
+          <p className="text-xs font-medium text-zinc-500">Total de la venta</p>
+          <p className="text-2xl font-semibold tabular-nums tracking-[-0.03em] text-zinc-950">
+            {format(total)}
+          </p>
+          {items.length > 0 && !validItems && (
+            <p className="mt-1 text-xs text-red-600">
+              Corregí las cantidades del carrito antes de confirmar.
+            </p>
+          )}
         </div>
-      </div>
 
-      <div className="flex gap-2 justify-end">
-        <button
-          onClick={() => navigate('/sales')}
-          className="px-4 py-2 border rounded"
-        >
-          Cancelar
-        </button>
-
-        <button
-          onClick={handleConfirmSale}
-          disabled={items.length === 0 || create.isPending}
-          className="px-4 py-2 bg-black text-white rounded"
-        >
-          Confirmar venta
-        </button>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => navigate('/sales')}
+            disabled={create.isPending}
+          >
+            Cancelar
+          </Button>
+          <Button
+            onClick={() => void handleConfirmSale()}
+            loading={create.isPending}
+            disabled={!selectedBranchId || !validItems || create.isPending}
+          >
+            {create.isPending ? 'Registrando...' : 'Confirmar venta'}
+          </Button>
+        </div>
+      </Card>
     </div>
   );
 }

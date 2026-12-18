@@ -163,12 +163,24 @@ export const submitCartOrder = async (
   return data;
 };
 
+export interface OrderFilters {
+  branchId?: string;
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  customer?: string;
+}
+
 export const fetchOrders = async (
   tenantId: string,
-  branchId?: string
+  filters: OrderFilters = {}
 ): Promise<OrderData[]> => {
   const params = new URLSearchParams();
-  if (branchId) params.append('branchId', branchId);
+  if (filters.branchId) params.append('branchId', filters.branchId);
+  if (filters.status) params.append('status', filters.status);
+  if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+  if (filters.dateTo) params.append('dateTo', filters.dateTo);
+  if (filters.customer) params.append('customer', filters.customer);
   const query = params.toString();
   const { data } = await api.get(`/orders${query ? `?${query}` : ''}`, {
     headers: tenantHeader(tenantId),
@@ -212,7 +224,7 @@ export const retryOrderBilling = async (
 export const confirmOrder = async (
   tenantId: string,
   orderId: string
-) => {
+): Promise<{ id: string }> => {
   const { data } = await api.post(
     `/orders/${orderId}/confirm`,
     {},

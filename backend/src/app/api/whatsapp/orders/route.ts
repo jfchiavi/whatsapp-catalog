@@ -23,6 +23,9 @@ export async function POST(req: NextRequest) {
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
+  const perm = permissionMiddleware(auth.role, 'whatsapp_orders');
+  if (perm) return perm;
+
   const body = await req.json();
   const parsed = createWhatsappOrderSchema.safeParse(body);
 

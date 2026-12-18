@@ -3,6 +3,7 @@ import { requireTenantId } from '@/lib/auth';
 import { submitCartSchema } from '@/validators/cart.schema';
 import { submitCart } from '@/modules/cart/cart.service';
 import { getOrders } from '@/modules/orders/order.service';
+import { orderQuerySchema } from '@/validators/order.schema';
 import { handleError } from '@/lib/errors';
 import { authMiddleware } from '@/middlewares/auth.middleware';
 import { permissionMiddleware } from '@/middlewares/permission.middleware';
@@ -59,9 +60,26 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url);
-    const requestedBranchId = searchParams.get('branchId') || undefined;
-    const branchId = auth.branchId ?? requestedBranchId;
-    const orders = await getOrders(requireTenantId(auth.tenantId), branchId);
+    const parsed = orderQuerySchema.safeParse(Object.fromEntries(searchParams.entries()));
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid query parameters',
+            details: parsed.error.flatten(),
+          },
+        },
+        { status: 400 }
+      );
+    }
+
+    const branchId = auth.branchId ?? parsed.data.branchId;
+    const orders = await getOrders(requireTenantId(auth.tenantId), {
+      ...parsed.data,
+      branchId,
+    });
 
     return NextResponse.json({ success: true, data: orders });
   } catch (error) {

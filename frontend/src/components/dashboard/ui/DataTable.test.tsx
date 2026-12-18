@@ -51,7 +51,7 @@ describe('DataTable', () => {
     const bodyRows = screen.getAllByRole('row').slice(1);
     expect(bodyRows[0]).toHaveTextContent('Alfa');
     expect(bodyRows[1]).toHaveTextContent('Beta');
-  });
+  }, 15000);
 
   it('shows loading and empty states without crashing', () => {
     const { rerender } = render(

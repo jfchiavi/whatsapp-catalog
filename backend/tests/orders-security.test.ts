@@ -17,6 +17,7 @@ describe('Order administration security', () => {
   let variantId = '';
   let orderAId = '';
   let orderBId = '';
+  let orderPendingId = '';
 
   const tokenFor = (userId: string, role: 'SELLER' | 'ADMIN', branchId: string | null) =>
     generateAccessToken({ userId, role, tenantId, branchId });
@@ -87,16 +88,19 @@ describe('Order administration security', () => {
       data: { tenantId, variantId, branchId: branchAId, quantity: 10 },
     });
 
-    const createOrder = async (branchId: string) => {
+    const createOrder = async (
+      branchId: string,
+      options: { status?: string; customerName?: string } = {}
+    ) => {
       const order = await prisma.order.create({
         data: {
           tenantId,
           branchId,
-          customerName: 'Security Customer',
+          customerName: options.customerName ?? 'Security Customer',
           customerPhone: `7${suffix.slice(-7)}`,
           totalSnapshot: 50,
           currencyCode: 'BOB',
-          status: 'confirmed',
+          status: options.status ?? 'confirmed',
           whatsappMessage: 'msg',
           whatsappUrl: 'https://wa.me/59170000000',
           items: {
@@ -115,7 +119,11 @@ describe('Order administration security', () => {
     };
 
     orderAId = await createOrder(branchAId);
-    orderBId = await createOrder(branchBId);
+    orderBId = await createOrder(branchBId, { customerName: 'Other Customer' });
+    orderPendingId = await createOrder(branchBId, {
+      status: 'pending',
+      customerName: 'Pending Client',
+    });
   });
 
   afterAll(async () => {
@@ -160,6 +168,34 @@ describe('Order administration security', () => {
     expect(ids).toEqual(expect.arrayContaining([orderAId, orderBId]));
   });
 
+  it('filters orders by status and customer and rejects invalid dates', async () => {
+    const statusResponse = await ordersGET(
+      new NextRequest('http://localhost/api/orders?status=pending', {
+        headers: authHeaders(adminToken()),
+      })
+    );
+    expect(statusResponse.status).toBe(200);
+    const statusBody = await statusResponse.json();
+    expect(statusBody.data.map((order: { id: string }) => order.id)).toEqual([orderPendingId]);
+
+    const customerResponse = await ordersGET(
+      new NextRequest('http://localhost/api/orders?customer=Pending%20Client', {
+        headers: authHeaders(adminToken()),
+      })
+    );
+    expect(customerResponse.status).toBe(200);
+    const customerBody = await customerResponse.json();
+    expect(customerBody.data.map((order: { id: string }) => order.id)).toContain(orderPendingId);
+
+    const invalidDateResponse = await ordersGET(
+      new NextRequest('http://localhost/api/orders?dateFrom=2026-13-40', {
+        headers: authHeaders(adminToken()),
+      })
+    );
+    expect(invalidDateResponse.status).toBe(400);
+    expect((await invalidDateResponse.json()).error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('does not expose another branch order to a branch-bound seller', async () => {
     const response = await orderGET(
       new NextRequest(`http://localhost/api/orders/${orderBId}`, {
@@ -202,5 +238,24 @@ describe('Order administration security', () => {
     const body = await response.json();
     expect(body.data.userId).toBe(sellerId);
     expect(body.data.userId).not.toBe('forged-user-id');
+
+    const duplicate = await orderConfirmPOST(
+      new NextRequest(`http://localhost/api/orders/${orderAId}/confirm`, {
+        method: 'POST',
+        headers: authHeaders(sellerToken()),
+      }),
+      { params: Promise.resolve({ id: orderAId }) }
+    );
+    expect(duplicate.status).toBe(409);
+    expect((await duplicate.json()).error.code).toBe('ORDER_ALREADY_PROCESSED');
+
+    const sales = await prisma.sale.findMany({ where: { tenantId, branchId: branchAId } });
+    expect(sales).toHaveLength(1);
+    const stock = await prisma.stock.findUnique({
+      where: {
+        tenantId_variantId_branchId: { tenantId, variantId, branchId: branchAId },
+      },
+    });
+    expect(stock?.quantity).toBe(9);
   });
 });

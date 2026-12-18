@@ -1152,6 +1152,41 @@ Eliminar inconsistencias del Backoffice y dejar primitivas reutilizables, navega
 
 ---
 
+## Backoffice Fase B: flujo Pedidos → Ventas → Pagos
+
+### Objetivo
+
+Cerrar el flujo operativo completo con efectos comerciales atómicos, filtros, acciones con feedback y conversión real de pedidos a ventas.
+
+### Checks de implementación
+
+- [x] `GET /api/orders` valida y aplica filtros por `status`, `branchId`, rango de fechas y cliente/teléfono; un usuario con sucursal queda forzado a su sucursal aunque envíe otra.
+- [x] `OrdersPage` usa filtros, `DataTable` y `ActionMenu` accesible con portal; cada acción muestra pending por fila, éxito/error por toast y confirmación para cancelar o completar la venta.
+- [x] Las mutaciones de pedidos invalidan listas y detalle; `OrderDetailPage` muestra errores, estados de pago/venta, acciones con loading y enlace al comprobante de la venta creada.
+- [x] `POST /api/orders/:id/confirm` es atómico e idempotente: reclama el pedido de forma condicional, valida stock con decremento condicional y garantiza una sola venta y un solo movimiento de stock; reintentos responden `ORDER_ALREADY_PROCESSED`.
+- [x] `POST /api/sales` valida sucursal obligatoria para usuarios sin sucursal, rechaza sucursales ajenas, variantes duplicadas/inactivas y stock insuficiente con errores consistentes; el descuento de stock es atómico.
+- [x] La venta manual exige selector de sucursal, muestra solo productos activos con stock visible, permite buscar por nombre/SKU, escanear código por Enter, editar cantidades y bloquea cantidades inválidas; el backend aporta la validación final.
+- [x] Contrato `Sale`/`SaleItem` corregido según la respuesta real del backend; PDF usa nombre de producto y SKU reales y se agrega `/sales/:id` con comprobante, estado final y acción de impresión.
+- [x] `SalesListPage` migrada a `DataTable`, con exportación/impresión y feedback de pending/error; se eliminó la actualización optimista de stock rota.
+- [x] Conciliación enlaza cada orden identificada a `/orders/:id`; reintento de factura y sincronización de pago conservan sus acciones y muestran éxito/error.
+- [x] Estados parciales visibles: pago confirmado con venta pendiente, pago y venta completados, factura emitida y errores de emisión/sincronización.
+- [x] Conversión WhatsApp → venta real y transaccional mediante `convert-to-sale`, con validación Zod, reglas de sucursal, stock atómico e idempotencia (`ORDER_ALREADY_CONVERTED`); el endpoint de estado ya no permite marcar `completed` cosméticamente.
+- [x] `WhatsAppOrdersPage` usa acciones reales: Procesar y Convertir a venta mediante modal con sucursal, catálogo con stock y carrito validado. Se mantiene `POST /api/whatsapp/orders` protegido por permiso para integraciones, pero no se ofrece creación manual en la UI.
+- [x] Pruebas backend nuevas de filtros de pedidos, idempotencia de cierre, venta manual por sucursal, stock atómico, variantes inválidas y conversión WhatsApp con rollback; suite backend completa 25 archivos / 218 pruebas. Frontend con pruebas de filtros de pedidos, validación de carrito y `ActionMenu`; suite completa 13 archivos / 24 pruebas.
+- [x] `tsc` backend/frontend, builds de ambos proyectos y ESLint focalizado sin errores.
+
+### Checks manuales pendientes
+
+- [ ] Probar venta manual en navegador con ADMIN sin sucursal (selección obligatoria) y SELLER con sucursal bloqueada; verificar descuento de stock y comprobante impreso con nombres/SKU correctos.
+- [ ] Probar escaneo real de código/SKU, búsqueda por nombre, edición de cantidades, cantidades inválidas y error de stock insuficiente desde API.
+- [ ] Ejercitar filtros de pedidos por estado, sucursal, rango de fechas y cliente; verificar `ActionMenu` con teclado y en viewport mobile.
+- [ ] Cancelar y completar pedidos desde listado y detalle; confirmar una sola venta y un solo movimiento de stock, incluido doble clic/reintento.
+- [ ] Procesar y convertir pedidos de WhatsApp; verificar que un pedido convertido no pueda convertirse ni completarse dos veces y que un fallo de stock deje el pedido pendiente.
+- [ ] Revisar con sandbox los estados parciales de pago/facturación: pago confirmado con venta pendiente, error de factura y reintento exitoso.
+- [ ] Validar el enlace de conciliación hacia `/orders/:id` con datos reales de la pasarela.
+
+---
+
 ## Transversal: pruebas y compatibilidad multi-país
 
 - [x] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago, routing y facturación AR (199 pruebas backend).
@@ -1191,8 +1226,10 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Slice 17 completo (facturación AR fase 2 con el SDK `facturas`/ARCA: enum `ARCA`, `Variant.taxMetadata`, `ArcaBillingStrategy`, store Postgres con idempotencia por orden, config por país en API + UI, retry de facturación y 21 tests; validación manual en homologación pendiente). Alcance fase 1: facturas B/C a consumidor final; factura A con Padrón, notas de crédito/débito y Factura E quedan pendientes.
 - [x] Backoffice Fase 0 completo (hardening de auth/RBAC/tenant, pedidos por sucursal, redacción de ventas y variantes públicas, verificación de webhooks, CORS PATCH, refresh/logout y variantes GET; backend 213 pruebas, builds y ESLint focalizado OK; validación manual pendiente).
 - [x] Backoffice Fase A completo (QueryClient compartido, primitivas UI, Toast, Dialog/Drawer accesible, ConfirmDialog, DataTable TanStack, shell y navegación mobile responsive, route guards por permiso, conciliación y clientes migrados, 11 modales migrados; frontend 19 pruebas, `tsc -b`, build y ESLint focalizado 0 errores; validación manual pendiente).
-- [ ] Próximo trabajo activo: Backoffice Fase B — flujo completo Pedidos → Ventas → Pagos; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Backoffice Fase A completado — primitivas compartidas, Toast, Dialog/Drawer accesible, ConfirmDialog, DataTable TanStack, shell y navegación mobile responsive, route guards por permiso, conciliación y clientes migrados, 11 modales migrados y 11 pruebas frontend nuevas (19 totales). `tsc -b`, build y ESLint focalizado OK; validación manual pendiente.
+- [x] Backoffice Fase B completo (pedidos con filtros/acciones/confirmaciones, cierre atómico e idempotente, venta manual con sucursal obligatoria y stock validado, contrato/PDF de venta, `/sales/:id`, conciliación enlazada a pedidos, estados parciales de pago/factura y conversión real WhatsApp → venta; backend 218 pruebas y frontend 24 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
+- [ ] Próximo trabajo activo: Backoffice Fase C — catálogo, sucursales e inventario; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Backoffice Fase B completado — filtros y acciones de pedidos con `ActionMenu` accesible, cierre atómico/idempotente, venta manual con sucursal obligatoria y stock validado, contrato de venta/PDF corregidos, página `/sales/:id`, conciliación enlazada a pedidos, estados parciales de pago/facturación y conversión WhatsApp → venta transaccional. Backend 25 archivos / 218 pruebas; frontend 13 archivos / 24 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
+- [x] Última actualización anterior: Backoffice Fase A completado — primitivas compartidas, Toast, Dialog/Drawer accesible, ConfirmDialog, DataTable TanStack, shell y navegación mobile responsive, route guards por permiso, conciliación y clientes migrados, 11 modales migrados y 11 pruebas frontend nuevas (19 totales). `tsc -b`, build y ESLint focalizado OK; validación manual pendiente.
 - [x] Última actualización anterior: Slice 17 completado — SDK `facturas` 0.28.1 (ESM, Node ≥ 22) integrado como `ArcaBillingStrategy` con credenciales AR cifradas por tenant, input fiscal validado con `preview()` real, importes en centavos, store `arca_store` en Postgres para idempotencia/tickets WSAA, mapeo de los 4 resultados de ARCA, `assertBillingAllowed` por país, UI de facturación en configuración, `taxMetadata` de variante con `vatRate` para RI, retry `POST /api/orders/:id/billing/retry` + botón en el detalle de pedido. Backend 199 tests, builds backend/frontend, `tsc`, ESLint focalizado y `migrate diff` OK.
 - [x] Última actualización anterior: relevamiento de LaPyme/facturas — proveedor, integración multitenant, requisitos por tenant AR y riesgos registrados en el plan.
 - [x] Última actualización de código (Slice 16): marketplace filtrado por `country` solo con tenants activos, `GET /api/countries` con conteos, `PlatformHome` y `Marketplace` por país, rutas `/:countrySlug`, `/:countrySlug/:tenantSlug`, `.../catalogo` y `.../product/:id`, redirect legacy `/t/:tenantSlug`, `TenantProvider` validando país en `/tenant/[slug]/config`, links de Header/tarjetas/secciones con país y flujo público resolviendo el tenant desde el contexto validado (JWT o `X-Tenant-ID`) en vez del body. Backend 177 tests, builds backend/frontend, `tsc` y ESLint focalizado OK.

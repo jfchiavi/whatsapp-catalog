@@ -1,0 +1,17 @@
+import type { SaleDraftItem } from '@/types/sales';
+
+export function isSaleDraftValid(items: SaleDraftItem[]) {
+  return (
+    items.length > 0 &&
+    items.every(
+      (item) =>
+        Number.isInteger(item.quantity) &&
+        item.quantity >= 1 &&
+        item.quantity <= item.availableStock
+    )
+  );
+}
+
+export function saleDraftTotal(items: SaleDraftItem[]) {
+  return items.reduce((total, item) => total + item.unitPrice * item.quantity, 0);
+}
