@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { useCreateUser } from '../../hooks/useUsers';
 import { useBranches } from '../../hooks/useBranches';
-import { X } from 'lucide-react';
-import { UserRole } from '@/types/auth';
+import type { UserRole } from '@/types/auth';
+import { Dialog } from '@/components/dashboard/ui/Dialog';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Alert } from '@/components/dashboard/ui/Alert';
+import { FormField, Input, Select } from '@/components/dashboard/ui/Field';
 
 interface Props {
   onClose: () => void;
@@ -20,9 +23,8 @@ export const CreateUserModal = ({ onClose }: Props) => {
   const [role, setRole] = useState<UserRole>('SELLER');
   const [branchId, setBranchId] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
     createUser.mutate(
       {
         name,
@@ -36,101 +38,96 @@ export const CreateUserModal = ({ onClose }: Props) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-bold">Crear Usuario</h2>
-          <button onClick={onClose}>
-            <X size={20} />
-          </button>
-        </div>
+    <Dialog
+      onClose={onClose}
+      title="Crear usuario"
+      description="El usuario accederá con el email y la contraseña definidos acá."
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="create-user-form" loading={createUser.isPending}>
+            {createUser.isPending ? 'Creando...' : 'Crear usuario'}
+          </Button>
+        </>
+      }
+    >
+      <form id="create-user-form" onSubmit={handleSubmit} className="space-y-4">
+        <FormField label="Nombre" htmlFor="create-user-name" required>
+          <Input
+            id="create-user-name"
+            type="text"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            data-autofocus
+            required
+          />
+        </FormField>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label className="block text-sm font-medium mb-1">Nombre *</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
-              required
-            />
-          </div>
+        <FormField label="Email" htmlFor="create-user-email" required>
+          <Input
+            id="create-user-email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+        </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Email *</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
-              required
-            />
-          </div>
+        <FormField
+          label="Contraseña"
+          htmlFor="create-user-password"
+          required
+          hint="Mínimo 6 caracteres."
+        >
+          <Input
+            id="create-user-password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            minLength={6}
+            required
+          />
+        </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Contraseña *</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
-              minLength={6}
-              required
-            />
-          </div>
+        <FormField label="Rol" htmlFor="create-user-role" required>
+          <Select
+            id="create-user-role"
+            value={role}
+            onChange={(event) => setRole(event.target.value as UserRole)}
+          >
+            {ROLES.map((roleOption) => (
+              <option key={roleOption} value={roleOption}>
+                {roleOption}
+              </option>
+            ))}
+          </Select>
+        </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Rol *</label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              className="w-full border rounded-lg px-3 py-2"
+        {(role === 'BRANCH_MANAGER' || role === 'SELLER') && (
+          <FormField label="Sucursal" htmlFor="create-user-branch">
+            <Select
+              id="create-user-branch"
+              value={branchId}
+              onChange={(event) => setBranchId(event.target.value)}
             >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
+              <option value="">Sin sucursal</option>
+              {branches?.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </FormField>
+        )}
 
-          {(role === 'BRANCH_MANAGER' || role === 'SELLER') && (
-            <div>
-              <label className="block text-sm font-medium mb-1">Sucursal</label>
-              <select
-                value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2"
-              >
-                <option value="">Sin sucursal</option>
-                {branches?.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div className="flex gap-2 pt-2">
-            <button
-              type="submit"
-              disabled={createUser.isPending}
-              className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-            >
-              {createUser.isPending ? 'Creando...' : 'Crear usuario'}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 border py-2 rounded-lg"
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {createUser.isError && (
+          <Alert variant="error">
+            No se pudo crear el usuario. Verificá los datos e intentá nuevamente.
+          </Alert>
+        )}
+      </form>
+    </Dialog>
   );
 };

@@ -30,18 +30,39 @@ export interface CustomerOrderData {
   }[];
 }
 
+export interface CustomersMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface CustomersPage {
+  customers: CustomerData[];
+  meta: CustomersMeta;
+}
+
 export const fetchCustomers = async (options: {
   search?: string;
   page?: number;
   pageSize?: number;
-} = {}): Promise<CustomerData[]> => {
+} = {}): Promise<CustomersPage> => {
+  const page = options.page ?? 1;
+  const pageSize = options.pageSize ?? 20;
   const params = new URLSearchParams();
   if (options.search) params.append('search', options.search);
-  if (options.page) params.append('page', String(options.page));
-  if (options.pageSize) params.append('pageSize', String(options.pageSize));
+  params.append('page', String(page));
+  params.append('pageSize', String(pageSize));
 
-  const { data } = await api.get(`/customers?${params.toString()}`);
-  return data;
+  const response = await api.get(`/customers?${params.toString()}`);
+  const withMeta = response as unknown as {
+    data: CustomerData[];
+    meta?: CustomersMeta;
+  };
+
+  return {
+    customers: withMeta.data ?? [],
+    meta: withMeta.meta ?? { page, pageSize, total: 0 },
+  };
 };
 
 export const fetchCustomerById = async (id: string): Promise<CustomerData> => {

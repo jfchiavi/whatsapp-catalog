@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useCreateTenant, useUpdateTenant, useTenant } from '../../hooks/useTenants';
 import { useCountries } from '../../hooks/useCountries';
-import { X } from 'lucide-react';
+import type { TenantData } from '@/services/platform.api';
+import { Dialog } from '@/components/dashboard/ui/Dialog';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Alert } from '@/components/dashboard/ui/Alert';
+import { FormField, Input, Select, Textarea } from '@/components/dashboard/ui/Field';
 
 interface Props {
   tenantId?: string;
@@ -10,40 +14,62 @@ interface Props {
 
 export const CreateTenantModal = ({ tenantId, onClose }: Props) => {
   const isEditing = !!tenantId;
-  const { data: existingTenant } = useTenant(tenantId || '');
+  const { data: existingTenant, isLoading } = useTenant(tenantId || '');
+
+  if (isEditing && !existingTenant) {
+    return (
+      <Dialog
+        onClose={onClose}
+        title="Editar tenant"
+        description="Cargando la configuración actual de la tienda."
+      >
+        <p className="py-8 text-center text-sm text-zinc-500">
+          {isLoading ? 'Cargando datos del tenant...' : 'No se pudieron cargar los datos del tenant.'}
+        </p>
+      </Dialog>
+    );
+  }
+
+  return (
+    <TenantForm
+      key={existingTenant?.id ?? 'new-tenant'}
+      tenantId={tenantId}
+      existingTenant={existingTenant}
+      onClose={onClose}
+    />
+  );
+};
+
+function TenantForm({
+  tenantId,
+  existingTenant,
+  onClose,
+}: {
+  tenantId?: string;
+  existingTenant?: TenantData;
+  onClose: () => void;
+}) {
+  const isEditing = !!tenantId;
   const { data: countries } = useCountries();
   const createTenant = useCreateTenant();
   const updateTenant = useUpdateTenant();
 
-  const [name, setName] = useState('');
-  const [slug, setSlug] = useState('');
-  const [countryCode, setCountryCode] = useState('BO');
-  const [currencyCode, setCurrencyCode] = useState('BOB');
-  const [domain, setDomain] = useState('');
-  const [logoUrl, setLogoUrl] = useState('');
-  const [primaryColor, setPrimaryColor] = useState('#000000');
-  const [description, setDescription] = useState('');
-  const [whatsappNumber, setWhatsappNumber] = useState('');
-
-  useEffect(() => {
-    if (existingTenant) {
-      setName(existingTenant.name);
-      setSlug(existingTenant.slug);
-      setCountryCode(existingTenant.countryCode);
-      setCurrencyCode(
-        existingTenant.currencyCode ||
-          existingTenant.country?.defaultCurrencyCode ||
-          'BOB'
-      );
-      setDomain(existingTenant.domain || '');
-      setLogoUrl(existingTenant.logoUrl || '');
-      setPrimaryColor(existingTenant.primaryColor || '#000000');
-      setDescription(existingTenant.description || '');
-      setWhatsappNumber(existingTenant.whatsappNumber || '');
-    }
-  }, [existingTenant]);
+  const [name, setName] = useState(existingTenant?.name ?? '');
+  const [slug, setSlug] = useState(existingTenant?.slug ?? '');
+  const [countryCode, setCountryCode] = useState(existingTenant?.countryCode ?? 'BO');
+  const [currencyCode, setCurrencyCode] = useState(
+    existingTenant?.currencyCode ||
+      existingTenant?.country?.defaultCurrencyCode ||
+      'BOB'
+  );
+  const [domain, setDomain] = useState(existingTenant?.domain ?? '');
+  const [logoUrl, setLogoUrl] = useState(existingTenant?.logoUrl ?? '');
+  const [primaryColor, setPrimaryColor] = useState(existingTenant?.primaryColor ?? '#000000');
+  const [description, setDescription] = useState(existingTenant?.description ?? '');
+  const [whatsappNumber, setWhatsappNumber] = useState(existingTenant?.whatsappNumber ?? '');
 
   const selectedCountry = countries?.find((country) => country.code === countryCode);
+  const isSaving = createTenant.isPending || updateTenant.isPending;
 
   const handleCountryChange = (value: string) => {
     const country = countries?.find((item) => item.code === value);
@@ -51,8 +77,8 @@ export const CreateTenantModal = ({ tenantId, onClose }: Props) => {
     setCurrencyCode(country?.defaultCurrencyCode ?? '');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
 
     const payload = {
       name,
@@ -67,45 +93,60 @@ export const CreateTenantModal = ({ tenantId, onClose }: Props) => {
     };
 
     if (isEditing && tenantId) {
-      updateTenant.mutate(
-        { id: tenantId, data: payload },
-        { onSuccess: onClose }
-      );
+      updateTenant.mutate({ id: tenantId, data: payload }, { onSuccess: onClose });
     } else {
       createTenant.mutate(payload, { onSuccess: onClose });
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-bold">
-            {isEditing ? 'Editar Tenant' : 'Crear Tenant'}
-          </h2>
-          <button onClick={onClose}>
-            <X size={20} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label className="block text-sm font-medium mb-1">Nombre *</label>
-            <input
+    <Dialog
+      onClose={onClose}
+      title={isEditing ? 'Editar tenant' : 'Crear tenant'}
+      description="Configurá los datos base de la tienda y su país operativo."
+      size="lg"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="tenant-form" loading={isSaving}>
+            {isEditing ? 'Guardar cambios' : 'Crear tenant'}
+          </Button>
+        </>
+      }
+    >
+      <form id="tenant-form" onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Nombre" htmlFor="tenant-name" required>
+            <Input
+              id="tenant-name"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
+              onChange={(event) => setName(event.target.value)}
+              data-autofocus
               required
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">País *</label>
-            <select
+          <FormField label="Slug" htmlFor="tenant-slug" required>
+            <Input
+              id="tenant-slug"
+              type="text"
+              value={slug}
+              onChange={(event) =>
+                setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))
+              }
+              pattern="^[a-z0-9-]+$"
+              required
+            />
+          </FormField>
+
+          <FormField label="País" htmlFor="tenant-country" required>
+            <Select
+              id="tenant-country"
               value={countryCode}
-              onChange={(e) => handleCountryChange(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
+              onChange={(event) => handleCountryChange(event.target.value)}
               required
             >
               <option value="">Seleccionar país</option>
@@ -114,106 +155,78 @@ export const CreateTenantModal = ({ tenantId, onClose }: Props) => {
                   {country.name} ({country.defaultCurrencyCode})
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Moneda</label>
-            <select
+          <FormField label="Moneda" htmlFor="tenant-currency">
+            <Select
+              id="tenant-currency"
               value={currencyCode}
-              onChange={(e) => setCurrencyCode(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
+              onChange={(event) => setCurrencyCode(event.target.value)}
             >
               {(selectedCountry?.supportedCurrencies ?? []).map((code) => (
                 <option key={code} value={code}>
                   {code}
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Slug *</label>
-            <input
-              type="text"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
-              className="w-full border rounded-lg px-3 py-2"
-              pattern="^[a-z0-9-]+$"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">Dominio</label>
-            <input
+          <FormField label="Dominio" htmlFor="tenant-domain" hint="Opcional">
+            <Input
+              id="tenant-domain"
               type="text"
               value={domain}
-              onChange={(e) => setDomain(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
+              onChange={(event) => setDomain(event.target.value)}
               placeholder="ej: mitienda.com"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Logo URL</label>
-            <input
+          <FormField label="Logo URL" htmlFor="tenant-logo" hint="Opcional">
+            <Input
+              id="tenant-logo"
               type="url"
               value={logoUrl}
-              onChange={(e) => setLogoUrl(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
+              onChange={(event) => setLogoUrl(event.target.value)}
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Color primario</label>
-            <input
+          <FormField label="Color primario" htmlFor="tenant-color">
+            <Input
+              id="tenant-color"
               type="color"
               value={primaryColor}
-              onChange={(e) => setPrimaryColor(e.target.value)}
-              className="w-full h-10 border rounded-lg"
+              onChange={(event) => setPrimaryColor(event.target.value)}
+              className="cursor-pointer p-1"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Descripción</label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
-              rows={3}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">WhatsApp Number</label>
-            <input
+          <FormField label="WhatsApp number" htmlFor="tenant-whatsapp" hint="Opcional">
+            <Input
+              id="tenant-whatsapp"
               type="text"
               value={whatsappNumber}
-              onChange={(e) => setWhatsappNumber(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
+              onChange={(event) => setWhatsappNumber(event.target.value)}
               placeholder="ej: 5491112345678"
             />
-          </div>
+          </FormField>
+        </div>
 
-          <div className="flex gap-2 pt-2">
-            <button
-              type="submit"
-              disabled={createTenant.isPending || updateTenant.isPending}
-              className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-            >
-              {isEditing ? 'Guardar cambios' : 'Crear tenant'}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 border py-2 rounded-lg"
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <FormField label="Descripción" htmlFor="tenant-description" hint="Opcional">
+          <Textarea
+            id="tenant-description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            rows={3}
+          />
+        </FormField>
+
+        {(createTenant.isError || updateTenant.isError) && (
+          <Alert variant="error">
+            No se pudo guardar el tenant. Verificá los datos e intentá nuevamente.
+          </Alert>
+        )}
+      </form>
+    </Dialog>
   );
-};
+}

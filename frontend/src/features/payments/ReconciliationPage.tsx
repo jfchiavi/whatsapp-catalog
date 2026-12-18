@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { isAxiosError } from 'axios';
+import type { ColumnDef } from '@tanstack/react-table';
 import { Download, Search } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { useExportReconciliation, useReconciliation } from '@/hooks/usePayments';
 import { useMoney } from '@/hooks/useMoney';
+import { PageHeader } from '@/components/dashboard/ui/PageHeader';
+import { Card } from '@/components/dashboard/ui/Card';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Alert } from '@/components/dashboard/ui/Alert';
+import { DataTable } from '@/components/dashboard/ui/DataTable';
+import { useToast } from '@/components/dashboard/ui/toast-context';
+import type { ReconciliationRecordView } from '@/services/payments.api';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -31,6 +39,7 @@ const describeError = (error: unknown): string => {
 export default function ReconciliationPage() {
   const user = useAuthStore((s) => s.user);
   const { format } = useMoney();
+  const toast = useToast();
   const tenantId = user?.tenantId ?? null;
 
   const [from, setFrom] = useState(() => toISODate(new Date(Date.now() - 30 * DAY_MS)));
@@ -49,137 +58,142 @@ export default function ReconciliationPage() {
     setPage(1);
   };
 
+  const columns: ColumnDef<ReconciliationRecordView>[] = [
+    {
+      accessorKey: 'transactionId',
+      header: 'Transacción',
+      cell: ({ row }) => (
+        <span className="font-mono text-xs text-zinc-700">
+          {row.original.transactionId || '—'}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'identifier',
+      header: 'Orden',
+      meta: { hideBelow: 'sm' },
+      cell: ({ row }) => (
+        <span className="font-mono text-xs text-zinc-500">
+          {row.original.identifier ? row.original.identifier.slice(0, 8) : '—'}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'paidAt',
+      header: 'Fecha de pago',
+      meta: { hideBelow: 'md' },
+      cell: ({ row }) => row.original.paidAt || '—',
+    },
+    {
+      accessorKey: 'amountPaid',
+      header: 'Monto',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <span className="font-medium text-zinc-900">{format(row.original.amountPaid)}</span>
+      ),
+    },
+    {
+      accessorKey: 'paymentMethod',
+      header: 'Forma de pago',
+      meta: { hideBelow: 'md' },
+      cell: ({ row }) => row.original.paymentMethod,
+    },
+  ];
+
+  const handleExport = () => {
+    exportMutation.mutate(
+      { from, to },
+      {
+        onSuccess: () => toast.success('Exportación iniciada', 'El CSV de conciliación se descargó.'),
+        onError: (error) =>
+          toast.error('No se pudo exportar la conciliación', describeError(error)),
+      }
+    );
+  };
+
   if (!tenantId) {
-    return <div>Sesión sin tenant activo.</div>;
+    return (
+      <Alert variant="warning" title="Sesión sin tenant activo">
+        Iniciá sesión con un usuario perteneciente a una tienda para consultar pagos.
+      </Alert>
+    );
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">Conciliación de pagos</h1>
-          <p className="text-sm text-gray-500">
-            Movimientos pagados en la pasarela (máximo 90 días por consulta).
-          </p>
-        </div>
-        <button
-          onClick={() => exportMutation.mutate({ from, to })}
-          disabled={exportMutation.isPending || reconciliation.isFetching}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg border hover:bg-gray-50 disabled:opacity-50"
-        >
-          <Download size={16} />
-          {exportMutation.isPending ? 'Exportando...' : 'Exportar CSV'}
-        </button>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        title="Conciliación de pagos"
+        description="Movimientos pagados en la pasarela (máximo 90 días por consulta)."
+        actions={
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            loading={exportMutation.isPending}
+            disabled={exportMutation.isPending || reconciliation.isFetching}
+          >
+            <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+            {exportMutation.isPending ? 'Exportando...' : 'Exportar CSV'}
+          </Button>
+        }
+      />
 
-      <div className="bg-white border rounded-lg p-4 flex flex-wrap items-end gap-4">
-        <label className="text-sm space-y-1">
-          <span className="block text-gray-500">Desde</span>
+      <Card className="flex flex-wrap items-end gap-4 p-4">
+        <label className="space-y-1 text-sm">
+          <span className="block text-xs font-medium text-zinc-500">Desde</span>
           <input
             type="date"
             value={from}
             max={to}
-            onChange={(e) => handleRangeChange(setFrom)(e.target.value)}
-            className="border rounded px-3 py-2"
+            onChange={(event) => handleRangeChange(setFrom)(event.target.value)}
+            className="h-10 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/10"
           />
         </label>
-        <label className="text-sm space-y-1">
-          <span className="block text-gray-500">Hasta</span>
+        <label className="space-y-1 text-sm">
+          <span className="block text-xs font-medium text-zinc-500">Hasta</span>
           <input
             type="date"
             value={to}
             min={from}
-            onChange={(e) => handleRangeChange(setTo)(e.target.value)}
-            className="border rounded px-3 py-2"
+            onChange={(event) => handleRangeChange(setTo)(event.target.value)}
+            className="h-10 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/10"
           />
         </label>
-        <button
+        <Button
           onClick={() => reconciliation.refetch()}
-          className="flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg hover:bg-zinc-800 disabled:opacity-50"
+          loading={reconciliation.isFetching}
           disabled={reconciliation.isFetching}
         >
-          <Search size={16} />
+          {!reconciliation.isFetching && (
+            <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+          )}
           {reconciliation.isFetching ? 'Buscando...' : 'Consultar'}
-        </button>
-      </div>
+        </Button>
+      </Card>
 
-      {reconciliation.isError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
-          {describeError(reconciliation.error)}
-        </div>
-      )}
-
-      {exportMutation.isError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
-          {describeError(exportMutation.error)}
-        </div>
-      )}
-
-      <div className="bg-white border rounded-lg overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b bg-gray-50">
-              <th className="text-left p-3">Transacción</th>
-              <th className="text-left p-3">Orden</th>
-              <th className="text-left p-3">Fecha de pago</th>
-              <th className="text-right p-3">Monto</th>
-              <th className="text-left p-3">Forma de pago</th>
-            </tr>
-          </thead>
-          <tbody>
-            {records.map((record) => (
-              <tr key={record.transactionId || record.identifier} className="border-b">
-                <td className="p-3 font-mono text-xs">{record.transactionId || '—'}</td>
-                <td className="p-3 font-mono text-xs">
-                  {record.identifier ? record.identifier.slice(0, 8) : '—'}
-                </td>
-                <td className="p-3">{record.paidAt ?? '—'}</td>
-                <td className="p-3 text-right">{format(record.amountPaid)}</td>
-                <td className="p-3">{record.paymentMethod}</td>
-              </tr>
-            ))}
-            {!reconciliation.isLoading && records.length === 0 && !reconciliation.isError && (
-              <tr>
-                <td colSpan={5} className="p-6 text-center text-gray-500">
-                  Sin movimientos en el rango seleccionado.
-                </td>
-              </tr>
-            )}
-            {reconciliation.isLoading && (
-              <tr>
-                <td colSpan={5} className="p-6 text-center text-gray-500">
-                  Cargando movimientos...
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-gray-500">
-          {meta.total} movimiento{meta.total === 1 ? '' : 's'} en el rango
-        </span>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            disabled={page <= 1 || reconciliation.isFetching}
-            className="px-3 py-1 border rounded disabled:opacity-40"
-          >
-            Anterior
-          </button>
-          <span>
-            Página {meta.page} de {totalPages}
-          </span>
-          <button
-            onClick={() => setPage((current) => current + 1)}
-            disabled={meta.page >= totalPages || reconciliation.isFetching}
-            className="px-3 py-1 border rounded disabled:opacity-40"
-          >
-            Siguiente
-          </button>
-        </div>
-      </div>
+      <DataTable
+        ariaLabel="Movimientos de conciliación"
+        columns={columns}
+        data={records}
+        isLoading={reconciliation.isLoading}
+        isFetching={reconciliation.isFetching}
+        error={reconciliation.isError ? describeError(reconciliation.error) : undefined}
+        onRetry={() => void reconciliation.refetch()}
+        emptyState={
+          <div className="px-4 py-10 text-center">
+            <p className="text-sm font-medium text-zinc-800">Sin movimientos en el rango</p>
+            <p className="mt-1 text-sm text-zinc-500">
+              Probá ampliar las fechas o verificá que la pasarela tenga pagos registrados.
+            </p>
+          </div>
+        }
+        manualPagination={{
+          pageIndex: Math.max(0, meta.page - 1),
+          pageSize: meta.pageSize,
+          pageCount: totalPages,
+          total: meta.total,
+          onPageChange: (pageIndex) => setPage(pageIndex + 1),
+        }}
+      />
     </div>
   );
 }

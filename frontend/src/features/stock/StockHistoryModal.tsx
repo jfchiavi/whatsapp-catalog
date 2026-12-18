@@ -1,4 +1,7 @@
 import { useStockHistory } from '../../hooks/useStock';
+import { Dialog } from '@/components/dashboard/ui/Dialog';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Badge, type BadgeVariant } from '@/components/dashboard/ui/Badge';
 
 export function StockHistoryModal({
   variantId,
@@ -10,16 +13,12 @@ export function StockHistoryModal({
   const { data: history, isLoading } = useStockHistory(variantId);
 
   const statusBadge = (status: string) => {
-    const styles: Record<string, string> = {
-      PENDING: 'bg-yellow-100 text-yellow-700',
-      COMPLETED: 'bg-green-100 text-green-700',
-      CANCELLED: 'bg-red-100 text-red-700',
+    const variants: Record<string, BadgeVariant> = {
+      PENDING: 'warning',
+      COMPLETED: 'success',
+      CANCELLED: 'danger',
     };
-    return (
-      <span className={`px-2 py-0.5 rounded text-xs font-medium ${styles[status] || ''}`}>
-        {status}
-      </span>
-    );
+    return <Badge variant={variants[status] ?? 'neutral'}>{status}</Badge>;
   };
 
   const typeLabel = (type: string) => {
@@ -32,61 +31,82 @@ export function StockHistoryModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-full max-w-2xl max-h-[80vh] flex flex-col p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-semibold">Historial de Movimientos</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
-            ✕
-          </button>
+    <Dialog
+      onClose={onClose}
+      title="Historial de movimientos"
+      description="Ajustes, transferencias y ventas registradas para esta variante."
+      size="xl"
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          Cerrar
+        </Button>
+      }
+    >
+      {isLoading ? (
+        <div className="py-10 text-center text-sm text-zinc-500">Cargando historial...</div>
+      ) : !history || history.length === 0 ? (
+        <div className="py-10 text-center text-sm text-zinc-500">
+          No hay movimientos registrados.
         </div>
-
-        {isLoading ? (
-          <div className="text-center py-8 text-gray-500">Cargando historial...</div>
-        ) : !history || history.length === 0 ? (
-          <div className="text-center py-8 text-gray-500">No hay movimientos registrados</div>
-        ) : (
-          <div className="overflow-auto flex-1">
-            <table className="w-full border">
-              <thead>
-                <tr className="bg-gray-100 sticky top-0">
-                  <th className="p-2 text-left text-sm">Fecha</th>
-                  <th className="p-2 text-left text-sm">Tipo</th>
-                  <th className="p-2 text-left text-sm">Estado</th>
-                  <th className="p-2 text-left text-sm">Origen</th>
-                  <th className="p-2 text-left text-sm">Destino</th>
-                  <th className="p-2 text-center text-sm">Cantidad</th>
-                  <th className="p-2 text-center text-sm">Recibida</th>
-                  <th className="p-2 text-left text-sm">Usuario</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.map((m) => (
-                  <tr key={m.id} className="border-t">
-                    <td className="p-2 text-sm">
-                      {new Date(m.createdAt).toLocaleDateString()}{' '}
-                      {new Date(m.createdAt).toLocaleTimeString()}
-                    </td>
-                    <td className="p-2 text-sm">{typeLabel(m.type)}</td>
-                    <td className="p-2">{statusBadge(m.status)}</td>
-                    <td className="p-2 text-sm">{m.fromBranch?.name || '-'}</td>
-                    <td className="p-2 text-sm">{m.toBranch?.name || '-'}</td>
-                    <td className="p-2 text-center text-sm">{m.quantity}</td>
-                    <td className="p-2 text-center text-sm">{m.receivedQuantity ?? '-'}</td>
-                    <td className="p-2 text-sm">{m.user?.name || '-'}</td>
-                  </tr>
+      ) : (
+        <div className="overflow-auto rounded-lg border border-zinc-200">
+          <table className="min-w-full border-separate border-spacing-0 text-sm">
+            <thead>
+              <tr>
+                {[
+                  'Fecha',
+                  'Tipo',
+                  'Estado',
+                  'Origen',
+                  'Destino',
+                  'Cantidad',
+                  'Recibida',
+                  'Usuario',
+                ].map((label) => (
+                  <th
+                    key={label}
+                    scope="col"
+                    className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50/95 px-3 py-2.5 text-left text-xs font-medium text-zinc-500 backdrop-blur first:pl-4 last:pr-4"
+                  >
+                    {label}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <div className="flex justify-end mt-4">
-          <button onClick={onClose} className="px-4 py-2 border rounded">
-            Cerrar
-          </button>
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((movement) => (
+                <tr key={movement.id} className="transition-colors hover:bg-zinc-50/70">
+                  <td className="whitespace-nowrap border-b border-zinc-100 px-3 py-2.5 text-xs text-zinc-500 first:pl-4">
+                    {new Date(movement.createdAt).toLocaleDateString()}{' '}
+                    {new Date(movement.createdAt).toLocaleTimeString()}
+                  </td>
+                  <td className="border-b border-zinc-100 px-3 py-2.5">
+                    {typeLabel(movement.type)}
+                  </td>
+                  <td className="border-b border-zinc-100 px-3 py-2.5">
+                    {statusBadge(movement.status)}
+                  </td>
+                  <td className="border-b border-zinc-100 px-3 py-2.5 text-zinc-500">
+                    {movement.fromBranch?.name || '—'}
+                  </td>
+                  <td className="border-b border-zinc-100 px-3 py-2.5 text-zinc-500">
+                    {movement.toBranch?.name || '—'}
+                  </td>
+                  <td className="border-b border-zinc-100 px-3 py-2.5 text-right tabular-nums">
+                    {movement.quantity}
+                  </td>
+                  <td className="border-b border-zinc-100 px-3 py-2.5 text-right tabular-nums">
+                    {movement.receivedQuantity ?? '—'}
+                  </td>
+                  <td className="border-b border-zinc-100 px-3 py-2.5 text-zinc-500 last:pr-4">
+                    {movement.user?.name || '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 }

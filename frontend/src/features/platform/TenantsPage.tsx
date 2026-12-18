@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useTenants, useDeleteTenant } from '../../hooks/useTenants';
 import { CreateTenantModal } from './CreateTenantModal';
 import { Pencil, Trash2, Plus } from 'lucide-react';
+import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 
 export default function TenantsPage() {
   const { data: tenants, isLoading } = useTenants();
   const deleteTenant = useDeleteTenant();
   const [showCreate, setShowCreate] = useState(false);
   const [editingTenant, setEditingTenant] = useState<string | null>(null);
+  const [tenantToDelete, setTenantToDelete] = useState<{ id: string; name: string } | null>(null);
 
   if (isLoading) return <div>Cargando tenants...</div>;
 
@@ -66,12 +68,9 @@ export default function TenantsPage() {
                     <Pencil size={16} />
                   </button>
                   <button
-                    onClick={() => {
-                      if (confirm('¿Eliminar este tenant?')) {
-                        deleteTenant.mutate(tenant.id);
-                      }
-                    }}
+                    onClick={() => setTenantToDelete({ id: tenant.id, name: tenant.name })}
                     className="p-1 text-gray-500 hover:text-red-600"
+                    aria-label={`Eliminar tenant ${tenant.name}`}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -91,6 +90,21 @@ export default function TenantsPage() {
           onClose={() => setEditingTenant(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(tenantToDelete)}
+        onClose={() => setTenantToDelete(null)}
+        onConfirm={() => {
+          if (!tenantToDelete) return;
+          deleteTenant.mutate(tenantToDelete.id, {
+            onSettled: () => setTenantToDelete(null),
+          });
+        }}
+        title="Eliminar tenant"
+        description={`Se eliminará ${tenantToDelete?.name ?? 'el tenant'} junto con sus datos asociados. Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar tenant"
+        loading={deleteTenant.isPending}
+      />
     </div>
   );
 }

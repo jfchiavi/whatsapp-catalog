@@ -1,15 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   fetchCustomerById,
   fetchCustomerOrders,
   fetchCustomers,
 } from '@/services/customers.api';
 
-export const useCustomers = (search?: string) => {
+export const useCustomers = (options: {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+} = {}) => {
   return useQuery({
-    queryKey: ['customers', search ?? ''],
-    queryFn: () => fetchCustomers({ search, pageSize: 50 }),
+    queryKey: ['customers', options.search ?? '', options.page ?? 1, options.pageSize ?? 20],
+    queryFn: () => fetchCustomers(options),
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 };
 

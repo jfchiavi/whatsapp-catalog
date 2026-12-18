@@ -7,6 +7,7 @@ import {
   useUpdateDiscount,
 } from '@/hooks/useDiscounts';
 import { CreateDiscountModal } from './CreateDiscountModal';
+import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 import { useMoney } from '@/hooks/useMoney';
 
 export default function DiscountsPage() {
@@ -16,6 +17,10 @@ export default function DiscountsPage() {
   const updateDiscount = useUpdateDiscount();
   const deleteDiscount = useDeleteDiscount();
   const [showCreate, setShowCreate] = useState(false);
+  const [discountToDelete, setDiscountToDelete] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
 
   const scopeLabel = (discount: {
     product?: { name: string } | null;
@@ -91,9 +96,12 @@ export default function DiscountsPage() {
                     {discount.active ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
                   </button>
                   <button
-                    onClick={() => deleteDiscount.mutate(discount.id)}
+                    onClick={() =>
+                      setDiscountToDelete({ id: discount.id, name: discount.name })
+                    }
                     className="text-red-600 hover:text-red-800"
                     title="Eliminar"
+                    aria-label={`Eliminar descuento ${discount.name}`}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -115,6 +123,21 @@ export default function DiscountsPage() {
           isSubmitting={createDiscount.isPending}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(discountToDelete)}
+        onClose={() => setDiscountToDelete(null)}
+        onConfirm={() => {
+          if (!discountToDelete) return;
+          deleteDiscount.mutate(discountToDelete.id, {
+            onSettled: () => setDiscountToDelete(null),
+          });
+        }}
+        title="Eliminar descuento"
+        description={`Se eliminará el descuento ${discountToDelete?.name ?? ''}. Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar descuento"
+        loading={deleteDiscount.isPending}
+      />
     </div>
   );
 }

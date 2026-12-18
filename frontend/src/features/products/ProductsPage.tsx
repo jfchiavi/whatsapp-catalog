@@ -13,7 +13,12 @@ import { useCreateVariant, useUpdateVariant, useDeleteVariant } from '@/hooks/us
 import { useExportProducts } from '@/hooks/useImportExport';
 import { useMoney } from '@/hooks/useMoney';
 import { RoleBasedRender } from '@/components/dashboard/auth/RoleBasedRender';
+import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 import type { Product, Variant, CreateProductInput, UpdateProductInput, CreateVariantInput, UpdateVariantInput } from '@/types/product';
+
+type PendingDelete =
+  | { kind: 'product'; id: string; label: string }
+  | { kind: 'variant'; id: string; productId: string; label: string };
 
 export default function ProductsPage() {
   const exportProducts = useExportProducts();
@@ -30,6 +35,7 @@ export default function ProductsPage() {
   const [productToEdit, setProductToEdit] = useState<Product | null>(null);
   const [productForVariant, setProductForVariant] = useState<Product | null>(null);
   const [variantToEdit, setVariantToEdit] = useState<{ variant: Variant; productId: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
   if (isLoading) return <p className="p-6">Cargando productos...</p>;
   if (error) return <p className="p-6 text-red-600">Error al cargar productos</p>;
@@ -44,11 +50,6 @@ export default function ProductsPage() {
       { id: productToEdit.id, data },
       { onSuccess: () => setProductToEdit(null) }
     );
-  };
-
-  const handleDeleteProduct = (id: string) => {
-    if (!confirm('Eliminar este producto y todas sus variantes?')) return;
-    deleteProductMutation.mutate(id);
   };
 
   const handleCreateVariant = (data: CreateVariantInput) => {
@@ -67,9 +68,18 @@ export default function ProductsPage() {
     );
   };
 
-  const handleDeleteVariant = (variantId: string, productId: string) => {
-    if (!confirm('Eliminar esta variante?')) return;
-    deleteVariantMutation.mutate({ id: variantId, productId });
+  const handleConfirmDelete = () => {
+    if (!pendingDelete) return;
+    if (pendingDelete.kind === 'product') {
+      deleteProductMutation.mutate(pendingDelete.id, {
+        onSettled: () => setPendingDelete(null),
+      });
+      return;
+    }
+    deleteVariantMutation.mutate(
+      { id: pendingDelete.id, productId: pendingDelete.productId },
+      { onSettled: () => setPendingDelete(null) }
+    );
   };
 
   return (
@@ -141,7 +151,9 @@ export default function ProductsPage() {
                   Editar
                 </button>
                 <button
-                  onClick={() => handleDeleteProduct(product.id)}
+                  onClick={() =>
+                    setPendingDelete({ kind: 'product', id: product.id, label: product.name })
+                  }
                   className="text-red-600 hover:underline text-sm"
                 >
                   Eliminar
@@ -183,7 +195,14 @@ export default function ProductsPage() {
                           Editar
                         </button>
                         <button
-                          onClick={() => handleDeleteVariant(variant.id, product.id)}
+                          onClick={() =>
+                            setPendingDelete({
+                              kind: 'variant',
+                              id: variant.id,
+                              productId: product.id,
+                              label: variant.sku,
+                            })
+                          }
                           className="text-red-600 hover:underline"
                         >
                           Eliminar
@@ -228,6 +247,20 @@ export default function ProductsPage() {
           onSubmit={handleUpdateVariant}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={handleConfirmDelete}
+        title={pendingDelete?.kind === 'variant' ? 'Eliminar variante' : 'Eliminar producto'}
+        description={
+          pendingDelete?.kind === 'variant'
+            ? `Se eliminará la variante ${pendingDelete.label} y su stock asociado.`
+            : `Se eliminará ${pendingDelete?.label ?? 'el producto'} junto con todas sus variantes.`
+        }
+        confirmLabel="Eliminar"
+        loading={deleteProductMutation.isPending || deleteVariantMutation.isPending}
+      />
     </div>
   );
 }

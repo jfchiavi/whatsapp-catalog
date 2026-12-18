@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useReceiveTransfer } from '../../hooks/useStock';
 import type { StockMovement } from '@/types/stock';
+import { Dialog } from '@/components/dashboard/ui/Dialog';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Alert } from '@/components/dashboard/ui/Alert';
+import { FormField, Input } from '@/components/dashboard/ui/Field';
 
 export function ReceiveTransferModal({
   movement,
@@ -14,78 +18,81 @@ export function ReceiveTransferModal({
 
   const handleSubmit = () => {
     receiveTransfer.mutate(
-      {
-        movementId: movement.id,
-        receivedQuantity,
-      },
-      {
-        onSuccess: () => onClose(),
-      }
+      { movementId: movement.id, receivedQuantity },
+      { onSuccess: () => onClose() }
     );
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-full max-w-md p-6 space-y-4">
-        <h2 className="text-lg font-semibold">Recibir Transferencia</h2>
+    <Dialog
+      onClose={onClose}
+      title="Recibir transferencia"
+      description={movement.variant.product.name}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="receive-transfer-form"
+            loading={receiveTransfer.isPending}
+            disabled={receiveTransfer.isPending}
+          >
+            {receiveTransfer.isPending ? 'Recibiendo...' : 'Confirmar recepción'}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="receive-transfer-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSubmit();
+        }}
+        className="space-y-4"
+      >
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm">
+          <dt className="text-zinc-500">SKU</dt>
+          <dd className="font-mono text-xs text-zinc-800">{movement.variant.sku}</dd>
+          <dt className="text-zinc-500">Origen</dt>
+          <dd className="text-zinc-800">{movement.fromBranch?.name ?? '—'}</dd>
+          <dt className="text-zinc-500">Destino</dt>
+          <dd className="text-zinc-800">{movement.toBranch?.name ?? '—'}</dd>
+          <dt className="text-zinc-500">Cantidad enviada</dt>
+          <dd className="font-medium tabular-nums text-zinc-950">{movement.quantity}</dd>
+          <dt className="text-zinc-500">Solicitado por</dt>
+          <dd className="text-zinc-800">{movement.user?.name ?? '—'}</dd>
+        </dl>
 
-        <div className="bg-gray-50 rounded p-3 space-y-1">
-          <p className="text-sm">
-            <span className="font-medium">Producto:</span> {movement.variant.product.name}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">SKU:</span> {movement.variant.sku}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">Origen:</span> {movement.fromBranch?.name}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">Destino:</span> {movement.toBranch?.name}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">Cantidad enviada:</span> {movement.quantity}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">Solicitado por:</span> {movement.user?.name}
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-1">Cantidad recibida</label>
-          <input
+        <FormField
+          label="Cantidad recibida"
+          htmlFor="receive-transfer-quantity"
+          hint={
+            receivedQuantity !== movement.quantity
+              ? `Recepción parcial: ${receivedQuantity} de ${movement.quantity}.`
+              : undefined
+          }
+        >
+          <Input
+            id="receive-transfer-quantity"
             type="number"
             min={0}
             max={movement.quantity}
             value={receivedQuantity}
-            onChange={(e) => setReceivedQuantity(parseInt(e.target.value) || 0)}
-            className="w-full border rounded p-2"
+            onChange={(event) =>
+              setReceivedQuantity(Number.parseInt(event.target.value, 10) || 0)
+            }
+            data-autofocus
           />
-          {receivedQuantity !== movement.quantity && (
-            <p className="text-amber-600 text-xs mt-1">
-              Recepción parcial: {receivedQuantity} de {movement.quantity}
-            </p>
-          )}
-        </div>
-
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1 border rounded">
-            Cancelar
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={receiveTransfer.isPending}
-            className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
-          >
-            {receiveTransfer.isPending ? 'Recibiendo...' : 'Confirmar Recepción'}
-          </button>
-        </div>
+        </FormField>
 
         {receiveTransfer.isError && (
-          <p className="text-red-500 text-sm">
+          <Alert variant="error">
             Error al recibir. Verificá los datos e intentá de nuevo.
-          </p>
+          </Alert>
         )}
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 }

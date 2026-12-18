@@ -7,6 +7,7 @@ import { AdjustStockModal } from './AdjustStockModal';
 import { TransferStockModal } from './TransferStockModal';
 import { ReceiveTransferModal } from './ReceiveTransferModal';
 import { StockHistoryModal } from './StockHistoryModal';
+import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 import type { StockByBranch, StockMovement } from '@/types/stock';
 
 export default function StockPage() {
@@ -38,6 +39,10 @@ export default function StockPage() {
   const [historyModal, setHistoryModal] = useState<{ open: boolean; variantId?: string }>({
     open: false,
   });
+  const [transferToCancel, setTransferToCancel] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   if (loadingBranches) return <div>Cargando...</div>;
 
@@ -189,11 +194,12 @@ export default function StockPage() {
                       )}
                       {m.fromBranchId === userBranchId && (
                         <button
-                          onClick={() => {
-                            if (confirm('Cancelar esta transferencia?')) {
-                              cancelTransfer.mutate(m.id);
-                            }
-                          }}
+                          onClick={() =>
+                            setTransferToCancel({
+                              id: m.id,
+                              label: `${m.variant.product.name} (${m.variant.sku})`,
+                            })
+                          }
                           className="px-2 py-1 text-xs bg-red-100 text-red-700 rounded hover:bg-red-200"
                         >
                           Cancelar
@@ -238,6 +244,22 @@ export default function StockPage() {
           onClose={() => setHistoryModal({ open: false })}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(transferToCancel)}
+        onClose={() => setTransferToCancel(null)}
+        onConfirm={() => {
+          if (!transferToCancel) return;
+          cancelTransfer.mutate(transferToCancel.id, {
+            onSettled: () => setTransferToCancel(null),
+          });
+        }}
+        title="Cancelar transferencia"
+        description={`Se cancelará la transferencia pendiente de ${transferToCancel?.label ?? 'esta variante'}.`}
+        confirmLabel="Cancelar transferencia"
+        cancelLabel="Volver"
+        loading={cancelTransfer.isPending}
+      />
     </div>
   );
 }

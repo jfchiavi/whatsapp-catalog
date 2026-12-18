@@ -1,23 +1,19 @@
-// Sidebar dinámico por rol
-// Topbar con usuario
-// <Outlet /> para contenido
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { MobileSidebar } from './MobileSidebar';
 import { Topbar } from './Topbar';
 
-
 export const DashboardLayout = () => {
-    return (
-    <div className="flex h-screen bg-gray-50">
-        <Sidebar />
-        <MobileSidebar />
-        <div className="flex flex-col flex-1">
-            <Topbar />
-            <main className="flex-1 overflow-y-auto p-6">
-                <Outlet />
-            </main>
-        </div>
+  return (
+    <div className="flex h-dvh overflow-hidden bg-zinc-50">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar />
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:pb-6 lg:p-8">
+          <Outlet />
+        </main>
+      </div>
+      <MobileSidebar />
     </div>
-    );
+  );
 };

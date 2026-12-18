@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useAdjustStock } from '../../hooks/useStock';
 import type { StockByBranch } from '@/types/stock';
+import { Dialog } from '@/components/dashboard/ui/Dialog';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Alert } from '@/components/dashboard/ui/Alert';
+import { FormField, Input } from '@/components/dashboard/ui/Field';
 
 export function AdjustStockModal({
   item,
@@ -14,80 +18,86 @@ export function AdjustStockModal({
   const [quantity, setQuantity] = useState(0);
   const adjustStock = useAdjustStock();
 
+  const attributes = Object.entries(item.variant.attributes)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(', ');
+  const resultingStock = item.quantity + quantity;
+  const invalidResult = resultingStock < 0;
+
   const handleSubmit = () => {
-    if (quantity === 0) return;
+    if (quantity === 0 || invalidResult) return;
     adjustStock.mutate(
-      {
-        variantId: item.variantId,
-        branchId,
-        quantity,
-      },
-      {
-        onSuccess: () => onClose(),
-      }
+      { variantId: item.variantId, branchId, quantity },
+      { onSuccess: () => onClose() }
     );
   };
 
-  const attributes = Object.entries(item.variant.attributes)
-    .map(([k, v]) => `${k}: ${v}`)
-    .join(', ');
-
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-full max-w-md p-6 space-y-4">
-        <h2 className="text-lg font-semibold">Ajustar Stock</h2>
+    <Dialog
+      onClose={onClose}
+      title="Ajustar stock"
+      description={item.variant.product.name}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="adjust-stock-form"
+            loading={adjustStock.isPending}
+            disabled={quantity === 0 || invalidResult || adjustStock.isPending}
+          >
+            {adjustStock.isPending ? 'Ajustando...' : 'Ajustar stock'}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="adjust-stock-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSubmit();
+        }}
+        className="space-y-4"
+      >
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm">
+          <dt className="text-zinc-500">SKU</dt>
+          <dd className="font-mono text-xs text-zinc-800">{item.variant.sku}</dd>
+          <dt className="text-zinc-500">Atributos</dt>
+          <dd className="text-zinc-800">{attributes || '—'}</dd>
+          <dt className="text-zinc-500">Stock actual</dt>
+          <dd className="font-medium tabular-nums text-zinc-950">{item.quantity}</dd>
+        </dl>
 
-        <div className="bg-gray-50 rounded p-3 space-y-1">
-          <p className="text-sm">
-            <span className="font-medium">Producto:</span> {item.variant.product.name}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">SKU:</span> {item.variant.sku}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">Atributos:</span> {attributes}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">Stock actual:</span> {item.quantity}
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-1">
-            Cantidad (+ para agregar, - para quitar)
-          </label>
-          <input
+        <FormField
+          label="Cantidad"
+          htmlFor="adjust-stock-quantity"
+          hint="Usá un valor positivo para agregar o negativo para quitar."
+          error={invalidResult ? 'El stock no puede quedar negativo.' : undefined}
+        >
+          <Input
+            id="adjust-stock-quantity"
             type="number"
             value={quantity}
-            onChange={(e) => setQuantity(parseInt(e.target.value) || 0)}
-            className="w-full border rounded p-2"
+            onChange={(event) => setQuantity(Number.parseInt(event.target.value, 10) || 0)}
+            data-autofocus
           />
-          {item.quantity + quantity < 0 && (
-            <p className="text-red-500 text-xs mt-1">
-              El stock no puede quedar negativo
-            </p>
-          )}
-        </div>
+        </FormField>
 
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1 border rounded">
-            Cancelar
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={quantity === 0 || adjustStock.isPending}
-            className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
-          >
-            {adjustStock.isPending ? 'Ajustando...' : 'Ajustar'}
-          </button>
-        </div>
-
-        {adjustStock.isError && (
-          <p className="text-red-500 text-sm">
-            Error al ajustar stock. Verificá los datos e intentá de nuevo.
+        {quantity !== 0 && !invalidResult && (
+          <p className="text-sm text-zinc-600">
+            Stock resultante:{' '}
+            <span className="font-medium tabular-nums text-zinc-950">{resultingStock}</span>
           </p>
         )}
-      </div>
-    </div>
+
+        {adjustStock.isError && (
+          <Alert variant="error">
+            Error al ajustar stock. Verificá los datos e intentá de nuevo.
+          </Alert>
+        )}
+      </form>
+    </Dialog>
   );
 }

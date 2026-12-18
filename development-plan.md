@@ -1120,6 +1120,38 @@ Cerrar los bloqueantes detectados en `BACKOFFICE_AUDIT.md` antes de ampliar las 
 
 ---
 
+## Backoffice Fase A: fundaciones y sistema de diseño
+
+### Objetivo
+
+Eliminar inconsistencias del Backoffice y dejar primitivas reutilizables, navegación responsive, route guards y tablas accesibles antes de rehacer los flujos operativos.
+
+### Checks de implementación
+
+- [x] `App` usa el `QueryClient` configurado de `app/queryClient.ts` mediante `AppProviders`, que también monta `ToastProvider`.
+- [x] Primitivas compartidas en `components/dashboard/ui`: `PageHeader`, `Button`, `Badge`, `Card`, `Alert`, `EmptyState`, `Skeleton`, `Field`/`Input`/`Select`/`Textarea`.
+- [x] `ToastProvider` con live region, cierre manual, autodismiss y variantes; usado en la exportación de conciliación.
+- [x] `Dialog` con portal, `role="dialog"`, `aria-modal`, foco inicial, trampa de Tab, Escape, scroll lock, restauración de foco y variantes laterales/inferiores para drawer.
+- [x] `ConfirmDialog` reemplaza todos los `confirm()` nativos de productos, usuarios, tenants, stock y descuentos.
+- [x] Los 11 modales existentes del Backoffice migrados al `Dialog` compartido y formularios con labels asociados.
+- [x] `DataTable` con TanStack Table: loading con skeleton, error con retry, empty state, ordenamiento cliente, paginación cliente/servidor, header sticky, overflow horizontal, alineación numérica tabular y prioridad responsive por columna.
+- [x] Conciliación migrada a `DataTable` con paginación manual y exportación con feedback por toast.
+- [x] Clientes migrado como tabla piloto a `DataTable`, ahora con paginación real usando `meta.total/page/pageSize` del backend.
+- [x] Shell normalizado a tokens `zinc`, alturas consistentes, tipografía compacta, iconos Lucide `1.75` y layout `h-dvh` con gutters responsive.
+- [x] Navegación desktop filtrada por permisos/rol desde la utilidad compartida; navegación mobile con 4 destinos principales + botón “Más” que abre un drawer con las secciones restantes, preservando `excludeRoles`.
+- [x] `ProtectedRoute` valida autenticación y permiso real según la ruta; muestra pantalla 403 para roles sin acceso y oculta `/platform` a `SUPER_ADMIN` con tenant.
+- [x] Pruebas frontend nuevas para Dialog, DataTable, Toast, ProtectedRoute y MobileSidebar; suite frontend completa 10 archivos / 19 pruebas, `tsc -b`, build y ESLint focalizado (0 errores, advertencia informativa de React Compiler sobre TanStack Table).
+
+### Checks manuales pendientes
+
+- [ ] Recorrido con teclado y lector de pantalla por los 11 modales y `ConfirmDialog`: Tab, Shift+Tab, Escape, foco inicial, restauración de foco y bloqueo de scroll.
+- [ ] Revisar en viewport mobile (≈390px) la barra inferior con 4 destinos + “Más”, el drawer de secciones restantes y estados activos en rutas anidadas.
+- [ ] Probar acceso directo por URL con SELLER, ADMIN y SUPER_ADMIN, incluyendo `/platform` con un SUPER_ADMIN asociado a tenant.
+- [ ] Validar búsqueda y paginación real de Clientes en navegador, y paginación/exportación de Conciliación con feedback de toast.
+- [ ] Confirmar que modales de productos, stock, usuarios, tenants y descuentos mantienen su comportamiento funcional en navegador.
+
+---
+
 ## Transversal: pruebas y compatibilidad multi-país
 
 - [x] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago, routing y facturación AR (199 pruebas backend).
@@ -1158,8 +1190,10 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Slice 16 completo (portada raíz por país y routing: marketplace filtrado por país, `PlatformHome`, rutas `/:countrySlug/:tenantSlug`, redirect de `/t/:slug`, validación de país 404, tenant del contexto validado y 10 tests; validación manual pendiente)
 - [x] Slice 17 completo (facturación AR fase 2 con el SDK `facturas`/ARCA: enum `ARCA`, `Variant.taxMetadata`, `ArcaBillingStrategy`, store Postgres con idempotencia por orden, config por país en API + UI, retry de facturación y 21 tests; validación manual en homologación pendiente). Alcance fase 1: facturas B/C a consumidor final; factura A con Padrón, notas de crédito/débito y Factura E quedan pendientes.
 - [x] Backoffice Fase 0 completo (hardening de auth/RBAC/tenant, pedidos por sucursal, redacción de ventas y variantes públicas, verificación de webhooks, CORS PATCH, refresh/logout y variantes GET; backend 213 pruebas, builds y ESLint focalizado OK; validación manual pendiente).
-- [ ] Próximo trabajo activo: Backoffice Fase A — fundaciones compartidas, DataTable, diálogos accesibles y navegación responsive; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Slice 17 completado — SDK `facturas` 0.28.1 (ESM, Node ≥ 22) integrado como `ArcaBillingStrategy` con credenciales AR cifradas por tenant, input fiscal validado con `preview()` real, importes en centavos, store `arca_store` en Postgres para idempotencia/tickets WSAA, mapeo de los 4 resultados de ARCA, `assertBillingAllowed` por país, UI de facturación en configuración, `taxMetadata` de variante con `vatRate` para RI, retry `POST /api/orders/:id/billing/retry` + botón en el detalle de pedido. Backend 199 tests, builds backend/frontend, `tsc`, ESLint focalizado y `migrate diff` OK.
+- [x] Backoffice Fase A completo (QueryClient compartido, primitivas UI, Toast, Dialog/Drawer accesible, ConfirmDialog, DataTable TanStack, shell y navegación mobile responsive, route guards por permiso, conciliación y clientes migrados, 11 modales migrados; frontend 19 pruebas, `tsc -b`, build y ESLint focalizado 0 errores; validación manual pendiente).
+- [ ] Próximo trabajo activo: Backoffice Fase B — flujo completo Pedidos → Ventas → Pagos; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Backoffice Fase A completado — primitivas compartidas, Toast, Dialog/Drawer accesible, ConfirmDialog, DataTable TanStack, shell y navegación mobile responsive, route guards por permiso, conciliación y clientes migrados, 11 modales migrados y 11 pruebas frontend nuevas (19 totales). `tsc -b`, build y ESLint focalizado OK; validación manual pendiente.
+- [x] Última actualización anterior: Slice 17 completado — SDK `facturas` 0.28.1 (ESM, Node ≥ 22) integrado como `ArcaBillingStrategy` con credenciales AR cifradas por tenant, input fiscal validado con `preview()` real, importes en centavos, store `arca_store` en Postgres para idempotencia/tickets WSAA, mapeo de los 4 resultados de ARCA, `assertBillingAllowed` por país, UI de facturación en configuración, `taxMetadata` de variante con `vatRate` para RI, retry `POST /api/orders/:id/billing/retry` + botón en el detalle de pedido. Backend 199 tests, builds backend/frontend, `tsc`, ESLint focalizado y `migrate diff` OK.
 - [x] Última actualización anterior: relevamiento de LaPyme/facturas — proveedor, integración multitenant, requisitos por tenant AR y riesgos registrados en el plan.
 - [x] Última actualización de código (Slice 16): marketplace filtrado por `country` solo con tenants activos, `GET /api/countries` con conteos, `PlatformHome` y `Marketplace` por país, rutas `/:countrySlug`, `/:countrySlug/:tenantSlug`, `.../catalogo` y `.../product/:id`, redirect legacy `/t/:tenantSlug`, `TenantProvider` validando país en `/tenant/[slug]/config`, links de Header/tarjetas/secciones con país y flujo público resolviendo el tenant desde el contexto validado (JWT o `X-Tenant-ID`) en vez del body. Backend 177 tests, builds backend/frontend, `tsc` y ESLint focalizado OK.
 

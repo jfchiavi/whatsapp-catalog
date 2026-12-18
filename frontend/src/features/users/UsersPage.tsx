@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useUsers, useDeleteUser, useUpdateUser } from '../../hooks/useUsers';
 import { CreateUserModal } from './CreateUserModal';
 import { Plus, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
+import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 
 export default function UsersPage() {
   const { data: users, isLoading } = useUsers();
   const deleteUser = useDeleteUser();
   const updateUser = useUpdateUser();
   const [showCreate, setShowCreate] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<{ id: string; name: string } | null>(null);
 
   if (isLoading) return <div>Cargando usuarios...</div>;
 
@@ -78,12 +80,9 @@ export default function UsersPage() {
                     {user.active ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
                   </button>
                   <button
-                    onClick={() => {
-                      if (confirm('¿Desactivar este usuario?')) {
-                        deleteUser.mutate(user.id);
-                      }
-                    }}
+                    onClick={() => setUserToDelete({ id: user.id, name: user.name })}
                     className="p-1 text-gray-500 hover:text-red-600"
+                    aria-label={`Eliminar usuario ${user.name}`}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -95,6 +94,21 @@ export default function UsersPage() {
       )}
 
       {showCreate && <CreateUserModal onClose={() => setShowCreate(false)} />}
+
+      <ConfirmDialog
+        open={Boolean(userToDelete)}
+        onClose={() => setUserToDelete(null)}
+        onConfirm={() => {
+          if (!userToDelete) return;
+          deleteUser.mutate(userToDelete.id, {
+            onSettled: () => setUserToDelete(null),
+          });
+        }}
+        title="Eliminar usuario"
+        description={`Se eliminará el acceso de ${userToDelete?.name ?? 'este usuario'}. Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar usuario"
+        loading={deleteUser.isPending}
+      />
     </div>
   );
 }

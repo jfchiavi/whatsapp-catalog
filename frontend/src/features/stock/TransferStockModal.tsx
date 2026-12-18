@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useCreateTransfer } from '../../hooks/useStock';
 import type { StockByBranch, Branch } from '@/types/stock';
+import { Dialog } from '@/components/dashboard/ui/Dialog';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Alert } from '@/components/dashboard/ui/Alert';
+import { FormField, Input, Select } from '@/components/dashboard/ui/Field';
 
 export function TransferStockModal({
   item,
@@ -17,8 +21,13 @@ export function TransferStockModal({
   const [quantity, setQuantity] = useState(1);
   const createTransfer = useCreateTransfer();
 
+  const attributes = Object.entries(item.variant.attributes)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(', ');
+  const exceedsStock = quantity > item.quantity;
+
   const handleSubmit = () => {
-    if (!toBranchId || quantity <= 0) return;
+    if (!toBranchId || quantity <= 0 || exceedsStock) return;
     createTransfer.mutate(
       {
         variantId: item.variantId,
@@ -26,88 +35,95 @@ export function TransferStockModal({
         toBranchId,
         quantity,
       },
-      {
-        onSuccess: () => onClose(),
-      }
+      { onSuccess: () => onClose() }
     );
   };
 
-  const attributes = Object.entries(item.variant.attributes)
-    .map(([k, v]) => `${k}: ${v}`)
-    .join(', ');
-
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-full max-w-md p-6 space-y-4">
-        <h2 className="text-lg font-semibold">Transferir Stock</h2>
+    <Dialog
+      onClose={onClose}
+      title="Transferir stock"
+      description={item.variant.product.name}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="transfer-stock-form"
+            loading={createTransfer.isPending}
+            disabled={
+              !toBranchId ||
+              quantity <= 0 ||
+              exceedsStock ||
+              createTransfer.isPending
+            }
+          >
+            {createTransfer.isPending ? 'Transfiriendo...' : 'Transferir'}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="transfer-stock-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSubmit();
+        }}
+        className="space-y-4"
+      >
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm">
+          <dt className="text-zinc-500">SKU</dt>
+          <dd className="font-mono text-xs text-zinc-800">{item.variant.sku}</dd>
+          <dt className="text-zinc-500">Atributos</dt>
+          <dd className="text-zinc-800">{attributes || '—'}</dd>
+          <dt className="text-zinc-500">Stock disponible</dt>
+          <dd className="font-medium tabular-nums text-zinc-950">{item.quantity}</dd>
+        </dl>
 
-        <div className="bg-gray-50 rounded p-3 space-y-1">
-          <p className="text-sm">
-            <span className="font-medium">Producto:</span> {item.variant.product.name}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">SKU:</span> {item.variant.sku}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">Atributos:</span> {attributes}
-          </p>
-          <p className="text-sm">
-            <span className="font-medium">Stock disponible:</span> {item.quantity}
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-1">Sucursal destino</label>
-          <select
+        <FormField label="Sucursal destino" htmlFor="transfer-stock-branch" required>
+          <Select
+            id="transfer-stock-branch"
             value={toBranchId}
-            onChange={(e) => setToBranchId(e.target.value)}
-            className="w-full border rounded p-2"
+            onChange={(event) => setToBranchId(event.target.value)}
+            data-autofocus
+            required
           >
             <option value="">Seleccionar destino</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
+            {branches.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.name}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        </FormField>
 
-        <div>
-          <label className="block text-sm font-medium mb-1">Cantidad</label>
-          <input
+        <FormField
+          label="Cantidad"
+          htmlFor="transfer-stock-quantity"
+          required
+          error={exceedsStock ? 'No hay suficiente stock disponible.' : undefined}
+        >
+          <Input
+            id="transfer-stock-quantity"
             type="number"
             min={1}
             max={item.quantity}
             value={quantity}
-            onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
-            className="w-full border rounded p-2"
+            onChange={(event) =>
+              setQuantity(Number.parseInt(event.target.value, 10) || 1)
+            }
+            required
           />
-          {quantity > item.quantity && (
-            <p className="text-red-500 text-xs mt-1">
-              No hay suficiente stock disponible
-            </p>
-          )}
-        </div>
-
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1 border rounded">
-            Cancelar
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={!toBranchId || quantity <= 0 || quantity > item.quantity || createTransfer.isPending}
-            className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
-          >
-            {createTransfer.isPending ? 'Transfiriendo...' : 'Transferir'}
-          </button>
-        </div>
+        </FormField>
 
         {createTransfer.isError && (
-          <p className="text-red-500 text-sm">
+          <Alert variant="error">
             Error al transferir. Verificá los datos e intentá de nuevo.
-          </p>
+          </Alert>
         )}
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 }

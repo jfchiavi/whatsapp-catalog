@@ -1,6 +1,10 @@
 import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { Variant, UpdateVariantInput } from '@/types/product';
 import { readArcaVatRate, withArcaVatRate } from '@/utils/taxMetadata';
+import { Dialog } from '@/components/dashboard/ui/Dialog';
+import { Button } from '@/components/dashboard/ui/Button';
+import { FormField, Input } from '@/components/dashboard/ui/Field';
 
 export function UpdateVariantModal({
   variant,
@@ -20,7 +24,6 @@ export function UpdateVariantModal({
   });
 
   const [vatRate, setVatRate] = useState(() => readArcaVatRate(variant.taxMetadata));
-
   const [attrKey, setAttrKey] = useState('');
   const [attrValue, setAttrValue] = useState('');
 
@@ -41,100 +44,147 @@ export function UpdateVariantModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl w-full max-w-md p-6 space-y-4">
-        <h2 className="text-lg font-semibold">Editar variante</h2>
+    <Dialog
+      onClose={onClose}
+      title="Editar variante"
+      description={`SKU actual: ${variant.sku}`}
+      size="lg"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="update-variant-form"
+            disabled={!form.sku?.trim() || (form.price ?? 0) <= 0}
+          >
+            Guardar cambios
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="update-variant-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit({
+            ...form,
+            taxMetadata: withArcaVatRate(variant.taxMetadata, vatRate),
+          });
+        }}
+        className="space-y-4"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="SKU" htmlFor="update-variant-sku" required>
+            <Input
+              id="update-variant-sku"
+              value={form.sku ?? ''}
+              onChange={(event) => setForm({ ...form, sku: event.target.value })}
+              data-autofocus
+              required
+            />
+          </FormField>
 
-        <input
-          placeholder="SKU"
-          className="w-full border rounded p-2"
-          value={form.sku ?? ''}
-          onChange={(e) => setForm({ ...form, sku: e.target.value })}
-        />
+          <FormField label="Precio" htmlFor="update-variant-price" required>
+            <Input
+              id="update-variant-price"
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.price ?? 0}
+              onChange={(event) => setForm({ ...form, price: Number(event.target.value) })}
+              required
+            />
+          </FormField>
 
-        <input
-          type="number"
-          placeholder="Precio"
-          className="w-full border rounded p-2"
-          value={form.price ?? 0}
-          onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
-        />
+          <FormField label="Costo" htmlFor="update-variant-cost">
+            <Input
+              id="update-variant-cost"
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.cost ?? 0}
+              onChange={(event) => setForm({ ...form, cost: Number(event.target.value) })}
+            />
+          </FormField>
 
-        <input
-          type="number"
-          placeholder="Costo"
-          className="w-full border rounded p-2"
-          value={form.cost ?? 0}
-          onChange={(e) => setForm({ ...form, cost: Number(e.target.value) })}
-        />
+          <FormField
+            label="IVA ARCA %"
+            htmlFor="update-variant-vat"
+            hint="Responsable inscripto, opcional (0–27)"
+          >
+            <Input
+              id="update-variant-vat"
+              type="number"
+              step="0.5"
+              min="0"
+              max="27"
+              value={vatRate}
+              onChange={(event) => setVatRate(event.target.value)}
+            />
+          </FormField>
+        </div>
 
-        <input
-          placeholder="Código producto SIN (FactElec, opcional)"
-          className="w-full border rounded p-2"
-          value={form.codigoProductoSin ?? ''}
-          onChange={(e) => setForm({ ...form, codigoProductoSin: e.target.value || null })}
-        />
+        <FormField
+          label="Código producto SIN"
+          htmlFor="update-variant-sin"
+          hint="FactElec, opcional"
+        >
+          <Input
+            id="update-variant-sin"
+            value={form.codigoProductoSin ?? ''}
+            onChange={(event) =>
+              setForm({ ...form, codigoProductoSin: event.target.value || null })
+            }
+          />
+        </FormField>
 
-        <input
-          type="number"
-          step="0.5"
-          min="0"
-          max="27"
-          placeholder="IVA ARCA % (responsable inscripto, opcional)"
-          className="w-full border rounded p-2"
-          value={vatRate}
-          onChange={(e) => setVatRate(e.target.value)}
-        />
+        <fieldset className="space-y-2 rounded-lg border border-zinc-200 p-3">
+          <legend className="px-1 text-sm font-medium text-zinc-700">Atributos</legend>
 
-        <div className="space-y-2">
-          <span className="text-sm font-medium">Atributos</span>
           {Object.entries(form.attributes ?? {}).map(([key, value]) => (
-            <div key={key} className="flex items-center gap-2 text-sm">
-              <span className="font-mono">{key}:</span>
-              <span>{String(value)}</span>
+            <div key={key} className="flex items-center gap-2 rounded-md bg-zinc-50 px-2.5 py-1.5 text-sm">
+              <span className="font-mono text-xs text-zinc-500">{key}:</span>
+              <span className="min-w-0 flex-1 truncate">{String(value)}</span>
               <button
+                type="button"
                 onClick={() => removeAttribute(key)}
-                className="text-red-500 hover:underline ml-auto"
+                aria-label={`Quitar atributo ${key}`}
+                className="flex size-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
               >
-                x
+                <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           ))}
-          <div className="flex gap-2">
-            <input
-              placeholder="Clave"
-              className="flex-1 border rounded p-1 text-sm"
-              value={attrKey}
-              onChange={(e) => setAttrKey(e.target.value)}
-            />
-            <input
-              placeholder="Valor"
-              className="flex-1 border rounded p-1 text-sm"
-              value={attrValue}
-              onChange={(e) => setAttrValue(e.target.value)}
-            />
-            <button
-              onClick={addAttribute}
-              className="px-2 py-1 border rounded text-sm"
-            >
-              +
-            </button>
-          </div>
-        </div>
 
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1 border rounded">
-            Cancelar
-          </button>
-          <button
-            onClick={() => onSubmit({ ...form, taxMetadata: withArcaVatRate(variant.taxMetadata, vatRate) })}
-            disabled={!form.sku || (form.price ?? 0) <= 0}
-            className="px-4 py-2 bg-black text-white rounded disabled:opacity-50"
-          >
-            Guardar cambios
-          </button>
-        </div>
-      </div>
-    </div>
+          <div className="flex gap-2">
+            <Input
+              aria-label="Clave del atributo"
+              placeholder="Clave"
+              value={attrKey}
+              onChange={(event) => setAttrKey(event.target.value)}
+              className="flex-1"
+            />
+            <Input
+              aria-label="Valor del atributo"
+              placeholder="Valor"
+              value={attrValue}
+              onChange={(event) => setAttrValue(event.target.value)}
+              className="flex-1"
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={addAttribute}
+              aria-label="Agregar atributo"
+              disabled={!attrKey.trim()}
+            >
+              <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+            </Button>
+          </div>
+        </fieldset>
+      </form>
+    </Dialog>
   );
 }
