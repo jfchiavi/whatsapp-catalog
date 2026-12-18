@@ -5,6 +5,7 @@ import { normalizePhone } from '@/lib/phone';
 import { applyDiscounts } from '@/modules/discounts/discounts.service';
 import { findOrCreateCustomer } from '@/modules/customers/customers.service';
 import { getEffectiveTenantContext } from '@/modules/countries/country.service';
+import { createNotification } from '@/modules/notifications/notifications.service';
 
 const CART_EXPIRY_HOURS = 24;
 
@@ -351,8 +352,8 @@ export const submitCart = async (
   const whatsappNumber = normalizePhone(rawWhatsappNumber, location.phonePrefix);
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(messageText)}`;
 
-  return prisma.$transaction(async (tx) => {
-    const order = await tx.order.create({
+  const order = await prisma.$transaction(async (tx) => {
+    const createdOrder = await tx.order.create({
       data: {
         tenantId,
         cartId: cart.id,
@@ -396,8 +397,20 @@ export const submitCart = async (
       data: { status: 'submitted' },
     });
 
-    return order;
+    return createdOrder;
   });
+
+  await createNotification({
+    tenantId,
+    type: 'ORDER_CREATED',
+    title: `Nuevo pedido #${order.id.slice(0, 8)}`,
+    message: `${customerName} realizó un pedido por ${formatMoney(total, {
+      currencyCode,
+      locale: location.locale,
+    })} en ${cart.branch?.name ?? 'la tienda'}.`,
+  }).catch(() => undefined);
+
+  return order;
 };
 
 function buildOrderMessage(

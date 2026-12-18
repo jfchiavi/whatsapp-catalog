@@ -13,10 +13,21 @@ export interface UserData {
   branch?: { id: string; name: string } | null;
 }
 
-export const fetchUsers = async (branchId?: string): Promise<UserData[]> => {
+export interface UserFilters {
+  search?: string;
+  role?: UserRole;
+  branchId?: string;
+  active?: boolean;
+}
+
+export const fetchUsers = async (filters: UserFilters = {}): Promise<UserData[]> => {
   const params = new URLSearchParams();
-  if (branchId) params.append('branchId', branchId);
-  const { data } = await api.get(`/users?${params.toString()}`);
+  if (filters.search) params.append('search', filters.search);
+  if (filters.role) params.append('role', filters.role);
+  if (filters.branchId) params.append('branchId', filters.branchId);
+  if (filters.active !== undefined) params.append('active', String(filters.active));
+  const query = params.toString();
+  const { data } = await api.get(`/users${query ? `?${query}` : ''}`);
   return data;
 };
 
@@ -31,6 +42,7 @@ export const createUser = async (payload: {
   password: string;
   role: UserRole;
   branchId?: string;
+  active?: boolean;
 }): Promise<UserData> => {
   const { data } = await api.post('/users', payload);
   return data;
@@ -41,6 +53,7 @@ export const updateUser = async (
   payload: Partial<{
     name: string;
     email: string;
+    password: string;
     role: UserRole;
     branchId: string | null;
     active: boolean;

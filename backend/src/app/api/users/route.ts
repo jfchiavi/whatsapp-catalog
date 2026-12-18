@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authMiddleware } from '@/middlewares/auth.middleware';
 import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { auditMiddleware } from '@/middlewares/audit.middleware';
-import { createUserSchema } from '@/validators/user.schema';
+import { createUserSchema, userQuerySchema } from '@/validators/user.schema';
 import { createUser, getUsers } from '@/modules/users/user.service';
 import { handleError } from '@/lib/errors';
 
@@ -16,10 +16,24 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url);
-    const branchId = searchParams.get('branchId') || undefined;
+    const parsed = userQuerySchema.safeParse(Object.fromEntries(searchParams.entries()));
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid query parameters',
+            details: parsed.error.flatten(),
+          },
+        },
+        { status: 400 }
+      );
+    }
 
     const tenantId = auth.role === 'SUPER_ADMIN' ? (auth.tenantId || null) : requireTenantId(auth.tenantId);
-    const users = await getUsers(tenantId, auth.role, branchId);
+    const users = await getUsers(tenantId, parsed.data);
     return NextResponse.json({ success: true, data: users });
   } catch (error) {
     return handleError(error);

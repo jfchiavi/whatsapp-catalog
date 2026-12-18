@@ -6,6 +6,7 @@ export const notificationQuerySchema = z.object({
     .union([z.literal('true'), z.literal('false')])
     .optional()
     .transform((value) => value === 'true'),
+  type: z.enum(NotificationType).optional(),
   page: z.coerce.number().int().min(1).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });

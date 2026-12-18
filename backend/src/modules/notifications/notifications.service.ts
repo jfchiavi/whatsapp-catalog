@@ -28,7 +28,12 @@ export const createNotification = async (input: {
 export const getNotifications = async (
   tenantId: string,
   userId: string,
-  options: { unreadOnly?: boolean; page?: number; pageSize?: number } = {}
+  options: {
+    unreadOnly?: boolean;
+    type?: NotificationType;
+    page?: number;
+    pageSize?: number;
+  } = {}
 ) => {
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, options.pageSize ?? 20));
@@ -37,6 +42,7 @@ export const getNotifications = async (
     tenantId,
     OR: [{ userId: null }, { userId }],
     ...(options.unreadOnly ? { read: false } : {}),
+    ...(options.type ? { type: options.type } : {}),
   };
 
   const [items, total, unread] = await prisma.$transaction([

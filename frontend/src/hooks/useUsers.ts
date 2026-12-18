@@ -1,17 +1,18 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchUsers,
   fetchUserById,
   createUser,
   updateUser,
   deleteUser,
+  type UserFilters,
 } from '../services/users.api';
 
-export const useUsers = (branchId?: string) => {
+export const useUsers = (filters: UserFilters = {}) => {
   return useQuery({
-    queryKey: ['users', branchId],
-    queryFn: () => fetchUsers(branchId),
-    staleTime: 60000,
+    queryKey: ['users', filters],
+    queryFn: () => fetchUsers(filters),
+    staleTime: 30000,
   });
 };
 
@@ -40,6 +41,7 @@ export const useUpdateUser = () => {
       updateUser(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['user'] });
     },
   });
 };

@@ -1,138 +1,324 @@
 import { useState } from 'react';
-import { Plus, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Pencil, Percent, Plus, Power, Search, Trash2 } from 'lucide-react';
 import {
-  useCreateDiscount,
   useDeleteDiscount,
   useDiscounts,
   useUpdateDiscount,
 } from '@/hooks/useDiscounts';
-import { CreateDiscountModal } from './CreateDiscountModal';
-import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 import { useMoney } from '@/hooks/useMoney';
+import { PageHeader } from '@/components/dashboard/ui/PageHeader';
+import { Card } from '@/components/dashboard/ui/Card';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Badge } from '@/components/dashboard/ui/Badge';
+import { Alert } from '@/components/dashboard/ui/Alert';
+import { Input, Select } from '@/components/dashboard/ui/Field';
+import { DataTable } from '@/components/dashboard/ui/DataTable';
+import { ActionMenu, type ActionMenuItem } from '@/components/dashboard/ui/ActionMenu';
+import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
+import { useToast } from '@/components/dashboard/ui/toast-context';
+import { DiscountEditorModal } from './DiscountEditorModal';
+import { describeOperationError } from '@/utils/operationErrors';
+import type { DiscountData } from '@/services/discounts.api';
+
+type EditorState =
+  | { mode: 'create' }
+  | { mode: 'edit'; discountId: string }
+  | null;
+
+function scopeLabel(discount: DiscountData) {
+  if (discount.variant?.sku) return `Variante ${discount.variant.sku}`;
+  if (discount.product?.name) return `Producto ${discount.product.name}`;
+  return 'Todo el catálogo';
+}
 
 export default function DiscountsPage() {
-  const { data: discounts, isLoading } = useDiscounts();
+  const toast = useToast();
   const { format } = useMoney();
-  const createDiscount = useCreateDiscount();
-  const updateDiscount = useUpdateDiscount();
-  const deleteDiscount = useDeleteDiscount();
-  const [showCreate, setShowCreate] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [search, setSearch] = useState('');
+  const [editor, setEditor] = useState<EditorState>(null);
   const [discountToDelete, setDiscountToDelete] = useState<{
     id: string;
     name: string;
   } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const scopeLabel = (discount: {
-    product?: { name: string } | null;
-    variant?: { sku: string } | null;
-    productId: string | null;
-    variantId: string | null;
-  }) => {
-    if (discount.variant?.sku) return `Variante ${discount.variant.sku}`;
-    if (discount.product?.name) return `Producto ${discount.product.name}`;
-    return 'Todo el catálogo';
+  const discountsQuery = useDiscounts(
+    activeFilter === 'all' ? undefined : activeFilter === 'active'
+  );
+  const updateDiscount = useUpdateDiscount();
+  const deleteDiscount = useDeleteDiscount();
+
+  const discounts = discountsQuery.data ?? [];
+  const editingDiscount =
+    editor?.mode === 'edit'
+      ? (discounts.find((discount) => discount.id === editor.discountId) ?? null)
+      : null;
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredDiscounts = discounts.filter((discount) => {
+    if (!normalizedSearch) return true;
+    return (
+      discount.name.toLowerCase().includes(normalizedSearch) ||
+      scopeLabel(discount).toLowerCase().includes(normalizedSearch)
+    );
+  });
+
+  const handleToggleActive = async (discount: DiscountData) => {
+    setActionError(null);
+    try {
+      await updateDiscount.mutateAsync({
+        id: discount.id,
+        data: { active: !discount.active },
+      });
+      toast.success(
+        discount.active ? 'Descuento desactivado' : 'Descuento activado',
+        `${discount.name} quedó ${discount.active ? 'inactivo' : 'activo'}.`
+      );
+    } catch (error) {
+      const message = describeOperationError(
+        error,
+        'No se pudo cambiar el estado del descuento.'
+      );
+      setActionError(message);
+      toast.error('No se pudo cambiar el estado', message);
+    }
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h1 className="text-xl font-bold">Descuentos</h1>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
-        >
-          <Plus size={18} />
-          Crear Descuento
-        </button>
-      </div>
+  const handleConfirmDelete = async () => {
+    if (!discountToDelete) return;
+    setActionError(null);
+    try {
+      await deleteDiscount.mutateAsync(discountToDelete.id);
+      toast.success('Descuento eliminado', `Se eliminó ${discountToDelete.name}.`);
+    } catch (error) {
+      const message = describeOperationError(error, 'No se pudo eliminar el descuento.');
+      setActionError(message);
+      toast.error('No se pudo eliminar el descuento', message);
+    } finally {
+      setDiscountToDelete(null);
+    }
+  };
 
-      {isLoading ? (
-        <div>Cargando descuentos...</div>
-      ) : !discounts || discounts.length === 0 ? (
-        <div className="text-gray-500">No hay descuentos configurados</div>
-      ) : (
-        <table className="w-full border">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="p-2 text-left">Nombre</th>
-              <th className="p-2 text-left">Tipo</th>
-              <th className="p-2 text-left">Valor</th>
-              <th className="p-2 text-left">Ámbito</th>
-              <th className="p-2 text-left">Vigencia</th>
-              <th className="p-2 text-center">Estado</th>
-              <th className="p-2 text-center">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {discounts.map((discount) => (
-              <tr key={discount.id} className="border-t">
-                <td className="p-2 font-medium">{discount.name}</td>
-                <td className="p-2 text-sm">{discount.type === 'PERCENTAGE' ? 'Porcentaje' : 'Fijo'}</td>
-                <td className="p-2 text-sm">
-                  {discount.type === 'PERCENTAGE' ? `${discount.value}%` : format(discount.value)}
-                </td>
-                <td className="p-2 text-sm">{scopeLabel(discount)}</td>
-                <td className="p-2 text-xs text-gray-500">
-                  {new Date(discount.startDate).toLocaleDateString()} —{' '}
-                  {new Date(discount.endDate).toLocaleDateString()}
-                </td>
-                <td className="p-2 text-center">
-                  <span
-                    className={`px-2 py-0.5 rounded text-xs font-medium ${
-                      discount.active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                    }`}
-                  >
-                    {discount.active ? 'Activo' : 'Inactivo'}
-                  </span>
-                </td>
-                <td className="p-2 text-center space-x-1">
-                  <button
-                    onClick={() =>
-                      updateDiscount.mutate({ id: discount.id, data: { active: !discount.active } })
-                    }
-                    className="text-gray-600 hover:text-gray-900"
-                    title={discount.active ? 'Desactivar' : 'Activar'}
-                  >
-                    {discount.active ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
-                  </button>
-                  <button
-                    onClick={() =>
-                      setDiscountToDelete({ id: discount.id, name: discount.name })
-                    }
-                    className="text-red-600 hover:text-red-800"
-                    title="Eliminar"
-                    aria-label={`Eliminar descuento ${discount.name}`}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+  const columns: ColumnDef<DiscountData>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Nombre',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-500">
+            <Percent size={16} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <span className="font-medium text-zinc-900">{row.original.name}</span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'type',
+      header: 'Tipo',
+      cell: ({ row }) => (
+        <span className="text-zinc-600">
+          {row.original.type === 'PERCENTAGE' ? 'Porcentaje' : 'Monto fijo'}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'value',
+      header: 'Valor',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <span className="font-medium tabular-nums text-zinc-900">
+          {row.original.type === 'PERCENTAGE'
+            ? `${row.original.value}%`
+            : format(row.original.value)}
+        </span>
+      ),
+    },
+    {
+      id: 'scope',
+      accessorFn: (discount) => scopeLabel(discount),
+      header: 'Ámbito',
+      meta: { hideBelow: 'sm' },
+      cell: ({ row }) => (
+        <span className="text-zinc-600">{scopeLabel(row.original)}</span>
+      ),
+    },
+    {
+      id: 'range',
+      accessorFn: (discount) => discount.startDate,
+      header: 'Vigencia',
+      meta: { hideBelow: 'md' },
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap text-xs text-zinc-500">
+          {new Date(row.original.startDate).toLocaleDateString('es-BO')} —{' '}
+          {new Date(row.original.endDate).toLocaleDateString('es-BO')}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'active',
+      header: 'Estado',
+      cell: ({ row }) => (
+        <Badge variant={row.original.active ? 'success' : 'neutral'}>
+          {row.original.active ? 'Activo' : 'Inactivo'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      meta: { align: 'right' },
+      cell: ({ row }) => {
+        const discount = row.original;
+        const rowBusy =
+          updateDiscount.isPending &&
+          updateDiscount.variables?.id === discount.id;
+        const items: ActionMenuItem[] = [
+          {
+            id: 'edit',
+            label: 'Editar descuento',
+            icon: Pencil,
+            onClick: () => setEditor({ mode: 'edit', discountId: discount.id }),
+          },
+          {
+            id: 'toggle',
+            label: discount.active ? 'Desactivar' : 'Activar',
+            icon: Power,
+            disabled: rowBusy,
+            onClick: () => void handleToggleActive(discount),
+          },
+          {
+            id: 'delete',
+            label: 'Eliminar',
+            icon: Trash2,
+            variant: 'danger',
+            disabled: rowBusy,
+            onClick: () =>
+              setDiscountToDelete({ id: discount.id, name: discount.name }),
+          },
+        ];
+
+        return (
+          <div className="flex justify-end">
+            <ActionMenu
+              items={items}
+              loading={rowBusy}
+              ariaLabel={`Acciones de ${discount.name}`}
+            />
+          </div>
+        );
+      },
+    },
+  ];
+
+  const hasFilters = Boolean(search || activeFilter !== 'all');
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Descuentos"
+        description="Creá descuentos por porcentaje o monto fijo, definí su ámbito y controlá su vigencia."
+        actions={
+          <Button onClick={() => setEditor({ mode: 'create' })}>
+            <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+            Crear descuento
+          </Button>
+        }
+      />
+
+      {actionError && (
+        <Alert variant="error" title="No se pudo completar la acción">
+          {actionError}
+        </Alert>
       )}
 
-      {showCreate && (
-        <CreateDiscountModal
-          onClose={() => setShowCreate(false)}
-          onSubmit={(payload) =>
-            createDiscount.mutate(payload, {
-              onSuccess: () => setShowCreate(false),
-            })
-          }
-          isSubmitting={createDiscount.isPending}
+      <Card className="p-4">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto]">
+          <label className="relative">
+            <span className="sr-only">Buscar descuentos</span>
+            <Search
+              size={16}
+              strokeWidth={1.75}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
+              aria-hidden="true"
+            />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por nombre o ámbito"
+              className="pl-9"
+            />
+          </label>
+
+          <label>
+            <span className="sr-only">Filtrar por estado</span>
+            <Select
+              value={activeFilter}
+              onChange={(event) =>
+                setActiveFilter(event.target.value as 'all' | 'active' | 'inactive')
+              }
+            >
+              <option value="all">Todos los estados</option>
+              <option value="active">Solo activos</option>
+              <option value="inactive">Solo inactivos</option>
+            </Select>
+          </label>
+
+          {hasFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setActiveFilter('all');
+              }}
+            >
+              Limpiar filtros
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      <DataTable
+        ariaLabel="Listado de descuentos"
+        columns={columns}
+        data={filteredDiscounts}
+        getRowId={(discount) => discount.id}
+        isLoading={discountsQuery.isLoading}
+        isFetching={discountsQuery.isFetching}
+        error={
+          discountsQuery.isError
+            ? 'No se pudieron cargar los descuentos. Revisá la conexión e intentá nuevamente.'
+            : undefined
+        }
+        onRetry={() => void discountsQuery.refetch()}
+        emptyTitle={
+          hasFilters ? 'No hay descuentos para los filtros elegidos' : 'No hay descuentos configurados'
+        }
+        emptyDescription={
+          hasFilters
+            ? 'Probá ajustar el estado o la búsqueda.'
+            : 'Creá un descuento para aplicarlo en el carrito y checkout.'
+        }
+        initialPageSize={15}
+      />
+
+      {editor?.mode === 'create' && (
+        <DiscountEditorModal key="new-discount" onClose={() => setEditor(null)} />
+      )}
+      {editor?.mode === 'edit' && editingDiscount && (
+        <DiscountEditorModal
+          key={editingDiscount.id}
+          discount={editingDiscount}
+          onClose={() => setEditor(null)}
         />
       )}
 
       <ConfirmDialog
         open={Boolean(discountToDelete)}
         onClose={() => setDiscountToDelete(null)}
-        onConfirm={() => {
-          if (!discountToDelete) return;
-          deleteDiscount.mutate(discountToDelete.id, {
-            onSettled: () => setDiscountToDelete(null),
-          });
-        }}
+        onConfirm={() => void handleConfirmDelete()}
         title="Eliminar descuento"
         description={`Se eliminará el descuento ${discountToDelete?.name ?? ''}. Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar descuento"

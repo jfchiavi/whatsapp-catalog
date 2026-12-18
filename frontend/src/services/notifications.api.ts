@@ -13,18 +13,46 @@ export interface NotificationData {
   createdAt: string;
 }
 
-export const fetchNotifications = async (options: {
+export interface NotificationsMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  unread: number;
+}
+
+export interface NotificationsPage {
+  notifications: NotificationData[];
+  meta: NotificationsMeta;
+}
+
+export interface NotificationQuery {
   unreadOnly?: boolean;
+  type?: NotificationType;
   page?: number;
   pageSize?: number;
-} = {}): Promise<NotificationData[]> => {
+}
+
+export const fetchNotifications = async (
+  options: NotificationQuery = {}
+): Promise<NotificationsPage> => {
+  const page = options.page ?? 1;
+  const pageSize = options.pageSize ?? 20;
   const params = new URLSearchParams();
   if (options.unreadOnly) params.append('unreadOnly', 'true');
-  if (options.page) params.append('page', String(options.page));
-  if (options.pageSize) params.append('pageSize', String(options.pageSize));
+  if (options.type) params.append('type', options.type);
+  params.append('page', String(page));
+  params.append('pageSize', String(pageSize));
 
-  const { data } = await api.get(`/notifications?${params.toString()}`);
-  return data;
+  const response = await api.get(`/notifications?${params.toString()}`);
+  const withMeta = response as unknown as {
+    data: NotificationData[];
+    meta?: NotificationsMeta;
+  };
+
+  return {
+    notifications: withMeta.data ?? [],
+    meta: withMeta.meta ?? { page, pageSize, total: 0, unread: 0 },
+  };
 };
 
 export const markNotificationAsRead = async (id: string): Promise<NotificationData> => {

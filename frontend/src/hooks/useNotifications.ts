@@ -1,14 +1,30 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchNotifications,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  type NotificationType,
 } from '@/services/notifications.api';
 
-export const useNotifications = (options: { unreadOnly?: boolean; pageSize?: number } = {}) => {
+export const useNotifications = (
+  options: {
+    unreadOnly?: boolean;
+    type?: NotificationType;
+    page?: number;
+    pageSize?: number;
+  } = {}
+) => {
+  const query = {
+    page: options.page ?? 1,
+    pageSize: options.pageSize ?? 20,
+    ...(options.unreadOnly ? { unreadOnly: true } : {}),
+    ...(options.type ? { type: options.type } : {}),
+  };
+
   return useQuery({
-    queryKey: ['notifications', options.unreadOnly ?? false, options.pageSize ?? 50],
-    queryFn: () => fetchNotifications({ ...options, pageSize: options.pageSize ?? 50 }),
+    queryKey: ['notifications', query],
+    queryFn: () => fetchNotifications(query),
+    placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
 };

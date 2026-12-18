@@ -2,6 +2,15 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { roundMoney } from '@/lib/money';
+import { createNotification } from '@/modules/notifications/notifications.service';
+
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  pending: 'Pendiente',
+  contacted: 'Contactado',
+  confirmed: 'Confirmado',
+  completed: 'Completado',
+  cancelled: 'Cancelado',
+};
 
 export type OrderFilters = {
   branchId?: string;
@@ -117,7 +126,7 @@ export const updateOrderStatus = async (
     );
   }
 
-  return prisma.order.update({
+  const updated = await prisma.order.update({
     where: { id: orderId },
     data: { status },
     include: {
@@ -129,6 +138,17 @@ export const updateOrderStatus = async (
       branch: true,
     },
   });
+
+  await createNotification({
+    tenantId,
+    type: 'ORDER_UPDATED',
+    title: `Pedido #${orderId.slice(0, 8)} actualizado`,
+    message: `El pedido de ${order.customerName} pasó de ${
+      ORDER_STATUS_LABELS[order.status] ?? order.status
+    } a ${ORDER_STATUS_LABELS[status] ?? status}.`,
+  }).catch(() => undefined);
+
+  return updated;
 };
 
 export const confirmOrder = async (
@@ -137,7 +157,7 @@ export const confirmOrder = async (
   userId: string | null,
   branchId?: string | null
 ) => {
-  return prisma.$transaction(async (tx) => {
+  const sale = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: {
         id: orderId,
@@ -235,4 +255,13 @@ export const confirmOrder = async (
       },
     });
   });
+
+  await createNotification({
+    tenantId,
+    type: 'ORDER_UPDATED',
+    title: `Pedido #${orderId.slice(0, 8)} completado`,
+    message: `Se completó el pedido y se creó la venta #${sale.id.slice(0, 8)} con descuento de stock.`,
+  }).catch(() => undefined);
+
+  return sale;
 };

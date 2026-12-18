@@ -14,6 +14,16 @@ const MESSAGES: Record<string, string> = {
   FORBIDDEN: 'Tu rol no tiene permisos para realizar esta acción.',
   NOT_FOUND: 'No se encontró el recurso solicitado.',
   CONFLICT: 'Ya existe un registro con ese SKU.',
+  USER_EXISTS: 'Ya existe un usuario con ese email en este tenant.',
+  EMAIL_EXISTS: 'Ese email ya está siendo usado por otro usuario.',
+  BRANCH_REQUIRED_FOR_ROLE:
+    'Los vendedores y encargados de sucursal deben tener una sucursal activa asignada.',
+  ROLE_NOT_ASSIGNABLE: 'El rol Super admin está reservado para operadores de plataforma.',
+  INVALID_RANGE: 'La fecha de fin debe ser posterior a la fecha de inicio.',
+  INVALID_VALUE: 'El porcentaje no puede superar 100%.',
+  VARIANT_NOT_FOUND: 'La variante seleccionada no existe en este tenant.',
+  PRODUCT_NOT_FOUND: 'El producto seleccionado no existe en este tenant.',
+  SCOPE_MISMATCH: 'La variante seleccionada no pertenece al producto indicado.',
   PRODUCT_HAS_VARIANTS:
     'El producto tiene variantes y no se puede eliminar. Desactivalo para ocultarlo del catálogo.',
   PRODUCT_HAS_DISCOUNTS:

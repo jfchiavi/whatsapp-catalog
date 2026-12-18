@@ -4,17 +4,8 @@ import { authMiddleware } from '@/middlewares/auth.middleware';
 import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { auditMiddleware } from '@/middlewares/audit.middleware';
 import { getUserById, updateUser, deleteUser } from '@/modules/users/user.service';
+import { updateUserSchema } from '@/validators/user.schema';
 import { handleError } from '@/lib/errors';
-import { z } from 'zod';
-import { Role } from '@prisma/client';
-
-const updateUserSchema = z.object({
-  name: z.string().min(2).optional(),
-  email: z.email().optional(),
-  role: z.enum(Role).optional(),
-  branchId: z.string().uuid().nullable().optional(),
-  active: z.boolean().optional(),
-});
 
 export async function GET(
   req: NextRequest,

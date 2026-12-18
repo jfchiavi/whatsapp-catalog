@@ -46,14 +46,17 @@ export default function DashboardHome() {
   const { data: topProducts } = useProductsReport();
   const { data: branchComparison } = useBranchComparison();
   const { data: orders } = useOrders(tenantId, branchId);
-  const { data: notifications } = useNotifications({ pageSize: 50 });
+  const { data: notificationsPage } = useNotifications({
+    pageSize: 50,
+    type: 'LOW_STOCK',
+  });
   const { data: products } = useProducts();
 
   const total7 = (sales7 ?? []).reduce((sum, item) => sum + item.totalAmount, 0);
   const total30 = (sales30 ?? []).reduce((sum, item) => sum + item.totalAmount, 0);
   const pendingOrders = (orders ?? []).filter((order) => order.status === 'pending').length;
-  const lowStockAlerts = (notifications ?? []).filter(
-    (item) => item.type === 'LOW_STOCK' && !item.read
+  const lowStockAlerts = (notificationsPage?.notifications ?? []).filter(
+    (item) => !item.read
   );
   const activeProducts = (products ?? []).filter((product) => product.active).length;
 
