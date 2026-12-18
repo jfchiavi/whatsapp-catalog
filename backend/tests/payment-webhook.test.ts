@@ -24,6 +24,7 @@ describe('Payment webhook', () => {
   let orderPostId: string;
   let orderFactelecId: string;
   let orderFailId: string;
+  let orderRejectedId: string;
 
   const fetchMock = vi.fn();
 
@@ -90,6 +91,7 @@ describe('Payment webhook', () => {
     });
 
     await savePaymentConfig(tenantAId, { gateway: 'LIBELULA', appkey: `wh-${suffix}`, isActive: true });
+    await savePaymentConfig(tenantBId, { gateway: 'LIBELULA', appkey: `wh-b-${suffix}`, isActive: true });
     await saveBillingConfig(tenantAId, {
       provider: 'FACTELEC',
       isEnabled: true,
@@ -139,13 +141,28 @@ describe('Payment webhook', () => {
     orderPostId = await createOrder(tenantBId, branchBId, variantBId, `wh-post-${suffix}`);
     orderFactelecId = await createOrder(tenantAId, branchAId, variantAId, `wh-factelec-${suffix}`);
     orderFailId = await createOrder(tenantAId, branchAId, variantAId, `wh-fail-${suffix}`);
+    orderRejectedId = await createOrder(tenantBId, branchBId, variantBId, `wh-rejected-${suffix}`);
   });
 
   beforeEach(() => {
     fetchMock.mockReset();
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: { cuf: `CUF-${suffix}`, url: `https://factelec.test/${suffix}.pdf` } }),
+    fetchMock.mockImplementation(async (url: string | URL | Request) => {
+      if (String(url).includes('/rest/deuda/consultar_deudas/por_identificador')) {
+        return {
+          ok: true,
+          json: async () => ({
+            datos: {
+              pagado: true,
+              fecha_pago: '2026-01-01 10:00:00',
+              valor_total: 200,
+            },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ data: { cuf: `CUF-${suffix}`, url: `https://factelec.test/${suffix}.pdf` } }),
+      };
     });
   });
 
@@ -187,6 +204,29 @@ describe('Payment webhook', () => {
     expect(response.status).toBe(400);
     expect((await response.json()).error.code).toBe('ORDER_NOT_FOUND');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a Libélula notification when the gateway has not confirmed payment', async () => {
+    fetchMock.mockImplementation(async (url: string | URL | Request) => {
+      if (String(url).includes('/rest/deuda/consultar_deudas/por_identificador')) {
+        return {
+          ok: true,
+          json: async () => ({ datos: { pagado: false, fecha_pago: null, valor_total: 200 } }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    const response = await getWebhook(
+      'LIBELULA',
+      `transaction_id=wh-rejected-${suffix}`
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe('PAYMENT_NOT_APPROVED');
+
+    const order = await prisma.order.findUnique({ where: { id: orderRejectedId } });
+    expect(order?.gatewayStatus).toBe('initiated');
+    expect(order?.status).not.toBe('completed');
   });
 
   it('confirms the order, saves the native invoice and answers 200 OK', async () => {
@@ -280,8 +320,11 @@ describe('Payment webhook', () => {
 
     await outcome.billingTask;
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    const billingCalls = fetchMock.mock.calls.filter(
+      ([url]) => !String(url).includes('/rest/deuda/consultar_deudas/por_identificador')
+    );
+    expect(billingCalls).toHaveLength(1);
+    const [url, init] = billingCalls[0];
     expect(url).toBe('https://api.factelec-api.com/api/v1/facturas');
     expect(init.headers['x-api-token']).toBe(apiToken);
 
@@ -315,7 +358,15 @@ describe('Payment webhook', () => {
   });
 
   it('answers 200 OK even when billing fails and records a retry state', async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+    fetchMock.mockImplementation(async (url: string | URL | Request) => {
+      if (String(url).includes('/rest/deuda/consultar_deudas/por_identificador')) {
+        return {
+          ok: true,
+          json: async () => ({ datos: { pagado: true, fecha_pago: '2026-01-01 10:00:00', valor_total: 200 } }),
+        };
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    });
 
     const response = await getWebhook('LIBELULA', `transaction_id=wh-fail-${suffix}`);
     expect(response.status).toBe(200);

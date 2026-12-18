@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
+import { publicVariantSelect } from './public-variant.select';
 
 export const getCatalogProducts = async (tenantId: string) => {
   const tenant = await prisma.tenant.findUnique({
@@ -16,6 +17,7 @@ export const getCatalogProducts = async (tenantId: string) => {
     orderBy: { name: 'asc' },
     include: {
       variants: {
+        select: publicVariantSelect,
         orderBy: { createdAt: 'asc' },
       },
     },
@@ -26,7 +28,7 @@ export const getCatalogProductById = async (id: string, tenantId: string) => {
   const product = await prisma.product.findFirst({
     where: { id, tenantId, active: true },
     include: {
-      variants: true,
+      variants: { select: publicVariantSelect },
     },
   });
 

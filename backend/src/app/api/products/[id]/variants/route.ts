@@ -4,8 +4,30 @@ import { Prisma } from '@prisma/client';
 import { authMiddleware } from '@/middlewares/auth.middleware';
 import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { createVariantSchema } from '@/validators/variant.schema';
-import { createVariant } from '@/modules/variants/variant.service';
+import { createVariant, getVariantsByProduct } from '@/modules/variants/variant.service';
 import { handleError } from '@/lib/errors';
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = authMiddleware(req);
+  if (auth instanceof NextResponse) return auth;
+
+  const perm = permissionMiddleware(auth.role, 'products');
+  if (perm) return perm;
+
+  try {
+    const { id: productId } = await params;
+    const variants = await getVariantsByProduct(
+      productId,
+      requireTenantId(auth.tenantId)
+    );
+    return NextResponse.json({ success: true, data: variants });
+  } catch (error) {
+    return handleError(error);
+  }
+}
 
 export async function POST(
   req: NextRequest,

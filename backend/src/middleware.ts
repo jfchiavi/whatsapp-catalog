@@ -22,7 +22,7 @@ export function middleware(req: NextRequest) {
   // Preflight request
   if (req.method === 'OPTIONS') {
     const headers = new Headers({
-      'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
       'Access-Control-Allow-Headers':
         'Content-Type, Authorization, X-Tenant-ID',
       'Access-Control-Allow-Credentials': 'true',
@@ -46,7 +46,7 @@ export function middleware(req: NextRequest) {
 
   res.headers.set(
     'Access-Control-Allow-Methods',
-    'GET,POST,PUT,DELETE,OPTIONS'
+    'GET,POST,PUT,PATCH,DELETE,OPTIONS'
   );
   res.headers.set(
     'Access-Control-Allow-Headers',

@@ -11,8 +11,11 @@ export async function POST(req: Request) {
   try {
     const payload = verifyRefreshToken(refreshToken);
 
-    const tokenInDb = await prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
+    const tokenInDb = await prisma.refreshToken.findFirst({
+      where: {
+        token: refreshToken,
+        expiresAt: { gt: new Date() },
+      },
     });
 
     if (!tokenInDb) {
@@ -24,11 +27,12 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
+      include: { tenant: { select: { active: true } } },
     });
 
-    if (!user) {
+    if (!user || !user.active || (user.tenantId && !user.tenant?.active)) {
       return NextResponse.json(
-        { success: false, error: { code: 'USER_NOT_FOUND', message: 'User not found' } },
+        { success: false, error: { code: 'USER_INACTIVE', message: 'User or tenant is inactive' } },
         { status: 401 }
       );
     }
@@ -36,7 +40,7 @@ export async function POST(req: Request) {
     const newAccessToken = generateAccessToken({
       userId: user.id,
       role: user.role,
-      tenantId: user.tenantId ?? '',
+      tenantId: user.tenantId ?? null,
       branchId: user.branchId,
     });
 

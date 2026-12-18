@@ -31,9 +31,6 @@ export const resolveTenant = async (req: NextRequest): Promise<TenantContext | n
 export const resolveTenantContext = async (
   req: NextRequest
 ): Promise<TenantContext | null> => {
-  const headerTenant = await resolveTenant(req);
-  if (headerTenant) return headerTenant;
-
   const authHeader = req.headers.get('authorization');
   if (authHeader?.startsWith('Bearer ')) {
     try {
@@ -42,11 +39,11 @@ export const resolveTenantContext = async (
         return findActiveTenant(payload.tenantId);
       }
     } catch {
-      // Token inválido: no hay contexto de tenant utilizable.
+      // Token inválido: se continúa con el contexto público controlado.
     }
   }
 
-  return null;
+  return resolveTenant(req);
 };
 
 export const tenantMiddleware = async (

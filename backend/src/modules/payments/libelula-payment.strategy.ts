@@ -129,17 +129,26 @@ export class LibelulaPaymentStrategy implements IPaymentStrategy {
     };
   }
 
-  async processWebhook(params: WebhookParams): Promise<WebhookProcessResult> {
+  async processWebhook(
+    params: WebhookParams,
+    config: PaymentGatewayCredentials
+  ): Promise<WebhookProcessResult> {
     const transactionId = params.query.transaction_id;
+    const identifier = params.query.identificador_deuda;
 
-    if (!transactionId) {
+    if (!transactionId || !identifier) {
       return { processed: false, status: 'failed' };
+    }
+
+    const payment = await this.queryOrderPayment(config, identifier);
+    if (!payment.paid) {
+      return { processed: false, status: 'initiated' };
     }
 
     return {
       processed: true,
       status: 'paid',
-      orderId: params.query.identificador_deuda,
+      orderId: identifier,
       gatewayTransactionId: transactionId,
       invoiceId: params.query.invoice_id ?? null,
       invoiceUrl: params.query.invoice_url ?? null,

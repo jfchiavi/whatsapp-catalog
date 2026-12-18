@@ -54,7 +54,11 @@ export async function POST(req: Request) {
   const { email, password } = parsed.data;
 
   const user = await prisma.user.findFirst({
-    where: { email },
+    where: {
+      email,
+      active: true,
+      OR: [{ tenantId: null }, { tenant: { active: true } }],
+    },
     include: { tenant: { include: { country: true } } },
   });
 

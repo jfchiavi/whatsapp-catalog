@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isPlatformAdmin } from '@/lib/auth';
 import { authMiddleware } from '@/middlewares/auth.middleware';
 import { getTenantById, updateTenant, deactivateTenant } from '@/modules/platform/platform.service';
 import { logAction } from '@/modules/audit/audit.service';
@@ -32,8 +33,8 @@ export async function GET(
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  if (auth.role !== 'SUPER_ADMIN') {
-    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Super admin access required' } }, { status: 403 });
+  if (!isPlatformAdmin(auth)) {
+    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Platform admin access required' } }, { status: 403 });
   }
 
   try {
@@ -52,8 +53,8 @@ export async function PUT(
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  if (auth.role !== 'SUPER_ADMIN') {
-    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Super admin access required' } }, { status: 403 });
+  if (!isPlatformAdmin(auth)) {
+    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Platform admin access required' } }, { status: 403 });
   }
 
   try {
@@ -97,8 +98,8 @@ export async function DELETE(
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  if (auth.role !== 'SUPER_ADMIN') {
-    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Super admin access required' } }, { status: 403 });
+  if (!isPlatformAdmin(auth)) {
+    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Platform admin access required' } }, { status: 403 });
   }
 
   try {

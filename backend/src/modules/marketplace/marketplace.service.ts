@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { publicVariantSelect } from '@/modules/catalog/public-variant.select';
 import type {
   MarketplaceProductQuery,
   MarketplaceSort,
@@ -147,7 +148,7 @@ export async function listMarketplaceProducts(query: MarketplaceProductQuery) {
       },
     },
     include: {
-      variants: { orderBy: { price: 'asc' } },
+      variants: { select: publicVariantSelect, orderBy: { price: 'asc' } },
       tenant: { select: tenantSelect },
     },
   });

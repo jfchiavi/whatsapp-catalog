@@ -62,7 +62,7 @@ export async function POST(req: Request) {
         name: adminName,
         email: adminEmail,
         password: hashedPassword,
-        role: 'SUPER_ADMIN',
+        role: 'ADMIN',
         tenantId: tenant.id,
       },
       select: {

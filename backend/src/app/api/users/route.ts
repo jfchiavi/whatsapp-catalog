@@ -44,6 +44,13 @@ async function postHandler(req: NextRequest) {
       );
     }
 
+    if (parsed.data.role === 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { success: false, error: { code: 'ROLE_NOT_ASSIGNABLE', message: 'SUPER_ADMIN is reserved for platform operators' } },
+        { status: 403 }
+      );
+    }
+
     const user = await createUser({ ...parsed.data, tenantId: requireTenantId(auth.tenantId) });
     return NextResponse.json({ success: true, data: user }, { status: 201 });
   } catch (error) {

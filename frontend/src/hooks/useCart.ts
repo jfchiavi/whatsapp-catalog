@@ -177,6 +177,7 @@ export const useUpdateOrderStatus = () => {
       status: string;
     }) => updateOrderStatus(tenantId, orderId, status),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['order'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     },
   });
@@ -205,13 +206,12 @@ export const useConfirmOrder = () => {
     mutationFn: ({
       tenantId,
       orderId,
-      userId,
     }: {
       tenantId: string;
       orderId: string;
-      userId: string;
-    }) => confirmOrder(tenantId, orderId, userId),
+    }) => confirmOrder(tenantId, orderId),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['order'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['stock'] });
       queryClient.invalidateQueries({ queryKey: ['sales'] });

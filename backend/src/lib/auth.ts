@@ -43,6 +43,11 @@ export const verifyAccessToken = (token: string) => {
   };
 };
 
+export const isPlatformAdmin = (auth: {
+  role: Role;
+  tenantId?: string | null;
+}): boolean => auth.role === 'SUPER_ADMIN' && !auth.tenantId;
+
 export const verifyRefreshToken = (token: string) => {
   return jwt.verify(token, process.env.JWT_REFRESH_SECRET!) as {
     userId: string;

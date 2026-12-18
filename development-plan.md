@@ -1087,6 +1087,39 @@ Emitir comprobantes electrónicos de Argentina con el SDK `facturas` (ARCA/AFIP)
 
 ---
 
+## Backoffice Fase 0: hardening de seguridad y contratos
+
+### Objetivo
+
+Cerrar los bloqueantes detectados en `BACKOFFICE_AUDIT.md` antes de ampliar las pantallas del Backoffice.
+
+### Checks de implementación
+
+- [x] Pedidos administrativos (`GET /orders`, `GET /orders/:id`, `PATCH /status`, `POST /confirm`) exigen JWT y permiso `sales`.
+- [x] Alcance por sucursal aplicado a listado, detalle, cambio de estado y confirmación; el `userId` del cuerpo ya no determina el actor.
+- [x] `X-Tenant-ID` deja de sobrescribir el tenant de un JWT autenticado.
+- [x] `SUPER_ADMIN` queda reservado a operadores sin tenant para rutas de plataforma; onboarding crea `ADMIN` y los usuarios tenant no pueden crear/promocionar `SUPER_ADMIN`.
+- [x] Sucursales asignadas a usuarios se validan contra el tenant.
+- [x] Ventas dejan de exponer el hash de contraseña del usuario y respetan alcance de sucursal en detalle.
+- [x] Catálogo y marketplace público seleccionan solo campos públicos de variantes.
+- [x] Webhooks Libélula verifican el pago contra el gateway antes de confirmar; CUCU sin estrategia queda rechazado al no poder verificar.
+- [x] `PATCH` agregado a CORS.
+- [x] Login/refresh rechazan usuarios o tenants inactivos; refresh valida expiración y no emite `tenantId` vacío.
+- [x] Frontend corrige lectura del refresh, revoca refresh token al cerrar sesión y elimina logging de tokens.
+- [x] `GET /products/:id/variants` agregado para recuperar variantes por producto.
+- [x] Enlace de Configuración usa permiso `settings`; invalidación de detalle de pedido actualizada.
+- [x] Pruebas nuevas de acceso/roles, pedidos por sucursal, precedencia JWT y webhook no confirmado; suite backend completa (24 archivos, 213 pruebas), typecheck, build frontend y ESLint focalizado correctos.
+
+### Checks manuales pendientes
+
+- [ ] Probar con dos tenants que un JWT del tenant A no puede operar pedidos del tenant B aun enviando `X-Tenant-ID`.
+- [ ] Verificar en UI que un vendedor solo consulta pedidos de su sucursal y un admin de tenant ve todas.
+- [ ] Recargar una sesión vencida y confirmar refresh automático; cerrar sesión y confirmar que el refresh token queda revocado.
+- [ ] Revisar que el refresh/logout no expone tokens en consola.
+- [ ] Probar con sandbox Libélula que un webhook con pago no confirmado no marca el pedido como pagado.
+
+---
+
 ## Transversal: pruebas y compatibilidad multi-país
 
 - [x] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago, routing y facturación AR (199 pruebas backend).
@@ -1124,7 +1157,8 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Slice 15 completo (MercadoPago Checkout Pro: preferencia, link de pago sin QR, webhook firmado, confirmación idempotente y 6 tests; conciliación MercadoPago opcional pendiente y validación manual pendiente)
 - [x] Slice 16 completo (portada raíz por país y routing: marketplace filtrado por país, `PlatformHome`, rutas `/:countrySlug/:tenantSlug`, redirect de `/t/:slug`, validación de país 404, tenant del contexto validado y 10 tests; validación manual pendiente)
 - [x] Slice 17 completo (facturación AR fase 2 con el SDK `facturas`/ARCA: enum `ARCA`, `Variant.taxMetadata`, `ArcaBillingStrategy`, store Postgres con idempotencia por orden, config por país en API + UI, retry de facturación y 21 tests; validación manual en homologación pendiente). Alcance fase 1: facturas B/C a consumidor final; factura A con Padrón, notas de crédito/débito y Factura E quedan pendientes.
-- [ ] Próximo trabajo activo: sin slice nuevo en el plan — quedan el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Backoffice Fase 0 completo (hardening de auth/RBAC/tenant, pedidos por sucursal, redacción de ventas y variantes públicas, verificación de webhooks, CORS PATCH, refresh/logout y variantes GET; backend 213 pruebas, builds y ESLint focalizado OK; validación manual pendiente).
+- [ ] Próximo trabajo activo: Backoffice Fase A — fundaciones compartidas, DataTable, diálogos accesibles y navegación responsive; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
 - [x] Última actualización: Slice 17 completado — SDK `facturas` 0.28.1 (ESM, Node ≥ 22) integrado como `ArcaBillingStrategy` con credenciales AR cifradas por tenant, input fiscal validado con `preview()` real, importes en centavos, store `arca_store` en Postgres para idempotencia/tickets WSAA, mapeo de los 4 resultados de ARCA, `assertBillingAllowed` por país, UI de facturación en configuración, `taxMetadata` de variante con `vatRate` para RI, retry `POST /api/orders/:id/billing/retry` + botón en el detalle de pedido. Backend 199 tests, builds backend/frontend, `tsc`, ESLint focalizado y `migrate diff` OK.
 - [x] Última actualización anterior: relevamiento de LaPyme/facturas — proveedor, integración multitenant, requisitos por tenant AR y riesgos registrados en el plan.
 - [x] Última actualización de código (Slice 16): marketplace filtrado por `country` solo con tenants activos, `GET /api/countries` con conteos, `PlatformHome` y `Marketplace` por país, rutas `/:countrySlug`, `/:countrySlug/:tenantSlug`, `.../catalogo` y `.../product/:id`, redirect legacy `/t/:tenantSlug`, `TenantProvider` validando país en `/tenant/[slug]/config`, links de Header/tarjetas/secciones con país y flujo público resolviendo el tenant desde el contexto validado (JWT o `X-Tenant-ID`) en vez del body. Backend 177 tests, builds backend/frontend, `tsc` y ESLint focalizado OK.

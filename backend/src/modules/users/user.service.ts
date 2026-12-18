@@ -3,6 +3,17 @@ import { hashPassword } from '@/lib/auth';
 import { AppError } from '@/lib/errors';
 import { Role } from '@prisma/client';
 
+const assertBranchBelongsToTenant = async (branchId: string | null | undefined, tenantId: string) => {
+  if (!branchId) return;
+  const branch = await prisma.branch.findFirst({
+    where: { id: branchId, tenantId, active: true },
+    select: { id: true },
+  });
+  if (!branch) {
+    throw new AppError('Branch not found in this tenant', 400, 'BRANCH_NOT_FOUND');
+  }
+};
+
 export const createUser = async (data: {
   name: string;
   email: string;
@@ -18,6 +29,8 @@ export const createUser = async (data: {
   if (existing) {
     throw new AppError('User with this email already exists in this tenant', 409, 'USER_EXISTS');
   }
+
+  await assertBranchBelongsToTenant(data.branchId, data.tenantId);
 
   return prisma.user.create({
     data: {
@@ -118,6 +131,8 @@ export const updateUser = async (
       throw new AppError('Email already in use', 409, 'EMAIL_EXISTS');
     }
   }
+
+  await assertBranchBelongsToTenant(data.branchId, tenantId);
 
   return prisma.user.update({
     where: { id },

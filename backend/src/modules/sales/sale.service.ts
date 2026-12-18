@@ -13,7 +13,7 @@ export async function getSales(tenantId: string, branchId?: string) {
     },
     include: {
       branch: true,
-      user: true,
+      user: { select: { id: true, name: true, email: true, role: true } },
       items: {
         include: {
           variant: {

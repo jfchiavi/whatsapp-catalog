@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireTenantId } from '@/lib/auth';
 import { submitCartSchema } from '@/validators/cart.schema';
 import { submitCart } from '@/modules/cart/cart.service';
+import { getOrders } from '@/modules/orders/order.service';
 import { handleError } from '@/lib/errors';
-import { prisma } from '@/lib/prisma';
+import { authMiddleware } from '@/middlewares/auth.middleware';
+import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { resolveTenantContext } from '@/middlewares/tenant.middleware';
 
 export async function POST(req: NextRequest) {
@@ -48,34 +51,17 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  const auth = authMiddleware(req);
+  if (auth instanceof NextResponse) return auth;
+
+  const perm = permissionMiddleware(auth.role, 'sales');
+  if (perm) return perm;
+
   try {
     const { searchParams } = new URL(req.url);
-    const branchId = searchParams.get('branchId') || undefined;
-
-    const tenant = await resolveTenantContext(req);
-    if (!tenant) {
-      return NextResponse.json(
-        { success: false, error: { code: 'TENANT_REQUIRED', message: 'Tenant ID required' } },
-        { status: 401 }
-      );
-    }
-
-    const orders = await prisma.order.findMany({
-      where: {
-        tenantId: tenant.tenantId,
-        ...(branchId ? { branchId } : {}),
-      },
-      include: {
-        items: {
-          include: {
-            variant: { include: { product: true } },
-          },
-        },
-        branch: true,
-        customer: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const requestedBranchId = searchParams.get('branchId') || undefined;
+    const branchId = auth.branchId ?? requestedBranchId;
+    const orders = await getOrders(requireTenantId(auth.tenantId), branchId);
 
     return NextResponse.json({ success: true, data: orders });
   } catch (error) {

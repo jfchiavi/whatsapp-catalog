@@ -211,12 +211,11 @@ export const retryOrderBilling = async (
 
 export const confirmOrder = async (
   tenantId: string,
-  orderId: string,
-  userId: string
+  orderId: string
 ) => {
   const { data } = await api.post(
     `/orders/${orderId}/confirm`,
-    { userId },
+    {},
     { headers: tenantHeader(tenantId) }
   );
   return data;

@@ -23,9 +23,17 @@ export const getOrders = async (tenantId: string, branchId?: string) => {
   });
 };
 
-export const getOrderById = async (tenantId: string, orderId: string) => {
+export const getOrderById = async (
+  tenantId: string,
+  orderId: string,
+  branchId?: string | null
+) => {
   return prisma.order.findFirst({
-    where: { id: orderId, tenantId },
+    where: {
+      id: orderId,
+      tenantId,
+      ...(branchId ? { branchId } : {}),
+    },
     include: {
       items: {
         include: {
@@ -41,10 +49,15 @@ export const getOrderById = async (tenantId: string, orderId: string) => {
 export const updateOrderStatus = async (
   tenantId: string,
   orderId: string,
-  status: string
+  status: string,
+  branchId?: string | null
 ) => {
   const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
+    where: {
+      id: orderId,
+      tenantId,
+      ...(branchId ? { branchId } : {}),
+    },
   });
 
   if (!order) {
@@ -54,7 +67,7 @@ export const updateOrderStatus = async (
   const validTransitions: Record<string, string[]> = {
     pending: ['contacted', 'cancelled'],
     contacted: ['confirmed', 'cancelled'],
-    confirmed: ['completed', 'cancelled'],
+    confirmed: ['cancelled'],
     completed: [],
     cancelled: [],
   };
@@ -84,10 +97,15 @@ export const updateOrderStatus = async (
 export const confirmOrder = async (
   tenantId: string,
   orderId: string,
-  userId: string | null
+  userId: string | null,
+  branchId?: string | null
 ) => {
   const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
+    where: {
+      id: orderId,
+      tenantId,
+      ...(branchId ? { branchId } : {}),
+    },
     include: {
       items: true,
     },

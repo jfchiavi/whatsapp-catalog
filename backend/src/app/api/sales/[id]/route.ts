@@ -19,7 +19,11 @@ export async function GET(
     const { id } = await params;
 
     const sale = await prisma.sale.findFirst({
-      where: { id, tenantId: requireTenantId(auth.tenantId) },
+      where: {
+        id,
+        tenantId: requireTenantId(auth.tenantId),
+        ...(auth.branchId ? { branchId: auth.branchId } : {}),
+      },
       include: {
         items: {
           include: {
@@ -31,7 +35,7 @@ export async function GET(
           },
         },
         branch: true,
-        user: true,
+        user: { select: { id: true, name: true, email: true, role: true } },
       },
     });
 

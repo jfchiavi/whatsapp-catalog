@@ -19,3 +19,7 @@ export const loginRequest = async (payload: {
     userResponse: result.user ?? result.userResponse,
   };
 };
+
+export const logoutRequest = async (refreshToken: string): Promise<void> => {
+  await api.post('/auth/logout', { refreshToken });
+};

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isPlatformAdmin } from '@/lib/auth';
 import { authMiddleware } from '@/middlewares/auth.middleware';
-import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { getAllTenants, createTenant } from '@/modules/platform/platform.service';
 import { handleError } from '@/lib/errors';
 import { z } from 'zod';
@@ -29,8 +29,8 @@ export async function GET(req: NextRequest) {
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  if (auth.role !== 'SUPER_ADMIN') {
-    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Super admin access required' } }, { status: 403 });
+  if (!isPlatformAdmin(auth)) {
+    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Platform admin access required' } }, { status: 403 });
   }
 
   try {
@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
   const auth = authMiddleware(req);
   if (auth instanceof NextResponse) return auth;
 
-  if (auth.role !== 'SUPER_ADMIN') {
-    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Super admin access required' } }, { status: 403 });
+  if (!isPlatformAdmin(auth)) {
+    return NextResponse.json({ success: false, error: { code: 'FORBIDDEN', message: 'Platform admin access required' } }, { status: 403 });
   }
 
   try {

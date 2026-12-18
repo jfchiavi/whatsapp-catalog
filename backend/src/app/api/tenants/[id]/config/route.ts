@@ -1,4 +1,4 @@
-import { requireTenantId } from '@/lib/auth';
+import { isPlatformAdmin, requireTenantId } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authMiddleware } from '@/middlewares/auth.middleware';
@@ -43,7 +43,7 @@ export async function GET(
   try {
     const { id } = await params;
 
-    if (auth.role !== 'SUPER_ADMIN' && requireTenantId(auth.tenantId) !== id) {
+    if (!isPlatformAdmin(auth) && requireTenantId(auth.tenantId) !== id) {
       return NextResponse.json(
         { success: false, error: { code: 'FORBIDDEN', message: 'Cannot access other tenant config' } },
         { status: 403 }
@@ -89,7 +89,7 @@ export async function PUT(
   try {
     const { id } = await params;
 
-    if (auth.role !== 'SUPER_ADMIN' && requireTenantId(auth.tenantId) !== id) {
+    if (!isPlatformAdmin(auth) && requireTenantId(auth.tenantId) !== id) {
       return NextResponse.json(
         { success: false, error: { code: 'FORBIDDEN', message: 'Cannot modify other tenant config' } },
         { status: 403 }
@@ -106,7 +106,7 @@ export async function PUT(
       );
     }
 
-    if (parsed.data.countryCode && auth.role !== 'SUPER_ADMIN') {
+    if (parsed.data.countryCode && !isPlatformAdmin(auth)) {
       return NextResponse.json(
         { success: false, error: { code: 'FORBIDDEN', message: 'Only platform admins can change the country' } },
         { status: 403 }

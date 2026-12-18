@@ -97,7 +97,11 @@ api.interceptors.response.use(
         { refreshToken }
       );
 
-      const newAccessToken = data.accessToken;
+      const newAccessToken = data?.data?.accessToken ?? data?.accessToken;
+
+      if (!newAccessToken) {
+        throw new Error('No access token in refresh response');
+      }
 
       // 🔑 Actualizar store
       useAuthStore.getState().login(

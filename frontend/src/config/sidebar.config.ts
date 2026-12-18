@@ -123,7 +123,7 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     label: 'Configuración',
     path: '/dashboard/settings',
     icon: Settings,
-    permission: 'tenants',
+    permission: 'settings',
   },
   {
     label: 'Portada de tienda',

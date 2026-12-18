@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { prisma } from '../src/lib/prisma';
+import { generateAccessToken } from '../src/lib/auth';
 import { POST as createCartPOST } from '../src/app/api/carts/route';
 import { GET as getCartGET } from '../src/app/api/carts/[id]/route';
 
@@ -53,6 +54,29 @@ describe('Public tenant context', () => {
     const body = await response.json();
     expect(body.data.tenantId).toBe(tenantBId);
     expect(body.data.tenantId).not.toBe(tenantAId);
+  });
+
+  it('prefers the authenticated JWT tenant over the X-Tenant-ID header', async () => {
+    const token = generateAccessToken({
+      userId: 'ctx-user',
+      role: 'SELLER',
+      tenantId: tenantAId,
+      branchId: null,
+    });
+    const response = await createCartPOST(
+      new NextRequest('http://localhost/api/carts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'X-Tenant-ID': tenantBId,
+        },
+        body: JSON.stringify({ sessionId: `ctx-jwt-${suffix}` }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.tenantId).toBe(tenantAId);
   });
 
   it('does not expose a cart of another tenant', async () => {

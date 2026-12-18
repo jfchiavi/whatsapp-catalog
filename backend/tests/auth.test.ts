@@ -112,7 +112,7 @@ describe('Tenant registration', () => {
       expect.objectContaining({
         name: 'Test Admin',
         email: uniqueEmail,
-        role: 'SUPER_ADMIN',
+        role: 'ADMIN',
       })
     );
     expect(data.data.admin.tenantId).toBe(data.data.tenant.id);

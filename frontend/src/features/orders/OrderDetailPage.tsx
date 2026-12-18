@@ -271,7 +271,6 @@ export default function OrderDetailPage() {
                 confirmOrderMutation.mutate({
                   tenantId,
                   orderId: order.id,
-                  userId: user.id,
                 })
               }
               className="px-4 py-2 bg-purple-100 text-purple-700 rounded hover:bg-purple-200"

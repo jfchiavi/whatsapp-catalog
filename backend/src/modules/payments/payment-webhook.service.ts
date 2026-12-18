@@ -6,6 +6,7 @@ import { confirmOrder } from '@/modules/orders/order.service';
 import { BillingContext, PaymentContext } from './payment-context';
 import { registerBuiltinStrategies } from './builtin-strategies';
 import { toOrderContext, type WebhookOrder } from './order-context';
+import type { WebhookProcessResult } from './payment-types';
 
 export type WebhookQuery = Record<string, string | undefined>;
 
@@ -298,6 +299,34 @@ export const handlePaymentWebhook = async (
       alreadyPaid: true,
       billingTask: noopBillingTask,
     };
+  }
+
+  registerBuiltinStrategies();
+
+  let verification: WebhookProcessResult;
+  try {
+    verification = await PaymentContext.processWebhook(order.tenantId, gateway, {
+      query: {
+        ...query,
+        transaction_id: transactionId,
+        identificador_deuda: order.id,
+      },
+      headers: request.headers,
+      body: request.body,
+    });
+  } catch (error) {
+    if (error instanceof AppError) {
+      return reject(
+        error.statusCode >= 500 ? 502 : error.statusCode,
+        error.code,
+        error.message
+      );
+    }
+    return reject(502, 'PAYMENT_VERIFICATION_FAILED', 'Could not verify payment with gateway');
+  }
+
+  if (!verification.processed || verification.status !== 'paid') {
+    return reject(400, 'PAYMENT_NOT_APPROVED', 'The gateway has not confirmed this payment');
   }
 
   const invoiceId = query.invoice_id ?? getBodyValue(request, 'invoice_id', 'invoiceId') ?? null;
