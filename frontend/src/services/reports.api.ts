@@ -1,4 +1,4 @@
-import {api} from './api';
+import { api } from './api';
 import { mockData } from '@/mocks/data';
 
 import type {
@@ -8,84 +8,87 @@ import type {
   BranchComparisonItem,
 } from '@/types/reports';
 
-/**
- * Reporte de ventas por período
- */
+const dateParams = (from: Date, to: Date) => ({
+  from: from.toISOString(),
+  to: to.toISOString(),
+});
+
 export const fetchSalesReport = async (
   from: Date,
   to: Date
 ): Promise<SalesReportItem[]> => {
   if (import.meta.env.VITE_USE_MOCKS === 'true') {
-    // mock simple
     return [
-      { date: '2026-01-01' , totalSales: 3, totalAmount: 300 },
+      { date: '2026-01-01', totalSales: 3, totalAmount: 300 },
       { date: '2026-01-31', totalSales: 5, totalAmount: 650 },
     ];
   }
 
   const { data } = await api.get('/reports/sales', {
-    params: { from, to },
+    params: dateParams(from, to),
   });
-
   return data;
 };
 
-/**
- * Productos más vendidos
- */
-export const fetchProductsReport = async (): Promise<ProductReportItem[]> => {
+export const fetchProductsReport = async (
+  from: Date,
+  to: Date
+): Promise<ProductReportItem[]> => {
   if (import.meta.env.VITE_USE_MOCKS === 'true') {
-    return mockData.products.map(p => ({
-      productId: p.id,
-      name: p.name,
+    return mockData.products.map((product) => ({
+      productId: product.id,
+      name: product.name,
       quantitySold: 10,
-      totalRevenue: 10 * p.price,
+      totalRevenue: 10 * product.price,
     }));
   }
 
-  const { data } = await api.get('/reports/products');
-  console.log('Product Report Data:', data);
+  const { data } = await api.get('/reports/products', {
+    params: dateParams(from, to),
+  });
   return data;
 };
 
-/**
- * Valorización de inventario
- */
-export const fetchInventoryReport = async (): Promise<InventoryReportItem[]> => {
+export const fetchInventoryReport = async (
+  from: Date,
+  to: Date
+): Promise<InventoryReportItem[]> => {
   if (import.meta.env.VITE_USE_MOCKS === 'true') {
-    return mockData.products.map(p => {
-      const totalStock = Object.values(p.stock).reduce(
-        (acc, qty) => acc + qty,
+    return mockData.products.map((product) => {
+      const totalStock = Object.values(product.stock).reduce(
+        (sum, quantity) => sum + quantity,
         0
       );
-
       return {
-        productId: p.id,
-        name: p.name,
+        productId: product.id,
+        name: product.name,
         totalStock,
-        inventoryValue: totalStock * p.cost,
+        inventoryValue: totalStock * product.cost,
       };
     });
   }
 
-  const { data } = await api.get('/reports/inventory');
+  const { data } = await api.get('/reports/inventory', {
+    params: dateParams(from, to),
+  });
   return data;
 };
 
-/**
- * Comparativa por sucursal
- */
-export const fetchBranchComparison =
-  async (): Promise<BranchComparisonItem[]> => {
-    if (import.meta.env.VITE_USE_MOCKS === 'true') {
-      return mockData.branches.map(b => ({
-        branchId: b.id,
-        branchName: b.name,
-        totalSales: 12,
-        totalAmount: 1200,
-      }));
-    }
+export const fetchBranchComparison = async (
+  from: Date,
+  to: Date
+): Promise<BranchComparisonItem[]> => {
+  if (import.meta.env.VITE_USE_MOCKS === 'true') {
+    return mockData.branches.map((branch) => ({
+      branchId: branch.id,
+      branchName: branch.name,
+      totalSales: 12,
+      totalAmount: 1200,
+    }));
+  }
 
-    const { data } = await api.get('/reports/branches');
-    return data;
-  };
+  const { data } = await api.get('/reports/branches', {
+    params: dateParams(from, to),
+  });
+  return data;
+};

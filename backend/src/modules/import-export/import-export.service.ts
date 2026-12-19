@@ -104,19 +104,78 @@ const headerIndex = (headers: string[], name: string) => {
 
 const valueAt = (row: string[], index: number | null) => (index === null ? undefined : row[index]?.trim());
 
+export type ImportRowError = { row: number; message: string };
+
 export type ImportSummary = {
   created: number;
   updated: number;
-  errors: { row: number; message: string }[];
+  errors: ImportRowError[];
 };
 
-export const importProducts = async (tenantId: string, csv: string): Promise<ImportSummary> => {
-  const rows = parseCSV(csv);
-  if (rows.length < 2) {
+export type ProductImportPreviewRow = {
+  row: number;
+  status: 'create' | 'update';
+  name: string;
+  sku: string;
+  price: number;
+  cost: number;
+  currentName?: string;
+  currentPrice?: number;
+  currentCost?: number;
+};
+
+export type StockImportPreviewRow = {
+  row: number;
+  sku: string;
+  branchId: string;
+  branchName: string;
+  delta: number;
+  currentStock: number;
+  resultingStock: number;
+};
+
+export type ProductsImportPreview = {
+  kind: 'products';
+  rows: ProductImportPreviewRow[];
+  errors: ImportRowError[];
+  summary: { total: number; create: number; update: number; errors: number };
+};
+
+export type StockImportPreview = {
+  kind: 'stock';
+  rows: StockImportPreviewRow[];
+  errors: ImportRowError[];
+  summary: {
+    total: number;
+    valid: number;
+    errors: number;
+    netDelta: number;
+    positiveDelta: number;
+    negativeDelta: number;
+  };
+};
+
+export type ImportPreview = ProductsImportPreview | StockImportPreview;
+
+type ParsedProductRow = {
+  row: number;
+  name: string;
+  sku: string;
+  price: number;
+  cost: number;
+  attributes: Record<string, string>;
+  imageUrl: string | null;
+  batch: string | null;
+  expirationDate: Date | null;
+};
+
+const parseProductImportRows = (csv: string) => {
+  const table = parseCSV(csv);
+  if (table.length < 2) {
     throw new AppError('CSV must include a header row and at least one data row', 400, 'EMPTY_CSV');
   }
 
-  const headers = rows[0].map((header) => header.trim().toLowerCase());
+  const headers = table[0].map((header) => header.trim().toLowerCase());
   const idx = {
     name: headerIndex(headers, 'name'),
     sku: headerIndex(headers, 'sku'),
@@ -132,10 +191,12 @@ export const importProducts = async (tenantId: string, csv: string): Promise<Imp
     throw new AppError('CSV must include name, sku, price and cost columns', 400, 'INVALID_HEADER');
   }
 
-  const summary: ImportSummary = { created: 0, updated: 0, errors: [] };
+  const parsedRows: ParsedProductRow[] = [];
+  const errors: ImportRowError[] = [];
+  const seenSkus = new Map<string, number>();
 
-  for (let i = 1; i < rows.length; i += 1) {
-    const row = rows[i];
+  for (let i = 1; i < table.length; i += 1) {
+    const row = table[i];
     const rowNumber = i + 1;
 
     try {
@@ -151,6 +212,17 @@ export const importProducts = async (tenantId: string, csv: string): Promise<Imp
         throw new AppError('price and cost must be non-negative numbers', 400, 'INVALID_ROW');
       }
 
+      const normalizedSku = sku.toLowerCase();
+      const duplicateRow = seenSkus.get(normalizedSku);
+      if (duplicateRow) {
+        throw new AppError(
+          `Duplicate SKU in file (first seen at row ${duplicateRow})`,
+          400,
+          'DUPLICATE_SKU'
+        );
+      }
+      seenSkus.set(normalizedSku, rowNumber);
+
       const attributes = parseAttributes(valueAt(row, idx.attributes));
       const imageUrl = valueAt(row, idx.imageUrl) || null;
       const batch = valueAt(row, idx.batch) || null;
@@ -160,82 +232,175 @@ export const importProducts = async (tenantId: string, csv: string): Promise<Imp
         throw new AppError('expirationDate must be a valid date', 400, 'INVALID_ROW');
       }
 
+      parsedRows.push({
+        row: rowNumber,
+        name,
+        sku,
+        price,
+        cost,
+        attributes,
+        imageUrl,
+        batch,
+        expirationDate,
+      });
+    } catch (error) {
+      errors.push({
+        row: rowNumber,
+        message: error instanceof AppError ? error.message : 'Row could not be parsed',
+      });
+    }
+  }
+
+  return { parsedRows, errors, total: table.length - 1 };
+};
+
+const buildProductImportPlan = async (tenantId: string, csv: string) => {
+  const { parsedRows, errors, total } = parseProductImportRows(csv);
+  const rows: ProductImportPreviewRow[] = [];
+
+  for (const row of parsedRows) {
+    try {
       const existingVariant = await prisma.variant.findFirst({
-        where: { tenantId, sku },
+        where: { tenantId, sku: row.sku },
+        include: { product: true },
+      });
+
+      rows.push({
+        row: row.row,
+        status: existingVariant ? 'update' : 'create',
+        name: row.name,
+        sku: row.sku,
+        price: row.price,
+        cost: row.cost,
+        ...(existingVariant
+          ? {
+              currentName: existingVariant.product.name,
+              currentPrice: existingVariant.price,
+              currentCost: existingVariant.cost,
+            }
+          : {}),
+      });
+    } catch (error) {
+      errors.push({
+        row: row.row,
+        message: error instanceof Error ? error.message : 'Row could not be inspected',
+      });
+    }
+  }
+
+  errors.sort((a, b) => a.row - b.row);
+  return { rows, errors, total, parsedRows };
+};
+
+export const previewProductsImport = async (
+  tenantId: string,
+  csv: string
+): Promise<ProductsImportPreview> => {
+  const plan = await buildProductImportPlan(tenantId, csv);
+  return {
+    kind: 'products',
+    rows: plan.rows,
+    errors: plan.errors,
+    summary: {
+      total: plan.total,
+      create: plan.rows.filter((row) => row.status === 'create').length,
+      update: plan.rows.filter((row) => row.status === 'update').length,
+      errors: plan.errors.length,
+    },
+  };
+};
+
+export const importProducts = async (tenantId: string, csv: string): Promise<ImportSummary> => {
+  const plan = await buildProductImportPlan(tenantId, csv);
+  const summary: ImportSummary = {
+    created: 0,
+    updated: 0,
+    errors: [...plan.errors],
+  };
+
+  for (const row of plan.parsedRows) {
+    try {
+      const existingVariant = await prisma.variant.findFirst({
+        where: { tenantId, sku: row.sku },
         include: { product: true },
       });
 
       if (existingVariant) {
-        await prisma.variant.update({
-          where: { id: existingVariant.id },
-          data: { price, cost, attributes },
-        });
-        await prisma.product.update({
-          where: { id: existingVariant.productId },
-          data: {
-            name,
-            ...(imageUrl ? { imageUrl } : {}),
-            ...(batch ? { batch } : {}),
-            ...(expirationDate ? { expirationDate } : {}),
-          },
+        await prisma.$transaction(async (tx) => {
+          await tx.variant.update({
+            where: { id: existingVariant.id },
+            data: { price: row.price, cost: row.cost, attributes: row.attributes },
+          });
+          await tx.product.update({
+            where: { id: existingVariant.productId },
+            data: {
+              name: row.name,
+              ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
+              ...(row.batch ? { batch: row.batch } : {}),
+              ...(row.expirationDate ? { expirationDate: row.expirationDate } : {}),
+            },
+          });
         });
         summary.updated += 1;
         continue;
       }
 
-      const product = await prisma.product.findFirst({
-        where: { tenantId, name },
+      await prisma.$transaction(async (tx) => {
+        let product = await tx.product.findFirst({
+          where: { tenantId, name: row.name },
+        });
+        if (!product) {
+          product = await tx.product.create({
+            data: {
+              tenantId,
+              name: row.name,
+              imageUrl: row.imageUrl,
+              batch: row.batch,
+              expirationDate: row.expirationDate,
+              active: true,
+              baseAttributes: row.attributes,
+            },
+          });
+        }
+        await tx.variant.create({
+          data: {
+            tenantId,
+            productId: product.id,
+            sku: row.sku,
+            price: row.price,
+            cost: row.cost,
+            attributes: row.attributes,
+          },
+        });
       });
-
-      const productId = product
-        ? product.id
-        : (
-            await prisma.product.create({
-              data: {
-                tenantId,
-                name,
-                imageUrl,
-                batch,
-                expirationDate,
-                baseAttributes: attributes,
-              },
-            })
-          ).id;
-
-      await prisma.variant.create({
-        data: {
-          tenantId,
-          productId,
-          sku,
-          price,
-          cost,
-          attributes,
-        },
-      });
-
       summary.created += 1;
     } catch (error) {
       summary.errors.push({
-        row: rowNumber,
+        row: row.row,
         message: error instanceof AppError ? error.message : 'Row could not be imported',
       });
     }
   }
 
+  summary.errors.sort((a, b) => a.row - b.row);
   return summary;
 };
 
-export const importStock = async (
-  tenantId: string,
-  csv: string,
-  userId?: string
-): Promise<ImportSummary> => {
-  const rows = parseCSV(csv);
-  if (rows.length < 2) {
+type StockApplyRow = {
+  row: number;
+  sku: string;
+  variantId: string;
+  branchId: string;
+  delta: number;
+};
+
+const buildStockImportPlan = async (tenantId: string, csv: string) => {
+  const table = parseCSV(csv);
+  if (table.length < 2) {
     throw new AppError('CSV must include a header row and at least one data row', 400, 'EMPTY_CSV');
   }
 
-  const headers = rows[0].map((header) => header.trim().toLowerCase());
+  const headers = table[0].map((header) => header.trim().toLowerCase());
   const idx = {
     sku: headerIndex(headers, 'sku'),
     branchId: headerIndex(headers, 'branchid'),
@@ -246,42 +411,180 @@ export const importStock = async (
     throw new AppError('CSV must include sku, branchId and quantity columns', 400, 'INVALID_HEADER');
   }
 
-  const summary: ImportSummary = { created: 0, updated: 0, errors: [] };
+  const rows: StockImportPreviewRow[] = [];
+  const applyRows: StockApplyRow[] = [];
+  const errors: ImportRowError[] = [];
+  const seenRows = new Map<string, number>();
 
-  for (let i = 1; i < rows.length; i += 1) {
-    const row = rows[i];
+  for (let i = 1; i < table.length; i += 1) {
+    const row = table[i];
     const rowNumber = i + 1;
 
     try {
       const sku = valueAt(row, idx.sku);
       const branchId = valueAt(row, idx.branchId);
-      const quantity = Number(valueAt(row, idx.quantity));
+      const delta = Number(valueAt(row, idx.quantity));
 
       if (!sku || !branchId) {
         throw new AppError('sku and branchId are required', 400, 'INVALID_ROW');
       }
-      if (!Number.isInteger(quantity)) {
+      if (!Number.isInteger(delta)) {
         throw new AppError('quantity must be an integer delta', 400, 'INVALID_ROW');
       }
 
-      const variant = await prisma.variant.findFirst({ where: { tenantId, sku } });
+      const duplicateKey = `${sku.toLowerCase()}\u0000${branchId}`;
+      const duplicateRow = seenRows.get(duplicateKey);
+      if (duplicateRow) {
+        throw new AppError(
+          `Duplicate stock row for ${sku} and branch ${branchId} (first seen at row ${duplicateRow})`,
+          400,
+          'DUPLICATE_STOCK_ROW'
+        );
+      }
+      seenRows.set(duplicateKey, rowNumber);
+
+      const variant = await prisma.variant.findFirst({
+        where: { tenantId, sku },
+        select: { id: true },
+      });
       if (!variant) {
         throw new AppError(`Variant with sku ${sku} not found`, 404, 'NOT_FOUND');
       }
 
-      await adjustStock(variant.id, branchId, quantity, tenantId, userId);
+      const branch = await prisma.branch.findFirst({
+        where: { id: branchId, tenantId, active: true },
+        select: { id: true, name: true },
+      });
+      if (!branch) {
+        throw new AppError(`Branch with id ${branchId} not found`, 404, 'NOT_FOUND');
+      }
+
+      const currentStock =
+        (
+          await prisma.stock.findUnique({
+            where: {
+              tenantId_variantId_branchId: {
+                tenantId,
+                variantId: variant.id,
+                branchId,
+              },
+            },
+            select: { quantity: true },
+          })
+        )?.quantity ?? 0;
+      const resultingStock = currentStock + delta;
+
+      if (resultingStock < 0) {
+        throw new AppError(
+          `Resulting stock cannot be negative (current ${currentStock}, delta ${delta})`,
+          400,
+          'INSUFFICIENT_STOCK'
+        );
+      }
+
+      rows.push({
+        row: rowNumber,
+        sku,
+        branchId,
+        branchName: branch.name,
+        delta,
+        currentStock,
+        resultingStock,
+      });
+      applyRows.push({ row: rowNumber, sku, variantId: variant.id, branchId, delta });
+    } catch (error) {
+      errors.push({
+        row: rowNumber,
+        message: error instanceof AppError ? error.message : 'Row could not be parsed',
+      });
+    }
+  }
+
+  return { rows, applyRows, errors, total: table.length - 1 };
+};
+
+export const previewStockImport = async (
+  tenantId: string,
+  csv: string
+): Promise<StockImportPreview> => {
+  const plan = await buildStockImportPlan(tenantId, csv);
+  const netDelta = plan.rows.reduce((sum, row) => sum + row.delta, 0);
+  const positiveDelta = plan.rows.reduce(
+    (sum, row) => sum + (row.delta > 0 ? row.delta : 0),
+    0
+  );
+  const negativeDelta = plan.rows.reduce(
+    (sum, row) => sum + (row.delta < 0 ? row.delta : 0),
+    0
+  );
+
+  return {
+    kind: 'stock',
+    rows: plan.rows,
+    errors: plan.errors,
+    summary: {
+      total: plan.total,
+      valid: plan.rows.length,
+      errors: plan.errors.length,
+      netDelta,
+      positiveDelta,
+      negativeDelta,
+    },
+  };
+};
+
+export const importStock = async (
+  tenantId: string,
+  csv: string,
+  userId?: string
+): Promise<ImportSummary> => {
+  const plan = await buildStockImportPlan(tenantId, csv);
+  const summary: ImportSummary = {
+    created: 0,
+    updated: 0,
+    errors: [...plan.errors],
+  };
+
+  for (const row of plan.applyRows) {
+    try {
+      await adjustStock(row.variantId, row.branchId, row.delta, tenantId, userId);
       summary.updated += 1;
     } catch (error) {
       summary.errors.push({
-        row: rowNumber,
+        row: row.row,
         message: error instanceof AppError ? error.message : 'Row could not be imported',
       });
     }
   }
 
   await checkLowStock(tenantId);
-
+  summary.errors.sort((a, b) => a.row - b.row);
   return summary;
+};
+
+export const getImportTemplate = (kind: 'products' | 'stock') => {
+  if (kind === 'products') {
+    return toCSV(
+      ['name', 'sku', 'price', 'cost', 'attributes', 'imageUrl', 'batch', 'expirationDate'],
+      [
+        [
+          'Producto de ejemplo',
+          'SKU-EJEMPLO',
+          100,
+          40,
+          'categoria=Ejemplo;material=Algodon',
+          '',
+          '',
+          '',
+        ],
+      ]
+    );
+  }
+
+  return toCSV(
+    ['sku', 'branchId', 'quantity'],
+    [['SKU-EJEMPLO', 'ID-DE-SUCURSAL', 5]]
+  );
 };
 
 export const exportProducts = async (tenantId: string) => {

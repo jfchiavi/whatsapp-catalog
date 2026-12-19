@@ -13,38 +13,31 @@ import type {
   BranchComparisonItem,
 } from '@/types/reports';
 
-/**
- * Ventas por período
- */
+const rangeKey = (from: Date, to: Date) => [
+  from.toISOString(),
+  to.toISOString(),
+] as const;
+
 export const useSalesReport = (from: Date, to: Date) =>
   useQuery<SalesReportItem[]>({
-    queryKey: ['reports', 'sales', from, to],
+    queryKey: ['reports', 'sales', ...rangeKey(from, to)],
     queryFn: () => fetchSalesReport(from, to),
   });
 
-/**
- * Productos más vendidos
- */
-export const useProductsReport = () =>
+export const useProductsReport = (from: Date, to: Date) =>
   useQuery<ProductReportItem[]>({
-    queryKey: ['reports', 'products'],
-    queryFn: fetchProductsReport,
+    queryKey: ['reports', 'products', ...rangeKey(from, to)],
+    queryFn: () => fetchProductsReport(from, to),
   });
 
-/**
- * Valorización de inventario
- */
-export const useInventoryReport = () =>
+export const useInventoryReport = (from: Date, to: Date) =>
   useQuery<InventoryReportItem[]>({
-    queryKey: ['reports', 'inventory'],
-    queryFn: fetchInventoryReport,
+    queryKey: ['reports', 'inventory', ...rangeKey(from, to)],
+    queryFn: () => fetchInventoryReport(from, to),
   });
 
-/**
- * Comparativa por sucursal
- */
-export const useBranchComparison = () =>
+export const useBranchComparison = (from: Date, to: Date) =>
   useQuery<BranchComparisonItem[]>({
-    queryKey: ['reports', 'branches'],
-    queryFn: fetchBranchComparison,
+    queryKey: ['reports', 'branches', ...rangeKey(from, to)],
+    queryFn: () => fetchBranchComparison(from, to),
   });

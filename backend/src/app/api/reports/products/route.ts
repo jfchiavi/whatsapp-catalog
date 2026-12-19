@@ -2,6 +2,8 @@ import { requireTenantId } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { authMiddleware } from '@/middlewares/auth.middleware';
 import { permissionMiddleware } from '@/middlewares/permission.middleware';
+import { handleError } from '@/lib/errors';
+import { reportQuerySchema } from '@/validators/report.schema';
 import { getProductsReport } from '@/modules/reports/report.service';
 
 export async function GET(req: NextRequest) {
@@ -11,6 +13,31 @@ export async function GET(req: NextRequest) {
   const perm = permissionMiddleware(auth.role, 'reports');
   if (perm) return perm;
 
-  const report = await getProductsReport(requireTenantId(auth.tenantId));
-  return NextResponse.json({ success: true, data: report });
+  try {
+    const parsed = reportQuerySchema.safeParse(
+      Object.fromEntries(new URL(req.url).searchParams.entries())
+    );
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid report date range',
+            details: parsed.error.flatten(),
+          },
+        },
+        { status: 400 }
+      );
+    }
+
+    const report = await getProductsReport(
+      requireTenantId(auth.tenantId),
+      parsed.data.from,
+      parsed.data.to
+    );
+    return NextResponse.json({ success: true, data: report });
+  } catch (error) {
+    return handleError(error);
+  }
 }

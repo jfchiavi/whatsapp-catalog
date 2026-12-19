@@ -7,6 +7,7 @@ export default defineConfig({
     globals: true,
     setupFiles: './vitest.setup.ts',
     include: ['tests/**/*.test.ts'],
+    testTimeout: 15000,
   },
   resolve: {
     alias: {

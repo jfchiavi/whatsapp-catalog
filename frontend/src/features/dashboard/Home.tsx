@@ -43,8 +43,8 @@ export default function DashboardHome() {
 
   const { data: sales30 } = useSalesReport(from30, to);
   const { data: sales7 } = useSalesReport(from7, to);
-  const { data: topProducts } = useProductsReport();
-  const { data: branchComparison } = useBranchComparison();
+  const { data: topProducts } = useProductsReport(from30, to);
+  const { data: branchComparison } = useBranchComparison(from30, to);
   const { data: orders } = useOrders(tenantId, branchId);
   const { data: notificationsPage } = useNotifications({
     pageSize: 50,

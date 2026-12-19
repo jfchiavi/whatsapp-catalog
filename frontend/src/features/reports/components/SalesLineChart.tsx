@@ -1,17 +1,15 @@
-// 2 ejes Y:
-// Izquierda → cantidad de ventas
-// Derecha → ingresos
-
 import {
-  LineChart,
+  CartesianGrid,
+  Legend,
   Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
 } from 'recharts';
+import { useMoney } from '@/hooks/useMoney';
+import { createCompactMoneyFormatter } from '@/utils/chartFormat';
 
 interface Props {
   data: {
@@ -22,39 +20,69 @@ interface Props {
 }
 
 export function SalesLineChart({ data }: Props) {
+  const { format, locale, currencyCode } = useMoney();
+  const compactMoney = createCompactMoneyFormatter(locale, currencyCode);
+
   return (
-    <div className="w-full h-80">
-      <ResponsiveContainer>
-        <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" />
+    <div className="h-80 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />
 
           <XAxis
             dataKey="date"
-            tick={{ fontSize: 12 }}
+            tick={{ fontSize: 11, fill: '#71717a' }}
+            tickFormatter={(value) => String(value).slice(5)}
+            interval="preserveStartEnd"
+            minTickGap={28}
+            tickLine={false}
+            axisLine={{ stroke: '#d4d4d8' }}
           />
 
           <YAxis
             yAxisId="left"
-            tick={{ fontSize: 12 }}
+            allowDecimals={false}
+            width={44}
+            tick={{ fontSize: 11, fill: '#71717a' }}
+            tickLine={false}
+            axisLine={false}
           />
 
           <YAxis
             yAxisId="right"
             orientation="right"
-            tick={{ fontSize: 12 }}
+            width={76}
+            tick={{ fontSize: 11, fill: '#71717a' }}
+            tickFormatter={(value) => compactMoney(Number(value) || 0)}
+            tickLine={false}
+            axisLine={false}
           />
 
-          <Tooltip />
+          <Tooltip
+            formatter={(value, name) =>
+              name === 'totalAmount'
+                ? [format(Number(value) || 0), 'Ingresos']
+                : [value, 'Ventas']
+            }
+            labelFormatter={(label) => `Fecha: ${String(label)}`}
+            contentStyle={{
+              borderRadius: 12,
+              borderColor: '#e4e4e7',
+              fontSize: 12,
+            }}
+          />
 
-          <Legend />
+          <Legend wrapperStyle={{ fontSize: 12 }} />
 
           <Line
             yAxisId="left"
             type="monotone"
             dataKey="totalSales"
             name="Ventas"
-            stroke="#111827" // gris oscuro
-            strokeWidth={2}
+            stroke="#18181b"
+            strokeWidth={2.25}
+            dot={false}
+            activeDot={{ r: 4 }}
           />
 
           <Line
@@ -62,8 +90,10 @@ export function SalesLineChart({ data }: Props) {
             type="monotone"
             dataKey="totalAmount"
             name="Ingresos"
-            stroke="#2563eb" // azul
-            strokeWidth={2}
+            stroke="#2563eb"
+            strokeWidth={2.25}
+            dot={false}
+            activeDot={{ r: 4 }}
           />
         </LineChart>
       </ResponsiveContainer>

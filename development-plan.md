@@ -1284,6 +1284,40 @@ Permitir que un tenant nuevo quede operativo sin intervención manual en base de
 
 ---
 
+## Backoffice Fase F: importación y reportes confiables
+
+### Objetivo
+
+Evitar efectos invisibles al importar y lograr reportes consistentes en el mismo rango temporal, con gráficos claros y exportación PDF robusta.
+
+### Checks de implementación
+
+- [x] Importación en dos fases: `POST /api/import/products/preview` y `/api/import/stock/preview` validan sin mutar; los endpoints de commit revalidan el plan antes de aplicar.
+- [x] Preview de productos con acción Crear/Actualizar, valores anteriores de precio/costo en actualizaciones, detección de SKU duplicado y errores por fila; el commit aplica cada fila en transacción preservando atributos/imagen/lote/vencimiento.
+- [x] Preview de stock con plan explícito por fila: SKU, sucursal, stock actual, delta, stock resultante, detección de duplicados y errores de stock negativo; el commit revalida y ajusta atómicamente.
+- [x] Plantillas CSV descargables desde `GET /api/import/template?type=products|stock` y desde la UI.
+- [x] `ImportPage` convertida en asistente Archivo → Preview/validación → Confirmación → Resultado: descarga de errores CSV, revisión explícita de deltas de stock, confirmación con resumen, errores/pending y botón para importar otro archivo.
+- [x] Invalidación completa tras importar: productos, variantes, stock, transferencias pendientes, historial, notificaciones, reportes, descuentos, auditoría y storefront.
+- [x] Todos los reportes usan el mismo rango `from/to`: ventas, productos, sucursales e inventario validan el rango y el backend incluye el día final completo cuando recibe fechas `YYYY-MM-DD`.
+- [x] Ingresos históricos calculados con `SaleItem.price` en lugar del precio actual de la variante.
+- [x] Inventario valuado a la fecha de cierre del rango: stock actual ajustado revirtiendo movimientos posteriores en la misma transacción (ADJUST/SALE/TRANSFER).
+- [x] `ReportsPage` rediseñada solo con KPIs y gráficos (sin tablas), rango aplicado a todas las consultas, estados de carga/error/vacío y reintento.
+- [x] Gráficos mejorados: ejes Y separados para cantidad vs ingresos en ventas/productos/sucursales, moneda compacta en ejes, tooltips con moneda formateada, límite de 10 etiquetas y truncado de nombres.
+- [x] Exportación PDF a prueba de errores: `exportElementToPdf` valida contenido, soporta múltiples páginas A4, libera el estado con `finally` y notifica errores mediante toast.
+- [x] Pruebas backend de preview/commit de importación, plantillas, ingresos históricos, rango compartido, inventario a fecha de cierre y día final inclusivo; pruebas frontend de endpoints de importación/reportes, exportación PDF sin contenido y pantalla de reportes sin tablas.
+
+### Checks manuales pendientes
+
+- [ ] Descargar plantillas, importar productos (crear y actualizar) y verificar preview, confirmación, resultados, errores descargables e invalidación visible en productos/stock/reportes.
+- [ ] Importar stock con deltas positivos, negativos y errores; revisar explícitamente stock actual/resultante/delta neto y confirmar que un archivo con errores solo aplica filas válidas.
+- [ ] Confirmar que cancelar el preview o el diálogo de confirmación no modifica datos.
+- [ ] Revisar reportes en navegador: sin tablas, mismo rango en los cuatro gráficos, día final incluido, etiquetas limitadas y tooltips/ejes con moneda correcta.
+- [ ] Editar el precio de una variante y verificar que los ingresos históricos del reporte de productos no cambian.
+- [ ] Validar la valorización de inventario a una fecha anterior con ajustes, ventas y transferencias; revisar el criterio de cierre de transferencias cuando no hay timestamp de procesamiento histórico.
+- [ ] Exportar PDF de un reporte largo y verificar paginación, descarga, desbloqueo del botón tras error y mensaje de error si el contenido no está disponible.
+
+---
+
 ## Transversal: pruebas y compatibilidad multi-país
 
 - [x] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago, routing y facturación AR (199 pruebas backend).
@@ -1327,8 +1361,10 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Backoffice Fase C completo (catálogo con búsqueda/filtro/orden y variantes expandibles, editor único producto-variantes con atributos tipados, reglas de borrado con errores útiles, página y permisos de sucursales, desactivación con validaciones, stock por sucursal/producto, transferencias idempotentes y alcance efectivo por sucursal; backend 26 archivos / 224 pruebas y frontend 14 archivos / 27 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
 - [x] Backoffice Fase D completo (usuarios con edición completa/filtros/regla de sucursal/contraseña, clientes con paginación real, editor y filtros de descuentos, notificaciones paginadas por tipo con badge desde `meta.unread` real y productores `ORDER_CREATED`/`ORDER_UPDATED`; backend 27 archivos / 229 pruebas y frontend 18 archivos / 31 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
 - [x] Backoffice Fase E completo (configuración verificada, alta transaccional tenant + primer administrador desde plataforma/auth, migración `Tenant.createdAt` aplicada, tenants recientes por fecha real, storefront con restore sincronizado y dirty state con beforeunload/useBlocker, visor de auditoría con filtros/paginación/detalle y acciones fallidas filtrables; backend 27 archivos / 230 pruebas y frontend 20 archivos / 33 pruebas, builds, `tsc`, ESLint y `migrate diff` OK; validación manual pendiente).
-- [ ] Próximo trabajo activo: Backoffice Fase F — importación y reportes confiables; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Backoffice Fase E completado — alta transaccional tenant + primer admin con email único, migración `Tenant.createdAt` aplicada y tenants recientes por fecha real, storefront con restore local sincronizado y dirty state con `beforeunload`/`useBlocker`, visor `/audit` con filtros/paginación/detalle JSON y backend de auditoría ampliado. Backend 27 archivos / 230 pruebas; frontend 20 archivos / 33 pruebas; `tsc`, builds, ESLint focalizado y `migrate diff` OK; validación manual pendiente.
+- [x] Backoffice Fase F completo (asistente de importación con preview/confirmación/resultados, plantillas, revisión de deltas de stock y errores descargables; invalidación completa; reportes con rango unificado, ingresos históricos con `SaleItem.price`, inventario a fecha de cierre; pantalla solo de KPIs/gráficos con ejes separados, moneda y etiquetas limitadas; PDF multipágina robusto; backend 28 archivos / 237 pruebas y frontend 24 archivos / 37 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
+- [ ] Próximo trabajo activo: roadmap de Backoffice completo — quedan el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda, la validación manual de todos los slices/fases y resolver el drift histórico de `prisma migrate dev`. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), y validar BO/AR en UI (Slices 13–17).
+- [x] Última actualización: Backoffice Fase F completado — importación con preview/confirmación/resultado, plantillas, revisión de deltas de stock, errores descargables e invalidación completa; reportes con rango unificado, día final inclusivo, ingresos históricos con `SaleItem.price`, inventario a fecha de cierre y pantalla solo de KPIs/gráficos con ejes separados y moneda; PDF multipágina robusto. Backend 28 archivos / 237 pruebas; frontend 24 archivos / 37 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
+- [x] Última actualización anterior: Backoffice Fase E completado — alta transaccional tenant + primer admin con email único, migración `Tenant.createdAt` aplicada y tenants recientes por fecha real, storefront con restore local sincronizado y dirty state con `beforeunload`/`useBlocker`, visor `/audit` con filtros/paginación/detalle JSON y backend de auditoría ampliado. Backend 27 archivos / 230 pruebas; frontend 20 archivos / 33 pruebas; `tsc`, builds, ESLint focalizado y `migrate diff` OK; validación manual pendiente.
 - [x] Última actualización anterior: Backoffice Fase D completado — usuarios con edición completa, filtros servidor y sucursal obligatoria para vender; descuentos con editor completo, filtro activo y CRUD en DataTable; notificaciones con paginación/filtro por tipo, badge desde `meta.unread` y productores reales `ORDER_CREATED`/`ORDER_UPDATED`; clientes con paginación real confirmada. Backend 27 archivos / 229 pruebas; frontend 18 archivos / 31 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
 - [x] Última actualización anterior: Backoffice Fase C completado — productos con búsqueda, filtro, orden y variantes expandibles; editor único producto-variantes con `AttributesEditor` tipado; borrado seguro con `PRODUCT_HAS_VARIANTS`/`VARIANT_IN_USE`; permiso y página `/branches` con reglas de desactivación; stock por sucursal/producto; rutas de stock con sucursal efectiva; transferencias con reclamo condicional e idempotencia. Backend 26 archivos / 224 pruebas; frontend 14 archivos / 27 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
 - [x] Última actualización anterior: Backoffice Fase B completado — filtros y acciones de pedidos con `ActionMenu` accesible, cierre atómico/idempotente, venta manual con sucursal obligatoria y stock validado, contrato de venta/PDF corregidos, página `/sales/:id`, conciliación enlazada a pedidos, estados parciales de pago/facturación y conversión WhatsApp → venta transaccional. Backend 25 archivos / 218 pruebas; frontend 13 archivos / 24 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
