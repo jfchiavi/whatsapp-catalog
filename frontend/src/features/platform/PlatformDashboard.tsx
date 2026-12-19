@@ -49,6 +49,7 @@ export default function PlatformDashboard() {
               <tr className="border-b">
                 <th className="text-left py-2">Nombre</th>
                 <th className="text-left py-2">Slug</th>
+                <th className="text-left py-2">Alta</th>
                 <th className="text-center py-2">Usuarios</th>
                 <th className="text-center py-2">Productos</th>
               </tr>
@@ -58,6 +59,11 @@ export default function PlatformDashboard() {
                 <tr key={tenant.id} className="border-b">
                   <td className="py-2 font-medium">{tenant.name}</td>
                   <td className="py-2 text-gray-500">{tenant.slug}</td>
+                  <td className="py-2 text-sm text-gray-500">
+                    {tenant.createdAt
+                      ? new Date(tenant.createdAt).toLocaleDateString('es-BO')
+                      : '—'}
+                  </td>
                   <td className="py-2 text-center">{tenant._count?.users ?? 0}</td>
                   <td className="py-2 text-center">{tenant._count?.products ?? 0}</td>
                 </tr>

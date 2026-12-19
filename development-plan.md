@@ -1252,6 +1252,38 @@ Completar los ABMs existentes y reemplazar datos/filtros ficticios por contratos
 
 ---
 
+## Backoffice Fase E: configuración, onboarding y auditoría
+
+### Objetivo
+
+Permitir que un tenant nuevo quede operativo sin intervención manual en base de datos, sincronizar el editor de portada y exponer la auditoría real del tenant.
+
+### Checks de implementación
+
+- [x] Enlace de Configuración del sidebar usa permiso `settings` (corregido en Fase 0 y verificado en navegación por rol).
+- [x] Alta transaccional de tenant + primer administrador en `createTenantWithAdmin`: valida país/moneda, nombre/slug único y email de administrador único global; crea tenant y usuario ADMIN con contraseña hasheada en una transacción.
+- [x] `POST /api/platform/tenants` exige datos del primer administrador, usa el onboarding transaccional y registra auditoría de creación del tenant; `POST /api/auth/tenants` reutiliza el mismo servicio.
+- [x] `CreateTenantModal` en modo creación incluye nombre, email y contraseña del primer administrador, valida el formulario, muestra errores (`ADMIN_EMAIL_EXISTS`, `TENANT_EXISTS`, etc.) y confirma con toast. El modo edición conserva los campos de configuración del tenant.
+- [x] Migración versionada `20261218120000_add_tenant_created_at` agregada y aplicada con `prisma migrate deploy` (el `migrate dev` falla por drift histórico del shadow DB y no se modificaron migraciones viejas). `prisma generate`, `migrate status` y `migrate diff` sin diferencias.
+- [x] `getPlatformStats` ordena “Tenants recientes” por `createdAt desc`; `PlatformDashboard` y `TenantsPage` muestran la fecha real de alta.
+- [x] Storefront: al restaurar una publicación se sincroniza inmediatamente el contenido local con el borrador restaurado y el baseline de guardado; se actualizan baseline al guardar/publicar/restaurar.
+- [x] Dirty state real en `StorefrontEditorPage`: badge “Cambios sin guardar”, botón Guardar deshabilitado sin cambios, advertencia `beforeunload` al cerrar/recargar y bloqueo de navegación interna con `ConfirmDialog` (“Salir sin guardar” / “Seguir editando”).
+- [x] Visor de auditoría `/audit` con permiso `audit` y entrada en sidebar: `audit.api`/`useAuditLogs`, filtros por entidad (búsqueda parcial), acción, ID de entidad, usuario y rango de fechas, paginación manual desde backend y detalle expandible de `changes` en JSON.
+- [x] Backend de auditoría admite filtrar también por `CONFIRM_FAILED`/`BILLING_FAILED` y búsqueda parcial de entidad.
+- [x] Pruebas backend de onboarding tenant+admin y email duplicado; pruebas frontend de filtros/metadatos de auditoría y de dirty state + sincronización local tras restore del storefront.
+
+### Checks manuales pendientes
+
+- [ ] Crear un tenant desde Plataforma con primer administrador, iniciar sesión con ese admin y verificar que pueda crear sucursal/productos sin tocar la base.
+- [ ] Verificar error al reutilizar un email de administrador y validar que no quede un tenant huérfano ante fallos.
+- [ ] Confirmar que “Tenants recientes” y la columna Alta muestran fechas reales y se ordenan por creación.
+- [ ] En Storefront: editar y ver badge dirty, intentar navegar a otra sección (ConfirmDialog), intentar cerrar/recargar (beforeunload), guardar/publicar y confirmar que el baseline se limpia.
+- [ ] Restaurar una publicación anterior y verificar que el editor refleja inmediatamente el contenido restaurado y desaparece el estado dirty.
+- [ ] Recorrer `/audit` con filtros combinados, paginación y detalle JSON; verificar acceso permitido a ADMIN/BRANCH_MANAGER y denegado según permisos.
+- [ ] Aplicar la migración en un entorno limpio con `npx prisma migrate deploy` y verificar `migrate status`.
+
+---
+
 ## Transversal: pruebas y compatibilidad multi-país
 
 - [x] Tests de país/moneda, aislamiento por país, snapshots, credenciales genéricas, MercadoPago, routing y facturación AR (199 pruebas backend).
@@ -1294,8 +1326,10 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Backoffice Fase B completo (pedidos con filtros/acciones/confirmaciones, cierre atómico e idempotente, venta manual con sucursal obligatoria y stock validado, contrato/PDF de venta, `/sales/:id`, conciliación enlazada a pedidos, estados parciales de pago/factura y conversión real WhatsApp → venta; backend 218 pruebas y frontend 24 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
 - [x] Backoffice Fase C completo (catálogo con búsqueda/filtro/orden y variantes expandibles, editor único producto-variantes con atributos tipados, reglas de borrado con errores útiles, página y permisos de sucursales, desactivación con validaciones, stock por sucursal/producto, transferencias idempotentes y alcance efectivo por sucursal; backend 26 archivos / 224 pruebas y frontend 14 archivos / 27 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
 - [x] Backoffice Fase D completo (usuarios con edición completa/filtros/regla de sucursal/contraseña, clientes con paginación real, editor y filtros de descuentos, notificaciones paginadas por tipo con badge desde `meta.unread` real y productores `ORDER_CREATED`/`ORDER_UPDATED`; backend 27 archivos / 229 pruebas y frontend 18 archivos / 31 pruebas, builds, `tsc` y ESLint focalizado OK; validación manual pendiente).
-- [ ] Próximo trabajo activo: Backoffice Fase E — configuración, onboarding y auditoría; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
-- [x] Última actualización: Backoffice Fase D completado — usuarios con edición completa, filtros servidor y sucursal obligatoria para vender; descuentos con editor completo, filtro activo y CRUD en DataTable; notificaciones con paginación/filtro por tipo, badge desde `meta.unread` y productores reales `ORDER_CREATED`/`ORDER_UPDATED`; clientes con paginación real confirmada. Backend 27 archivos / 229 pruebas; frontend 18 archivos / 31 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
+- [x] Backoffice Fase E completo (configuración verificada, alta transaccional tenant + primer administrador desde plataforma/auth, migración `Tenant.createdAt` aplicada, tenants recientes por fecha real, storefront con restore sincronizado y dirty state con beforeunload/useBlocker, visor de auditoría con filtros/paginación/detalle y acciones fallidas filtrables; backend 27 archivos / 230 pruebas y frontend 20 archivos / 33 pruebas, builds, `tsc`, ESLint y `migrate diff` OK; validación manual pendiente).
+- [ ] Próximo trabajo activo: Backoffice Fase F — importación y reportes confiables; quedan además el smoke en Docker con tenant BO y uno AR, la actualización de `AGENTS.md` con reglas de país/moneda y la validación manual de todos los slices. Pendientes previos: validación manual de sandbox Libélula/FactElec/MercadoPago y homologación ARCA (Slices 8–11, 15 y 17), confirmación de los checks manuales de Slices 0–6 y del flujo WhatsApp (Slice 10), validar BO/AR en UI (Slices 13–17) y resolver el drift histórico de `prisma migrate dev`.
+- [x] Última actualización: Backoffice Fase E completado — alta transaccional tenant + primer admin con email único, migración `Tenant.createdAt` aplicada y tenants recientes por fecha real, storefront con restore local sincronizado y dirty state con `beforeunload`/`useBlocker`, visor `/audit` con filtros/paginación/detalle JSON y backend de auditoría ampliado. Backend 27 archivos / 230 pruebas; frontend 20 archivos / 33 pruebas; `tsc`, builds, ESLint focalizado y `migrate diff` OK; validación manual pendiente.
+- [x] Última actualización anterior: Backoffice Fase D completado — usuarios con edición completa, filtros servidor y sucursal obligatoria para vender; descuentos con editor completo, filtro activo y CRUD en DataTable; notificaciones con paginación/filtro por tipo, badge desde `meta.unread` y productores reales `ORDER_CREATED`/`ORDER_UPDATED`; clientes con paginación real confirmada. Backend 27 archivos / 229 pruebas; frontend 18 archivos / 31 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
 - [x] Última actualización anterior: Backoffice Fase C completado — productos con búsqueda, filtro, orden y variantes expandibles; editor único producto-variantes con `AttributesEditor` tipado; borrado seguro con `PRODUCT_HAS_VARIANTS`/`VARIANT_IN_USE`; permiso y página `/branches` con reglas de desactivación; stock por sucursal/producto; rutas de stock con sucursal efectiva; transferencias con reclamo condicional e idempotencia. Backend 26 archivos / 224 pruebas; frontend 14 archivos / 27 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
 - [x] Última actualización anterior: Backoffice Fase B completado — filtros y acciones de pedidos con `ActionMenu` accesible, cierre atómico/idempotente, venta manual con sucursal obligatoria y stock validado, contrato de venta/PDF corregidos, página `/sales/:id`, conciliación enlazada a pedidos, estados parciales de pago/facturación y conversión WhatsApp → venta transaccional. Backend 25 archivos / 218 pruebas; frontend 13 archivos / 24 pruebas; `tsc`, builds y ESLint focalizado OK; validación manual pendiente.
 - [x] Última actualización anterior: Backoffice Fase A completado — primitivas compartidas, Toast, Dialog/Drawer accesible, ConfirmDialog, DataTable TanStack, shell y navegación mobile responsive, route guards por permiso, conciliación y clientes migrados, 11 modales migrados y 11 pruebas frontend nuevas (19 totales). `tsc -b`, build y ESLint focalizado OK; validación manual pendiente.

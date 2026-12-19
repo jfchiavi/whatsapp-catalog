@@ -14,6 +14,11 @@ const MESSAGES: Record<string, string> = {
   FORBIDDEN: 'Tu rol no tiene permisos para realizar esta acción.',
   NOT_FOUND: 'No se encontró el recurso solicitado.',
   CONFLICT: 'Ya existe un registro con ese SKU.',
+  TENANT_EXISTS: 'Ya existe un tenant con ese nombre o slug.',
+  ADMIN_EMAIL_EXISTS: 'Ese email de administrador ya está registrado.',
+  SLUG_TAKEN: 'Ese slug ya está siendo usado por otro tenant.',
+  DOMAIN_TAKEN: 'Ese dominio ya está siendo usado por otro tenant.',
+  TENANT_NOT_FOUND: 'No se encontró el tenant solicitado.',
   USER_EXISTS: 'Ya existe un usuario con ese email en este tenant.',
   EMAIL_EXISTS: 'Ese email ya está siendo usado por otro usuario.',
   BRANCH_REQUIRED_FOR_ROLE:

@@ -34,6 +34,7 @@ export default function TenantsPage() {
             <tr className="bg-gray-100">
               <th className="p-2 text-left">Nombre</th>
               <th className="p-2 text-left">Slug</th>
+              <th className="p-2 text-left">Alta</th>
               <th className="p-2 text-center">Usuarios</th>
               <th className="p-2 text-center">Productos</th>
               <th className="p-2 text-center">Sucursales</th>
@@ -57,6 +58,11 @@ export default function TenantsPage() {
                   </div>
                 </td>
                 <td className="p-2 text-sm text-gray-500">{tenant.slug}</td>
+                <td className="p-2 text-xs text-gray-500">
+                  {tenant.createdAt
+                    ? new Date(tenant.createdAt).toLocaleDateString('es-BO')
+                    : '—'}
+                </td>
                 <td className="p-2 text-center">{tenant._count?.users ?? 0}</td>
                 <td className="p-2 text-center">{tenant._count?.products ?? 0}</td>
                 <td className="p-2 text-center">{tenant._count?.branches ?? 0}</td>

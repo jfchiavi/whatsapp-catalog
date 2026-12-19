@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isPlatformAdmin } from '@/lib/auth';
 import { authMiddleware } from '@/middlewares/auth.middleware';
-import { getAllTenants, createTenant } from '@/modules/platform/platform.service';
+import { getAllTenants, createTenantWithAdmin } from '@/modules/platform/platform.service';
+import { logAction } from '@/modules/audit/audit.service';
 import { handleError } from '@/lib/errors';
 import { z } from 'zod';
 import {
@@ -23,6 +24,9 @@ const createTenantSchema = z.object({
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   description: z.string().optional(),
   whatsappNumber: z.string().optional(),
+  adminName: z.string().trim().min(2),
+  adminEmail: z.email(),
+  adminPassword: z.string().min(6),
 });
 
 export async function GET(req: NextRequest) {
@@ -60,8 +64,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const tenant = await createTenant(parsed.data);
-    return NextResponse.json({ success: true, data: tenant }, { status: 201 });
+    const result = await createTenantWithAdmin(parsed.data);
+    await logAction({
+      tenantId: result.tenant.id,
+      userId: auth.userId,
+      action: 'CREATE',
+      entity: 'Tenant',
+      entityId: result.tenant.id,
+      changes: {
+        name: result.tenant.name,
+        slug: result.tenant.slug,
+        adminEmail: result.admin.email,
+      },
+    }).catch(() => undefined);
+    return NextResponse.json({ success: true, data: result }, { status: 201 });
   } catch (error) {
     return handleError(error);
   }

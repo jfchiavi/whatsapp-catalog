@@ -2,7 +2,9 @@ import { z } from 'zod';
 
 export const auditQuerySchema = z.object({
   entity: z.string().min(1).max(64).optional(),
-  action: z.enum(['CREATE', 'UPDATE', 'DELETE']).optional(),
+  action: z
+    .enum(['CREATE', 'UPDATE', 'DELETE', 'CONFIRM_FAILED', 'BILLING_FAILED'])
+    .optional(),
   userId: z.string().uuid().optional(),
   entityId: z.string().min(1).max(64).optional(),
   from: z.coerce.date().optional(),

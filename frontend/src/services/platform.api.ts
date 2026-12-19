@@ -16,6 +16,7 @@ export interface TenantData {
   description?: string | null;
   whatsappNumber?: string | null;
   active: boolean;
+  createdAt: string;
   _count?: {
     users: number;
     products: number;
@@ -41,7 +42,7 @@ export const fetchTenantById = async (id: string): Promise<TenantData> => {
   return data;
 };
 
-export const createTenant = async (payload: {
+export interface CreateTenantInput {
   name: string;
   slug: string;
   countryCode: string;
@@ -53,7 +54,25 @@ export const createTenant = async (payload: {
   primaryColor?: string;
   description?: string;
   whatsappNumber?: string;
-}): Promise<TenantData> => {
+  adminName: string;
+  adminEmail: string;
+  adminPassword: string;
+}
+
+export interface CreateTenantResult {
+  tenant: TenantData;
+  admin: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    tenantId: string;
+  };
+}
+
+export const createTenant = async (
+  payload: CreateTenantInput
+): Promise<CreateTenantResult> => {
   const { data } = await api.post('/platform/tenants', payload);
   return data;
 };

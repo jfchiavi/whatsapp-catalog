@@ -31,6 +31,7 @@ import DiscountsPage from '@/features/discounts/DiscountsPage';
 import CustomersPage from '@/features/customers/CustomersPage';
 import CustomerDetailPage from '@/features/customers/CustomerDetailPage';
 import NotificationsPage from '@/features/notifications/NotificationsPage';
+import AuditPage from '@/features/audit/AuditPage';
 import ImportPage from '@/features/import/ImportPage';
 import ReconciliationPage from '@/features/payments/ReconciliationPage';
 import ErrorPage from '@/components/dashboard/layout/ErrorPage';
@@ -95,6 +96,7 @@ export const router = createBrowserRouter([
           { path: '/customers', lazy: async () => {return {Component: CustomersPage }}},
           { path: '/customers/:id', lazy: async () => {return {Component: CustomerDetailPage }}},
           { path: '/notifications', lazy: async () => {return {Component: NotificationsPage }}},
+          { path: '/audit', lazy: async () => {return {Component: AuditPage }}},
           { path: '/import', lazy: async () => {return {Component: ImportPage }}},
           {
             path: '/platform',

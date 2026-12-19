@@ -30,6 +30,7 @@ export const useCreateTenant = () => {
     mutationFn: createTenant,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenants'] });
+      queryClient.invalidateQueries({ queryKey: ['platformStats'] });
     },
   });
 };
@@ -41,6 +42,7 @@ export const useUpdateTenant = () => {
       updateTenant(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenants'] });
+      queryClient.invalidateQueries({ queryKey: ['platformStats'] });
     },
   });
 };
@@ -51,6 +53,7 @@ export const useDeleteTenant = () => {
     mutationFn: deleteTenant,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenants'] });
+      queryClient.invalidateQueries({ queryKey: ['platformStats'] });
     },
   });
 };

@@ -59,7 +59,9 @@ export const getAuditLogs = async (
 
   const where: Prisma.AuditLogWhereInput = { tenantId };
 
-  if (filters.entity) where.entity = filters.entity;
+  if (filters.entity) {
+    where.entity = { contains: filters.entity, mode: 'insensitive' };
+  }
   if (filters.action) where.action = filters.action;
   if (filters.userId) where.userId = filters.userId;
   if (filters.entityId) where.entityId = filters.entityId;

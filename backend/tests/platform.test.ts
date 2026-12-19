@@ -4,6 +4,7 @@ import {
   getAllTenants,
   getTenantById,
   createTenant,
+  createTenantWithAdmin,
   updateTenant,
   deactivateTenant,
   getPlatformStats,
@@ -82,6 +83,37 @@ describe('Platform service', () => {
     ).rejects.toThrow(AppError);
 
     await prisma.tenant.delete({ where: { id: other.id } });
+  });
+
+  it('creates a tenant with its first admin and rejects duplicate admin email', async () => {
+    const slug = `test-platform-onboarding-${Date.now()}`;
+    const adminEmail = `platform-admin-${Date.now()}@test.com`;
+    const result = await createTenantWithAdmin({
+      name: 'Onboarding Tenant',
+      slug,
+      countryCode: 'BO',
+      adminName: 'Onboarding Admin',
+      adminEmail,
+      adminPassword: 'secret123',
+    });
+
+    expect(result.admin.role).toBe('ADMIN');
+    expect(result.admin.tenantId).toBe(result.tenant.id);
+    expect(result.tenant.createdAt).toBeInstanceOf(Date);
+
+    await expect(
+      createTenantWithAdmin({
+        name: 'Another Onboarding Tenant',
+        slug: `${slug}-2`,
+        countryCode: 'BO',
+        adminName: 'Another Admin',
+        adminEmail,
+        adminPassword: 'secret123',
+      })
+    ).rejects.toMatchObject({ code: 'ADMIN_EMAIL_EXISTS' });
+
+    await prisma.user.deleteMany({ where: { tenantId: result.tenant.id } });
+    await prisma.tenant.delete({ where: { id: result.tenant.id } });
   });
 
   it('returns platform stats', async () => {

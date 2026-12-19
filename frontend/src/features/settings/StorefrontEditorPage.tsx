@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useBlocker } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Eye, Globe, Plus, Save, Trash2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useProducts } from '@/hooks/useProducts';
@@ -11,6 +12,10 @@ import {
   useTenantHomePublicationHistory,
 } from '@/hooks/useStorefront';
 import { TenantHomeSections } from '@/components/tenant/TenantHomeSections';
+import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
+import { Badge } from '@/components/dashboard/ui/Badge';
+import { useToast } from '@/components/dashboard/ui/toast-context';
+import { describeOperationError } from '@/utils/operationErrors';
 import type {
   TenantHomeContent,
   TenantHomeSection,
@@ -63,6 +68,7 @@ export default function StorefrontEditorPage() {
 }
 
 function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof useTenantHomeDraft>['data']> }) {
+  const toast = useToast();
   const saveDraft = useSaveTenantHomeDraft();
   const publishDraft = usePublishTenantHomeDraft();
   const restorePublication = useRestoreTenantHomePublication();
@@ -71,7 +77,24 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
   const [metricDays, setMetricDays] = useState(30);
   const { data: metrics, isLoading: metricsLoading } = useStorefrontMetrics(metricDays);
   const [content, setContent] = useState<TenantHomeContent>(data.draftContent);
+  const [baseline, setBaseline] = useState<TenantHomeContent>(data.draftContent);
   const [previewVisible, setPreviewVisible] = useState(false);
+  const isDirty = JSON.stringify(content) !== JSON.stringify(baseline);
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isDirty && currentLocation.pathname !== nextLocation.pathname
+  );
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
   const activeProducts = products.filter((product) => product.active);
   const attributeFacets = new Map<string, Set<string>>();
   activeProducts.forEach((product) => {
@@ -100,9 +123,55 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
     setContent({ ...content, sections });
   };
 
+  const handleSaveDraft = () => {
+    if (!isDirty || saveDraft.isPending || publishDraft.isPending) return;
+    saveDraft.mutate(content, {
+      onSuccess: (savedContent) => {
+        setContent(savedContent);
+        setBaseline(savedContent);
+        toast.success('Borrador guardado', 'Los cambios quedaron guardados en el borrador.');
+      },
+      onError: (error) => {
+        toast.error(
+          'No se pudo guardar el borrador',
+          describeOperationError(error, 'Revisá los datos e intentá nuevamente.')
+        );
+      },
+    });
+  };
+
   const handlePublish = async () => {
-    await saveDraft.mutateAsync(content);
-    await publishDraft.mutateAsync();
+    try {
+      const savedContent = await saveDraft.mutateAsync(content);
+      setContent(savedContent);
+      setBaseline(savedContent);
+      await publishDraft.mutateAsync();
+      toast.success('Portada publicada', 'La nueva versión ya está visible para los visitantes.');
+    } catch (error) {
+      toast.error(
+        'No se pudo publicar la portada',
+        describeOperationError(error, 'Revisá los datos e intentá nuevamente.')
+      );
+    }
+  };
+
+  const handleRestore = (revision: number) => {
+    restorePublication.mutate(revision, {
+      onSuccess: (draftContent) => {
+        setContent(draftContent);
+        setBaseline(draftContent);
+        toast.success(
+          'Borrador restaurado',
+          'El editor ahora muestra la versión publicada seleccionada.'
+        );
+      },
+      onError: (error) => {
+        toast.error(
+          'No se pudo restaurar el borrador',
+          describeOperationError(error, 'Intentá nuevamente.')
+        );
+      },
+    });
   };
 
   return (
@@ -110,18 +179,21 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
           <p className="text-xs font-semibold uppercase text-gray-500">{data.tenant.name}</p>
-          <h1 className="mt-1 text-2xl font-semibold text-gray-950">Portada de la tienda</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold text-gray-950">Portada de la tienda</h1>
+            {isDirty && <Badge variant="warning">Cambios sin guardar</Badge>}
+          </div>
           <p className="mt-2 text-sm text-gray-600">Ordená las secciones. Los visitantes solo ven la última publicación.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setPreviewVisible((visible) => !visible)} className="inline-flex min-h-10 items-center gap-2 border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800">
             <Eye size={16} aria-hidden="true" />{previewVisible ? 'Ocultar vista previa' : 'Vista previa'}
           </button>
-          <button type="button" onClick={() => saveDraft.mutate(content)} disabled={saveDraft.isPending || publishDraft.isPending} className="inline-flex min-h-10 items-center gap-2 border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800 disabled:opacity-50">
-            <Save size={16} aria-hidden="true" />Guardar borrador
+          <button type="button" onClick={handleSaveDraft} disabled={!isDirty || saveDraft.isPending || publishDraft.isPending} className="inline-flex min-h-10 items-center gap-2 border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800 disabled:opacity-50">
+            <Save size={16} aria-hidden="true" />{saveDraft.isPending ? 'Guardando...' : 'Guardar borrador'}
           </button>
-          <button type="button" onClick={handlePublish} disabled={saveDraft.isPending || publishDraft.isPending} className="inline-flex min-h-10 items-center gap-2 bg-gray-950 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            <Globe size={16} aria-hidden="true" />Publicar
+          <button type="button" onClick={() => void handlePublish()} disabled={saveDraft.isPending || publishDraft.isPending} className="inline-flex min-h-10 items-center gap-2 bg-gray-950 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <Globe size={16} aria-hidden="true" />{publishDraft.isPending ? 'Publicando...' : 'Publicar'}
           </button>
         </div>
       </header>
@@ -242,21 +314,32 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
           <section>
             <h2 className="text-sm font-semibold text-gray-900">Publicación</h2>
             <p className="mt-2 text-sm text-gray-600">{data.hasPublishedContent ? `Revisión ${data.revision} · ${data.publishedAt ? new Date(data.publishedAt).toLocaleString('es-AR') : ''}` : 'Todavía no hay una versión publicada.'}</p>
-            {saveDraft.isSuccess && <p className="mt-2 text-sm text-emerald-700">Borrador guardado.</p>}
-            {publishDraft.isSuccess && <p className="mt-2 text-sm text-emerald-700">Portada publicada.</p>}
+            {saveDraft.isSuccess && !isDirty && <p className="mt-2 text-sm text-emerald-700">Borrador guardado.</p>}
+            {publishDraft.isSuccess && !isDirty && <p className="mt-2 text-sm text-emerald-700">Portada publicada.</p>}
             {(saveDraft.error || publishDraft.error || restorePublication.error) && <p className="mt-2 text-sm text-red-700">No se pudo completar la acción. Revisá los datos e intentá nuevamente.</p>}
           </section>
           <section className="border-t border-gray-200 pt-4">
             <h2 className="text-sm font-semibold text-gray-900">Historial de publicaciones</h2>
             {history.length === 0 ? <p className="mt-2 text-sm text-gray-500">Todavía no hay versiones publicadas.</p> : <ul className="mt-3 space-y-3">{history.map((entry) => <li key={entry.id} className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3">
               <span className="text-xs text-gray-600">Revisión {entry.revision}<br />{new Date(entry.publishedAt).toLocaleString('es-AR')}</span>
-              <button type="button" onClick={() => restorePublication.mutate(entry.revision)} disabled={restorePublication.isPending} className="text-xs font-semibold text-gray-800 underline disabled:opacity-50">Restaurar borrador</button>
+              <button type="button" onClick={() => handleRestore(entry.revision)} disabled={restorePublication.isPending} className="text-xs font-semibold text-gray-800 underline disabled:opacity-50">Restaurar borrador</button>
             </li>)}</ul>}
           </section>
         </aside>
       </div>
 
       {previewVisible && <Preview content={content} tenantName={data.tenant.name} slug={data.tenant.slug} products={activeProducts} />}
+
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        onClose={() => blocker.reset?.()}
+        onConfirm={() => blocker.proceed?.()}
+        title="Cambios sin guardar"
+        description="Tenés cambios en el borrador de la portada que no guardaste. Si salís ahora, esos cambios se perderán."
+        confirmLabel="Salir sin guardar"
+        cancelLabel="Seguir editando"
+        variant="danger"
+      />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   CreditCard,
   Store,
+  ScrollText,
 } from 'lucide-react';
 import type { Permission } from '@/types/permissions';
 import type { UserRole } from '@/types/auth';
@@ -119,6 +120,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     path: '/notifications',
     icon: Bell,
     permission: 'notifications',
+  },
+  {
+    label: 'Auditoría',
+    path: '/audit',
+    icon: ScrollText,
+    permission: 'audit',
   },
   {
     label: 'Importar/Exportar',

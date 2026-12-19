@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { hashPassword } from '@/lib/auth';
 import { AppError } from '@/lib/errors';
 import { validateTenantCountrySelection } from '@/modules/countries/country.service';
 
@@ -84,6 +85,84 @@ export const createTenant = async (data: {
   });
 };
 
+export const createTenantWithAdmin = async (data: {
+  name: string;
+  slug: string;
+  countryCode: string;
+  domain?: string;
+  currencyCode?: string;
+  locale?: string;
+  timezone?: string;
+  logoUrl?: string;
+  primaryColor?: string;
+  description?: string;
+  whatsappNumber?: string;
+  adminName: string;
+  adminEmail: string;
+  adminPassword: string;
+}) => {
+  const existing = await prisma.tenant.findFirst({
+    where: { OR: [{ name: data.name }, { slug: data.slug }] },
+  });
+
+  if (existing) {
+    throw new AppError('Tenant with this name or slug already exists', 409, 'TENANT_EXISTS');
+  }
+
+  const existingAdmin = await prisma.user.findFirst({
+    where: { email: data.adminEmail },
+  });
+  if (existingAdmin) {
+    throw new AppError('Admin email is already in use', 409, 'ADMIN_EMAIL_EXISTS');
+  }
+
+  await validateTenantCountrySelection({
+    countryCode: data.countryCode,
+    currencyCode: data.currencyCode,
+  });
+
+  const hashedPassword = await hashPassword(data.adminPassword);
+
+  return prisma.$transaction(async (tx) => {
+    const tenant = await tx.tenant.create({
+      data: {
+        name: data.name,
+        slug: data.slug,
+        countryCode: data.countryCode,
+        currencyCode: data.currencyCode,
+        locale: data.locale,
+        timezone: data.timezone,
+        domain: data.domain,
+        logoUrl: data.logoUrl,
+        primaryColor: data.primaryColor,
+        description: data.description,
+        whatsappNumber: data.whatsappNumber,
+      },
+      include: { country: true },
+    });
+
+    const admin = await tx.user.create({
+      data: {
+        name: data.adminName,
+        email: data.adminEmail,
+        password: hashedPassword,
+        role: 'ADMIN',
+        tenantId: tenant.id,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        tenantId: true,
+        active: true,
+      },
+    });
+
+    return { tenant, admin };
+  });
+};
+
 export const updateTenant = async (
   id: string,
   data: {
@@ -149,7 +228,7 @@ export const getPlatformStats = async () => {
 
   const recentTenants = await prisma.tenant.findMany({
     take: 5,
-    orderBy: { name: 'asc' },
+    orderBy: { createdAt: 'desc' },
     include: {
       _count: { select: { users: true, products: true } },
     },

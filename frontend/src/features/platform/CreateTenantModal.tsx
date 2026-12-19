@@ -6,6 +6,8 @@ import { Dialog } from '@/components/dashboard/ui/Dialog';
 import { Button } from '@/components/dashboard/ui/Button';
 import { Alert } from '@/components/dashboard/ui/Alert';
 import { FormField, Input, Select, Textarea } from '@/components/dashboard/ui/Field';
+import { useToast } from '@/components/dashboard/ui/toast-context';
+import { describeOperationError } from '@/utils/operationErrors';
 
 interface Props {
   tenantId?: string;
@@ -50,6 +52,7 @@ function TenantForm({
   onClose: () => void;
 }) {
   const isEditing = !!tenantId;
+  const toast = useToast();
   const { data: countries } = useCountries();
   const createTenant = useCreateTenant();
   const updateTenant = useUpdateTenant();
@@ -67,9 +70,18 @@ function TenantForm({
   const [primaryColor, setPrimaryColor] = useState(existingTenant?.primaryColor ?? '#000000');
   const [description, setDescription] = useState(existingTenant?.description ?? '');
   const [whatsappNumber, setWhatsappNumber] = useState(existingTenant?.whatsappNumber ?? '');
+  const [adminName, setAdminName] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const selectedCountry = countries?.find((country) => country.code === countryCode);
   const isSaving = createTenant.isPending || updateTenant.isPending;
+  const onboardingValid =
+    isEditing ||
+    (adminName.trim().length >= 2 &&
+      adminEmail.trim().length > 0 &&
+      adminPassword.length >= 6);
 
   const handleCountryChange = (value: string) => {
     const country = countries?.find((item) => item.code === value);
@@ -77,8 +89,10 @@ function TenantForm({
     setCurrencyCode(country?.defaultCurrencyCode ?? '');
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!onboardingValid || isSaving) return;
+    setSubmitError(null);
 
     const payload = {
       name,
@@ -92,10 +106,30 @@ function TenantForm({
       whatsappNumber: whatsappNumber || undefined,
     };
 
-    if (isEditing && tenantId) {
-      updateTenant.mutate({ id: tenantId, data: payload }, { onSuccess: onClose });
-    } else {
-      createTenant.mutate(payload, { onSuccess: onClose });
+    try {
+      if (isEditing && tenantId) {
+        await updateTenant.mutateAsync({ id: tenantId, data: payload });
+        toast.success('Tenant actualizado', 'Los datos base de la tienda quedaron guardados.');
+      } else {
+        await createTenant.mutateAsync({
+          ...payload,
+          adminName: adminName.trim(),
+          adminEmail: adminEmail.trim(),
+          adminPassword,
+        });
+        toast.success(
+          'Tenant y administrador creados',
+          `${adminName.trim()} ya puede iniciar sesión como administrador de ${name.trim()}.`
+        );
+      }
+      onClose();
+    } catch (error) {
+      const message = describeOperationError(
+        error,
+        'No se pudo guardar el tenant. Verificá los datos e intentá nuevamente.'
+      );
+      setSubmitError(message);
+      toast.error('No se pudo guardar el tenant', message);
     }
   };
 
@@ -103,20 +137,35 @@ function TenantForm({
     <Dialog
       onClose={onClose}
       title={isEditing ? 'Editar tenant' : 'Crear tenant'}
-      description="Configurá los datos base de la tienda y su país operativo."
+      description={
+        isEditing
+          ? 'Configurá los datos base de la tienda y su país operativo.'
+          : 'Creá la tienda junto con su primer administrador para que quede operativa al instante.'
+      }
       size="lg"
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>
             Cancelar
           </Button>
-          <Button type="submit" form="tenant-form" loading={isSaving}>
-            {isEditing ? 'Guardar cambios' : 'Crear tenant'}
+          <Button
+            type="submit"
+            form="tenant-form"
+            loading={isSaving}
+            disabled={!onboardingValid || isSaving}
+          >
+            {isEditing ? 'Guardar cambios' : 'Crear tenant y administrador'}
           </Button>
         </>
       }
     >
       <form id="tenant-form" onSubmit={handleSubmit} className="space-y-4">
+        {submitError && (
+          <Alert variant="error" title="No se pudo guardar el tenant">
+            {submitError}
+          </Alert>
+        )}
+
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Nombre" htmlFor="tenant-name" required>
             <Input
@@ -221,10 +270,55 @@ function TenantForm({
           />
         </FormField>
 
-        {(createTenant.isError || updateTenant.isError) && (
-          <Alert variant="error">
-            No se pudo guardar el tenant. Verificá los datos e intentá nuevamente.
-          </Alert>
+        {!isEditing && (
+          <div className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-900">Primer administrador</h3>
+              <p className="mt-0.5 text-xs leading-5 text-zinc-500">
+                Recibirá acceso completo a esta tienda para crear sucursales, catálogo y usuarios.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField label="Nombre" htmlFor="tenant-admin-name" required>
+                <Input
+                  id="tenant-admin-name"
+                  value={adminName}
+                  onChange={(event) => setAdminName(event.target.value)}
+                  disabled={isSaving}
+                  required
+                />
+              </FormField>
+
+              <FormField label="Email" htmlFor="tenant-admin-email" required>
+                <Input
+                  id="tenant-admin-email"
+                  type="email"
+                  value={adminEmail}
+                  onChange={(event) => setAdminEmail(event.target.value)}
+                  disabled={isSaving}
+                  required
+                />
+              </FormField>
+            </div>
+
+            <FormField
+              label="Contraseña"
+              htmlFor="tenant-admin-password"
+              required
+              hint="Mínimo 6 caracteres."
+            >
+              <Input
+                id="tenant-admin-password"
+                type="password"
+                value={adminPassword}
+                onChange={(event) => setAdminPassword(event.target.value)}
+                minLength={6}
+                disabled={isSaving}
+                required
+              />
+            </FormField>
+          </div>
         )}
       </form>
     </Dialog>

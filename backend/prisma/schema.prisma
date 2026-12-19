@@ -86,6 +86,7 @@ model Tenant {
   description    String?
   whatsappNumber String?
   active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
 
   users          User[]
   branches       Branch[]
