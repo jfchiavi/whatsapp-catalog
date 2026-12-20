@@ -72,7 +72,7 @@ export function StockValueBarChart({ data }: Props) {
           <Bar
             dataKey="inventoryValue"
             name="Valor en stock"
-            fill="#16a34a"
+            fill="#2563eb"
             radius={[0, 6, 6, 0]}
             maxBarSize={28}
           />
