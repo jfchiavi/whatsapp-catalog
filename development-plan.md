@@ -1332,15 +1332,15 @@ Evitar efectos invisibles al importar y lograr reportes consistentes en el mismo
 
 ### Checks automatizados y E2E API
 
-- [x] Backend: `npm test` → 19 archivos / 148 pruebas OK (incluye 5 pruebas nuevas en `payments-flow.test.ts` y 3 en `cash-report.test.ts`); `npx tsc --noEmit` OK; build de Next.js OK dentro de Docker.
-- [x] Frontend: `npm test` → 24 archivos / 37 pruebas OK; `npx tsc -b` OK; `npm run build` (Vite) OK.
-- [x] Legacy: sin rutas `/api/sales` ni `/api/whatsapp/orders` (404 en Docker) ni referencias activas a `Sale`/`SaleItem`/`WhatsappOrder` en backend/frontend; solo quedan en el archivo histórico `backend/prisma/migrations_old/` y un string de fixture `title: 'Sale'` en `storefront.test.ts`.
+- [x] Backend: `npm test` → 19 archivos / 149 pruebas OK (incluye 6 pruebas nuevas en `payments-flow.test.ts` y 3 en `cash-report.test.ts`); `npx tsc --noEmit` OK; build de Next.js OK dentro de Docker.
+- [x] Frontend: `npm test` → 25 archivos / 38 pruebas OK; `npx tsc -b` OK; `npm run build` (Vite) OK; imagen Docker del frontend reconstruida y verificada por HTTP (bundle nuevo con `byCurrency`/`Pendiente`, `/` 200, proxy `/api` 200).
+- [x] Legacy: sin rutas `/api/sales` ni `/api/whatsapp/orders` (404 en Docker) ni referencias a `Sale`/`SaleItem`/`WhatsappOrder` en backend/frontend; se eliminó `backend/prisma/migrations_old/` y se renombró el fixture de test con literal `Sale`.
 - [x] E2E API contra Docker + seed validado (`admin@demo.com`): POS con pagos mixtos exactos, mismatch sin mover stock y doble submit idempotente.
 - [x] E2E web prepago: carrito público, orden única al reintentar, reserva de stock, pago parcial/total, finalización de stock una sola vez, polling pending/paid, 404 cross-tenant, errores controlados sin configuración de pago/facturación y webhook inválido rechazado.
 - [x] E2E web contra entrega: reserva al crear, pago anticipado sin salida de stock, `SALE_OUT` en `PREPARING`, cancelación posterior con `RETURN` y cancelación previa liberando solo reserva.
 - [x] E2E WhatsApp: ítems/precios editables con re-reserva atómica, seña `PARTIAL`, `PREPARING` parcial, `DELIVERED` bloqueado sin pago, autorización/revocación/reautorización de crédito, salida de stock en entrega con crédito, pago posterior sin doble movimiento, aislamiento de sucursal para SELLER y revocación solo para managers.
 - [x] E2E devoluciones/reembolsos: devolución parcial acumulada con tope, reembolsos parciales y totales, `paymentStatus` recalculado, stock intacto por reembolsos y orden `REFUNDED` sin nuevos pagos.
-- [x] E2E caja: filtros por fecha/método/sucursal, resumen capturado/reembolsado/neto, exportación CSV y alcance forzado a sucursal para managers; consultas inválidas ahora devuelven `400 VALIDATION_ERROR` en lugar de `500`.
+- [x] E2E caja: filtros por fecha/método/sucursal/moneda, resumen separado por moneda con capturado/reembolsado/neto/pendiente, exportación CSV y alcance forzado a sucursal para managers; consultas inválidas devuelven `400 VALIDATION_ERROR`.
 - [x] E2E checkout público: carrito, creación única de orden, reintento, link de WhatsApp, validación de email, polling pending/partial/paid y reintento de facturación bloqueado si no está pagado.
 - [x] Aislamiento: JWT prevalece sobre `X-Tenant-ID`; SELLER solo lista/consulta órdenes de su sucursal.
 - [x] Base local reseedeada con `seed-docker.sql` al finalizar la validación.
@@ -1354,14 +1354,15 @@ Evitar efectos invisibles al importar y lograr reportes consistentes en el mismo
 - [x] Crédito de entrega: autorización bloqueada en órdenes cerradas, revocación bloqueada tras entrega, limpieza de metadatos y permiso de manager.
 - [x] Checkout polling expone `gatewayStatus: 'partial'` en pagos parciales y UI muestra badge “Pago parcial”.
 - [x] UI WhatsApp permite editar precios unitarios; se ocultan pagos adicionales en POS/pagadas y controles de crédito/devolución según rol/estado.
-- [x] Validación Zod de filtros de caja y exportación (`cash.schema.ts`) con `400 VALIDATION_ERROR`.
+- [x] Validación Zod de filtros de caja y exportación (`cash.schema.ts`) con `400 VALIDATION_ERROR`, moneda ISO 4217 y KPI de pendientes.
+- [x] Crédito de entrega: autorización y revocación auditadas en `AuditLog` con actor, tenant y orden (`CREDIT_DELIVERY_AUTHORIZE`/`CREDIT_DELIVERY_REVOKE`).
+- [x] Limpieza legacy: eliminado `backend/prisma/migrations_old/` y renombrado el fixture `title: 'Promo'`.
 
 ### Pendientes
 
-- [ ] Validación visual en navegador del frontend actualizado (Drawer de órdenes, POS, edición de precios WhatsApp, Caja/CSV, badge parcial de checkout). El build local, `tsc` y pruebas pasan; la imagen Docker del frontend no se reconstruyó en esta sesión por pedido explícito.
+- [ ] Validación visual en navegador del frontend actualizado (Drawer de órdenes, POS, edición de precios WhatsApp, Caja/CSV, badge parcial de checkout). El build local, `tsc`, pruebas, imagen Docker reconstruida y smoke HTTP/proxy/bundle pasan; falta revisión visual manual.
 - [ ] Sandbox real de Libélula/Mercado Pago: QR/link, webhook pagado, factura nativa; y FactElec/ARCA con credenciales reales (los caminos felices están cubiertos por pruebas con mock/fetch).
 - [ ] Confirmación manual del usuario de los checks `[ ]` de slices/fases previas.
-- [ ] Decidir limpieza del archivo histórico `backend/prisma/migrations_old/` (no se aplica; conserva SQL legacy).
 
 ---
 
@@ -1410,6 +1411,6 @@ Actualizar esta sección después de cada sesión de trabajo. `[x]` requiere evi
 - [x] Última actualización anterior: relevamiento de LaPyme/facturas — proveedor, integración multitenant, requisitos por tenant AR y riesgos registrados en el plan.
 - [x] Última actualización de código (Slice 16): marketplace filtrado por `country` solo con tenants activos, `GET /api/countries` con conteos, `PlatformHome` y `Marketplace` por país, rutas `/:countrySlug`, `/:countrySlug/:tenantSlug`, `.../catalogo` y `.../product/:id`, redirect legacy `/t/:tenantSlug`, `TenantProvider` validando país en `/tenant/[slug]/config`, links de Header/tarjetas/secciones con país y flujo público resolviendo el tenant desde el contexto validado (JWT o `X-Tenant-ID`) en vez del body. Backend 177 tests, builds backend/frontend, `tsc` y ESLint focalizado OK.
 
-- [x] Refactor Omnicanal Unificado implementado y validado por API/E2E — schema `Order`/`Payment`/stock con reservas y baseline limpia aplicada; backend core, endpoints nuevos, POS modal, Órdenes con filtro por canal y Drawer reutilizando el detalle, pagos/logística/crédito/revocación, devoluciones parciales en UI, edición de ítems/precios WhatsApp con reserva transaccional, comprobante PDF desde la orden, Caja con exportación CSV y seed actualizado. Backend 19 archivos / 148 pruebas y frontend 24 archivos / 37 pruebas OK; `tsc --noEmit` backend, `tsc -b` frontend y builds OK; E2E API completo contra Docker (POS, web prepago/COD, WhatsApp, devoluciones/reembolsos, caja/CSV, checkout público, aislamiento y rutas legacy) OK; DB local reseedeada. Pendiente: validación visual en navegador (sin reconstruir imagen frontend Docker), sandbox real de pagos/facturación, confirmación manual de checks y decidir limpieza de `backend/prisma/migrations_old/`.
+- [x] Refactor Omnicanal Unificado implementado y validado por API/E2E — schema `Order`/`Payment`/stock con reservas y baseline limpia aplicada; backend core, endpoints nuevos, POS modal, Órdenes con filtro por canal y Drawer reutilizando el detalle, pagos/logística/crédito/revocación, devoluciones parciales en UI, edición de ítems/precios WhatsApp con reserva transaccional, comprobante PDF desde la orden, Caja con exportación CSV y seed actualizado. Backend 19 archivos / 149 pruebas y frontend 25 archivos / 38 pruebas OK; `tsc --noEmit` backend, `tsc -b` frontend y builds OK; E2E API completo contra Docker (POS, web prepago/COD, WhatsApp, devoluciones/reembolsos, caja/CSV multimoneda con pendientes, checkout público, aislamiento y rutas legacy) OK; auditoría de crédito validada; imagen Docker frontend reconstruida y smoke HTTP/proxy/bundle OK; DB local reseedeada. Pendiente: validación visual manual en navegador, sandbox real de pagos/facturación y confirmación manual de checks.
 
 Cuando el usuario solicite **"Actualizar progreso"**, comparar este checklist con el código actual y con la evidencia proporcionada. Cuando solicite **"Continuar con el Slice #"**, trabajar únicamente en ese slice, mantener los contratos anteriores y actualizar esta sección al terminar.

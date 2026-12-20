@@ -39,6 +39,7 @@ describe('Omnicanal unified order flow', () => {
   });
 
   afterAll(async () => {
+    await prisma.auditLog.deleteMany({ where: { tenantId } });
     await prisma.payment.deleteMany({ where: { tenantId } });
     await prisma.stockMovement.deleteMany({ where: { tenantId } });
     await prisma.order.deleteMany({ where: { tenantId } });

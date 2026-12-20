@@ -11,12 +11,19 @@ const isoDateSchema = z
 const optional = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => (value === '' || value === undefined ? undefined : value), schema.optional());
 
+const currencySchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z]{3}$/, 'Currency must use ISO 4217 format')
+  .transform((value) => value.toUpperCase());
+
 export const cashQuerySchema = z
   .object({
     from: optional(isoDateSchema),
     to: optional(isoDateSchema),
     branchId: optional(z.string().uuid()),
     method: optional(z.enum(['CASH', 'TRANSFER', 'CARD', 'QR_GATEWAY', 'OTHER'])),
+    currencyCode: optional(currencySchema),
     page: optional(z.coerce.number().int().min(1)),
     pageSize: optional(z.coerce.number().int().min(1).max(100)),
   })
@@ -31,6 +38,7 @@ export const cashExportQuerySchema = z
     to: optional(isoDateSchema),
     branchId: optional(z.string().uuid()),
     method: optional(z.enum(['CASH', 'TRANSFER', 'CARD', 'QR_GATEWAY', 'OTHER'])),
+    currencyCode: optional(currencySchema),
   })
   .refine(
     ({ from, to }) => !from || !to || new Date(`${from}T00:00:00.000Z`) <= new Date(`${to}T23:59:59.999Z`),

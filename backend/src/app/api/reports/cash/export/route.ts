@@ -32,11 +32,13 @@ export async function GET(req: NextRequest) {
     const tenantId = requireTenantId(auth.tenantId, 'cash report');
     const branchId = auth.branchId ?? parsed.data.branchId;
     const method = parsed.data.method as PaymentMethod | undefined;
+    const currencyCode = parsed.data.currencyCode;
     const { from, to } = cashDateRange(parsed.data.from, parsed.data.to);
     const where = {
       tenantId,
       ...(branchId ? { branchId } : {}),
       ...(method ? { method } : {}),
+      ...(currencyCode ? { currencyCode } : {}),
       ...(from || to ? { paidAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
     };
     const payments = await prisma.payment.findMany({

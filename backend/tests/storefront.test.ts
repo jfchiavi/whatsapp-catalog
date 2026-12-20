@@ -78,7 +78,7 @@ describe('Storefront service', () => {
         id: 'promotion-one',
         type: 'promotion',
         enabled: true,
-        title: 'Sale',
+        title: 'Promo',
         description: 'Limited promotion',
         imageUrl: null,
         ctaLabel: 'Shop',

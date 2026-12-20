@@ -8,21 +8,50 @@ export interface CashPaymentRecord {
   branch?: { id: string; name: string } | null;
   createdByUser?: { id: string; name: string } | null;
 }
+export interface CashCurrencySummary {
+  currencyCode: string;
+  captured: number;
+  refunded: number;
+  net: number;
+  pending: number;
+}
+export interface CashReportSummary {
+  currencyCode: string | null;
+  captured: number;
+  refunded: number;
+  net: number;
+  pending: number;
+  byCurrency: CashCurrencySummary[];
+}
 export interface CashReport {
-  summary: { captured: number; refunded: number; net: number };
+  summary: CashReportSummary;
   records: CashPaymentRecord[];
   meta: { page: number; pageSize: number; total: number };
 }
-export const fetchCashReport = async (filters: { from?: string; to?: string; branchId?: string; method?: string; page?: number; pageSize?: number }): Promise<CashReport> => {
+export interface CashFilters {
+  from?: string;
+  to?: string;
+  branchId?: string;
+  method?: string;
+  currencyCode?: string;
+}
+export interface CashReportFilters extends CashFilters {
+  page?: number;
+  pageSize?: number;
+}
+
+const toParams = (filters: CashFilters) => {
   const params: Record<string, string> = {};
-  Object.entries(filters).forEach(([k, v]) => { if (v) params[k] = String(v); });
-  const { data } = await api.get('/reports/cash', { params });
+  Object.entries(filters).forEach(([key, value]) => { if (value) params[key] = String(value); });
+  return params;
+};
+
+export const fetchCashReport = async (filters: CashReportFilters): Promise<CashReport> => {
+  const { data } = await api.get('/reports/cash', { params: toParams(filters) });
   return data;
 };
 
-export const exportCashReportCsv = async (filters: { from?: string; to?: string; branchId?: string; method?: string }): Promise<void> => {
-  const params: Record<string, string> = {};
-  Object.entries(filters).forEach(([k, v]) => { if (v) params[k] = String(v); });
-  const { data } = await api.get('/reports/cash/export', { params, responseType: 'text' });
+export const exportCashReportCsv = async (filters: CashFilters): Promise<void> => {
+  const { data } = await api.get('/reports/cash/export', { params: toParams(filters), responseType: 'text' });
   downloadCsv(data, 'caja.csv');
 };

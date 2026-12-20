@@ -1,5 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 import { prisma } from '../src/lib/prisma';
+import { generateAccessToken } from '../src/lib/auth';
+import { GET as cashGET } from '../src/app/api/reports/cash/route';
 import {
   addToCart, getOrCreateCart, setCartBranch, submitCart,
 } from '../src/modules/cart/cart.service';
@@ -346,9 +349,19 @@ describe('Unified checkout, webhooks and billing', () => {
       items: [{ variantId, quantity: 1 }],
     });
     await authorizeCreditDelivery(tenantId, order.id, userId, 'Autorizado inicialmente');
-    const revoked = await revokeCreditDelivery(tenantId, order.id);
+    const revoked = await revokeCreditDelivery(tenantId, order.id, null, userId);
     expect(revoked.allowCreditDelivery).toBe(false);
     expect(revoked.creditDeliveryNote).toBeNull();
+    const auditLogs = await prisma.auditLog.findMany({
+      where: { tenantId, entity: 'Order', entityId: order.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(auditLogs).toHaveLength(2);
+    expect(auditLogs.map((entry) => (entry.changes as { operation?: string })?.operation)).toEqual([
+      'CREDIT_DELIVERY_AUTHORIZE',
+      'CREDIT_DELIVERY_REVOKE',
+    ]);
+    expect(auditLogs.every((entry) => entry.userId === userId)).toBe(true);
 
     await transitionOrderFulfillment(tenantId, order.id, 'CONFIRMED', userId);
     await transitionOrderFulfillment(tenantId, order.id, 'PREPARING', userId);
@@ -356,5 +369,60 @@ describe('Unified checkout, webhooks and billing', () => {
     await expect(
       transitionOrderFulfillment(tenantId, order.id, 'DELIVERED', userId)
     ).rejects.toMatchObject({ code: 'CREDIT_DELIVERY_NOT_AUTHORIZED' });
+  });
+
+  it('cash report separates summary by currency and includes pending payments', async () => {
+    const order = await createWhatsappOrder(tenantId, userId, {
+      branchId,
+      customerName: 'Cash Currency Customer',
+      customerPhone: '59170000888',
+      message: 'Caja multimoneda',
+      items: [{ variantId, quantity: 1 }],
+    });
+    await recordManualPayment(tenantId, order.id, { amount: 40, method: 'CASH', createdByUserId: userId });
+    await recordManualPayment(tenantId, order.id, {
+      amount: 10,
+      method: 'TRANSFER',
+      status: 'PENDING',
+      createdByUserId: userId,
+    });
+    await prisma.payment.create({
+      data: {
+        tenantId,
+        branchId,
+        orderId: order.id,
+        amount: 25,
+        currencyCode: 'USD',
+        method: 'CASH',
+        status: 'COMPLETED',
+        paidAt: new Date(),
+      },
+    });
+
+    const token = generateAccessToken({ userId, role: 'ADMIN', tenantId, branchId: null });
+    const headers = { Authorization: `Bearer ${token}` };
+    const response = await cashGET(
+      new NextRequest('http://localhost/api/reports/cash', { headers })
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.data.summary.byCurrency).toEqual([
+      { currencyCode: 'BOB', captured: 40, refunded: 0, net: 40, pending: 10 },
+      { currencyCode: 'USD', captured: 25, refunded: 0, net: 25, pending: 0 },
+    ]);
+
+    const filtered = await cashGET(
+      new NextRequest('http://localhost/api/reports/cash?currencyCode=bob', { headers })
+    );
+    expect(filtered.status).toBe(200);
+    const filteredBody = await filtered.json();
+    expect(filteredBody.data.summary).toMatchObject({
+      currencyCode: 'BOB',
+      captured: 40,
+      refunded: 0,
+      net: 40,
+      pending: 10,
+    });
+    expect(filteredBody.data.summary.byCurrency).toHaveLength(1);
   });
 });

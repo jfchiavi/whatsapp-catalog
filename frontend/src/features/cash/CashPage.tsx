@@ -26,6 +26,10 @@ export default function CashPage() {
   const [page, setPage] = useState(1);
   const query = useCashReport({ from: from || undefined, to: to || undefined, branchId: branchId || undefined, method: method || undefined, page, pageSize: 15 });
   const report = query.data;
+  const currencySummaries = report?.summary.byCurrency ?? [];
+  const displaySummaries = currencySummaries.length > 0
+    ? currencySummaries
+    : [{ currencyCode: null, captured: 0, refunded: 0, net: 0, pending: 0 }];
   const columns: ColumnDef<CashPaymentRecord>[] = [
     { accessorKey: 'paidAt', header: 'Fecha', cell: ({ row }) => <span className="text-xs text-zinc-500">{new Date(row.original.paidAt ?? row.original.createdAt).toLocaleString('es-BO')}</span> },
     { accessorKey: 'method', header: 'Método', cell: ({ row }) => <Badge variant="info">{row.original.method}</Badge> },
@@ -43,10 +47,20 @@ export default function CashPage() {
         <Select aria-label="Sucursal" value={branchId} onChange={(e) => { setBranchId(e.target.value); setPage(1); }}><option value="">Todas las sucursales</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
         <Select aria-label="Método" value={method} onChange={(e) => { setMethod(e.target.value); setPage(1); }}><option value="">Todos los métodos</option>{['CASH','TRANSFER','CARD','QR_GATEWAY','OTHER'].map((m) => <option key={m} value={m}>{m}</option>)}</Select>
       </Card>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="p-4"><p className="text-xs text-zinc-500">Capturado</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(report?.summary.captured ?? 0)}</p></Card>
-        <Card className="p-4"><p className="text-xs text-zinc-500">Reembolsado</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(report?.summary.refunded ?? 0)}</p></Card>
-        <Card className="p-4"><p className="text-xs text-zinc-500">Neto</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(report?.summary.net ?? 0)}</p></Card>
+      <div className="space-y-4">
+        {displaySummaries.map((summary) => (
+          <div key={summary.currencyCode ?? 'default'} className="space-y-2">
+            {currencySummaries.length > 1 && (
+              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{summary.currencyCode}</p>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Card className="p-4"><p className="text-xs text-zinc-500">Capturado</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(summary.captured, { currencyCode: summary.currencyCode })}</p></Card>
+              <Card className="p-4"><p className="text-xs text-zinc-500">Reembolsado</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(summary.refunded, { currencyCode: summary.currencyCode })}</p></Card>
+              <Card className="p-4"><p className="text-xs text-zinc-500">Neto</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(summary.net, { currencyCode: summary.currencyCode })}</p></Card>
+              <Card className="p-4"><p className="text-xs text-zinc-500">Pendiente</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(summary.pending, { currencyCode: summary.currencyCode })}</p></Card>
+            </div>
+          </div>
+        ))}
       </div>
       <DataTable ariaLabel="Movimientos de caja" columns={columns} data={report?.records ?? []} getRowId={(r) => r.id} isLoading={query.isLoading} isFetching={query.isFetching} enableSorting={false} error={query.isError ? 'No se pudo cargar la caja.' : undefined} onRetry={() => void query.refetch()} emptyTitle="Sin movimientos de caja" manualPagination={{ pageIndex: Math.max(0, (report?.meta.page ?? 1) - 1), pageSize: report?.meta.pageSize ?? 15, pageCount: Math.max(1, Math.ceil((report?.meta.total ?? 0) / (report?.meta.pageSize ?? 15))), total: report?.meta.total ?? 0, onPageChange: (i) => setPage(i + 1) }} />
     </div>

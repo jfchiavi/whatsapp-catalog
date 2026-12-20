@@ -22,6 +22,8 @@ describe('Cash report query validation', () => {
       'from=notadate',
       'from=2026-12-20&to=2026-12-19',
       'branchId=not-a-uuid',
+      'currencyCode=US',
+      'currencyCode=US1',
       'page=0',
       'pageSize=500',
     ];
@@ -35,7 +37,7 @@ describe('Cash report query validation', () => {
   });
 
   it('rejects invalid export filters with VALIDATION_ERROR', async () => {
-    for (const query of ['method=FOO', 'from=bad', 'branchId=invalid']) {
+    for (const query of ['method=FOO', 'from=bad', 'branchId=invalid', 'currencyCode=US']) {
       const response = await cashExportGET(
         new NextRequest(`http://localhost/api/reports/cash/export?${query}`, { headers })
       );

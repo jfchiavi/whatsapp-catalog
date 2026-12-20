@@ -57,7 +57,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const order = await revokeCreditDelivery(
       requireTenantId(auth.tenantId, 'orders'),
       id,
-      auth.branchId
+      auth.branchId,
+      auth.userId
     );
     return NextResponse.json({ success: true, data: order });
   } catch (error) {

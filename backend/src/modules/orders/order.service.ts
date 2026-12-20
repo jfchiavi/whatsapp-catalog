@@ -8,6 +8,7 @@ import type {
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { roundMoney } from '@/lib/money';
+import { logAction } from '@/modules/audit/audit.service';
 import { findOrCreateCustomer } from '@/modules/customers/customers.service';
 import { getEffectiveTenantContext } from '@/modules/countries/country.service';
 import { createNotification } from '@/modules/notifications/notifications.service';
@@ -692,13 +693,27 @@ export const authorizeCreditDelivery = async (
       creditDeliveryNote: note.trim(),
     },
   });
+  await logAction({
+    tenantId,
+    userId: actorId,
+    action: 'UPDATE',
+    entity: 'Order',
+    entityId: orderId,
+    changes: {
+      operation: 'CREDIT_DELIVERY_AUTHORIZE',
+      allowCreditDelivery: true,
+      previousAllowCreditDelivery: order.allowCreditDelivery,
+      note: note.trim(),
+    },
+  }).catch(() => undefined);
   return (await getOrderById(tenantId, orderId))!;
 };
 
 export const revokeCreditDelivery = async (
   tenantId: string,
   orderId: string,
-  branchId?: string | null
+  branchId?: string | null,
+  actorId?: string | null
 ) => {
   const order = await loadOrder(tenantId, orderId, branchId);
   if (order.fulfillmentStatus === 'DELIVERED') {
@@ -713,6 +728,19 @@ export const revokeCreditDelivery = async (
       creditDeliveryNote: null,
     },
   });
+  await logAction({
+    tenantId,
+    userId: actorId ?? null,
+    action: 'UPDATE',
+    entity: 'Order',
+    entityId: orderId,
+    changes: {
+      operation: 'CREDIT_DELIVERY_REVOKE',
+      allowCreditDelivery: false,
+      previousAllowCreditDelivery: order.allowCreditDelivery,
+      previousNote: order.creditDeliveryNote ?? null,
+    },
+  }).catch(() => undefined);
   return (await getOrderById(tenantId, orderId))!;
 };
 
