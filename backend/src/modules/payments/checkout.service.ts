@@ -38,7 +38,7 @@ const toGatewayStatus = (
   if (paymentStatus === 'PAID' || paymentStatus === 'REFUNDED') return 'paid';
   if (payments.some((payment) => payment.status === 'PENDING')) return 'initiated';
   if (payments.some((payment) => payment.status === 'FAILED')) return 'failed';
-  if (payments.some((payment) => payment.status === 'COMPLETED')) return 'paid';
+  if (paymentStatus === 'PARTIAL') return 'partial';
   return null;
 };
 

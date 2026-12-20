@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus, Search } from 'lucide-react';
+import { Dialog } from '@/components/dashboard/ui/Dialog';
+import { OrderDetailPanel } from './OrderDetailPanel';
 import { useAuthStore } from '@/store/auth.store';
 import { useOrders } from '@/hooks/useCart';
 import { useMoney } from '@/hooks/useMoney';
@@ -32,6 +34,7 @@ export default function OrdersPage() {
   const [fulfillmentStatus, setFulfillmentStatus] = useState<OrderFulfillmentStatus | ''>('');
   const [customer, setCustomer] = useState('');
   const [posOpen, setPosOpen] = useState(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const debouncedCustomer = useDebounce(customer, 300);
 
   const ordersQuery = useOrders(tenantId, {
@@ -49,7 +52,7 @@ export default function OrdersPage() {
     { accessorKey: 'totalSnapshot', header: 'Total', meta: { align: 'right' }, cell: ({ row }) => <span className="font-medium tabular-nums">{format(row.original.totalSnapshot, { currencyCode: row.original.currencyCode })}</span> },
     { accessorKey: 'paymentStatus', header: 'Cobro', cell: ({ row }) => <Badge variant={PAYMENT_VARIANTS[row.original.paymentStatus]}>{PAYMENT_LABELS[row.original.paymentStatus]}</Badge> },
     { accessorKey: 'fulfillmentStatus', header: 'Logística', cell: ({ row }) => <Badge variant={FULFILLMENT_VARIANTS[row.original.fulfillmentStatus]}>{FULFILLMENT_LABELS[row.original.fulfillmentStatus]}</Badge> },
-    { id: 'actions', header: '', meta: { align: 'right' }, cell: ({ row }) => <Button variant="outline" size="sm" onClick={() => window.location.assign(`/orders/${row.original.id}`)}>Abrir</Button> },
+    { id: 'actions', header: '', meta: { align: 'right' }, cell: ({ row }) => <Button variant="outline" size="sm" onClick={() => setSelectedOrderId(row.original.id)}>Abrir</Button> },
   ];
 
   if (!tenantId) return <Alert variant="warning" title="Sesión sin tenant activo">Iniciá sesión con un usuario de una tienda.</Alert>;
@@ -67,6 +70,11 @@ export default function OrdersPage() {
       </Card>
       <DataTable ariaLabel="Listado de órdenes" columns={columns} data={ordersQuery.data ?? []} getRowId={(o) => o.id} isLoading={ordersQuery.isLoading} isFetching={ordersQuery.isFetching} error={ordersQuery.isError ? 'No se pudieron cargar las órdenes.' : undefined} onRetry={() => void ordersQuery.refetch()} emptyTitle="No hay órdenes" emptyDescription="Las ventas POS, pedidos web y WhatsApp aparecerán acá." initialPageSize={15} />
       {posOpen && <PosOrderModal onClose={() => setPosOpen(false)} />}
+      {selectedOrderId && (
+        <Dialog placement="right" size="xl" title="Detalle de orden" onClose={() => setSelectedOrderId(null)}>
+          <OrderDetailPanel orderId={selectedOrderId} onClose={() => setSelectedOrderId(null)} />
+        </Dialog>
+      )}
     </div>
   );
 }

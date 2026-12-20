@@ -19,6 +19,9 @@ const describeStatus = (
   if (gatewayStatus === 'paid') {
     return { label: 'Pago confirmado', className: 'bg-green-100 text-green-700' };
   }
+  if (gatewayStatus === 'partial') {
+    return { label: 'Pago parcial', className: 'bg-blue-100 text-blue-700' };
+  }
   if (gatewayStatus === 'failed') {
     return { label: 'Pago fallido', className: 'bg-red-100 text-red-700' };
   }

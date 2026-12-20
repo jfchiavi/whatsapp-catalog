@@ -19,8 +19,8 @@ RESTART IDENTITY CASCADE;
 
 -- Countries
 INSERT INTO "Country" (code, slug, name, "defaultCurrencyCode", "supportedCurrencies", locale, timezone, "phonePrefix", "supportedPaymentGateways", "supportedBillingProviders", active, "updatedAt") VALUES
-  ('BO', 'bolivia', 'Bolivia', 'BOB', ARRAY['BOB','USD'], 'es-BO', 'America/La_Paz', '591', ARRAY[]::"PaymentGatewayType"[], ARRAY[]::"BillingProviderType"[], true, NOW()),
-  ('AR', 'argentina', 'Argentina', 'ARS', ARRAY['ARS','USD'], 'es-AR', 'America/Argentina/Buenos_Aires', '54', ARRAY[]::"PaymentGatewayType"[], ARRAY[]::"BillingProviderType"[], true, NOW());
+  ('BO', 'bo', 'Bolivia', 'BOB', ARRAY['BOB','USD'], 'es-BO', 'America/La_Paz', '+591', ARRAY['LIBELULA','CUCU']::"PaymentGatewayType"[], ARRAY['FACTELEC','LIBELULA_NATIVE']::"BillingProviderType"[], true, NOW()),
+  ('AR', 'ar', 'Argentina', 'ARS', ARRAY['ARS','USD'], 'es-AR', 'America/Argentina/Buenos_Aires', '+54', ARRAY['MERCADO_PAGO']::"PaymentGatewayType"[], ARRAY['ARCA']::"BillingProviderType"[], true, NOW());
 
 -- Tenant
 INSERT INTO "Tenant" (id, name, slug, domain, "countryCode", "currencyCode", locale, timezone, "logoUrl", "primaryColor", description, "whatsappNumber", active) VALUES

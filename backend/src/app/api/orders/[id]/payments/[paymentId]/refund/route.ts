@@ -34,7 +34,7 @@ export async function POST(
       requireTenantId(auth.tenantId, 'orders'),
       id,
       paymentId,
-      { ...parsed.data, createdByUserId: auth.userId }
+      { ...parsed.data, createdByUserId: auth.userId, branchId: auth.branchId }
     );
     return NextResponse.json({ success: true, data: result }, { status: 201 });
   } catch (error) {

@@ -139,27 +139,56 @@ export const recordManualPayment = async (
     createdByUserId?: string | null;
     idempotencyKey?: string | null;
     status?: 'COMPLETED' | 'PENDING' | 'FAILED';
+    branchId?: string | null;
   }
 ) => {
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
-      where: { id: orderId, tenantId },
+      where: { id: orderId, tenantId, ...(input.branchId ? { branchId: input.branchId } : {}) },
       select: {
         id: true,
         branchId: true,
+        channel: true,
         currencyCode: true,
         paymentStatus: true,
+        fulfillmentStatus: true,
+        paymentCollectionMode: true,
+        totalSnapshot: true,
+        payments: { select: { amount: true, status: true } },
       },
     });
     if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+    if (order.fulfillmentStatus === 'CANCELLED') {
+      throw new AppError('Cancelled orders cannot receive payments', 400, 'ORDER_CANCELLED');
+    }
     if (order.paymentStatus === 'REFUNDED') {
       throw new AppError('Refunded orders cannot receive new payments', 400, 'ORDER_REFUNDED');
+    }
+    if (order.paymentStatus === 'PAID') {
+      throw new AppError('Order is already fully paid', 400, 'ORDER_ALREADY_PAID');
+    }
+    if (order.channel === 'POS_LOCAL') {
+      throw new AppError('POS orders do not accept additional payments', 400, 'PAYMENT_NOT_ALLOWED');
     }
     if (!Number.isFinite(input.amount) || input.amount <= 0) {
       throw new AppError('Payment amount must be positive', 400, 'INVALID_PAYMENT_AMOUNT');
     }
 
     const status = input.status ?? 'COMPLETED';
+    if (status === 'COMPLETED') {
+      const currentAmounts = calculateOrderPaymentAmounts(
+        order.payments,
+        roundMoney(order.totalSnapshot, order.currencyCode)
+      );
+      if (money(input.amount) > currentAmounts.balanceDue) {
+        throw new AppError(
+          'Payment amount exceeds the outstanding balance',
+          400,
+          'PAYMENT_EXCEEDS_BALANCE'
+        );
+      }
+    }
+
     const payment = await createPaymentInTransaction(tx, {
       tenantId,
       branchId: order.branchId,
@@ -178,7 +207,11 @@ export const recordManualPayment = async (
     const totals = await recalculateOrderPaymentStatus(tx, orderId, tenantId);
     if (totals.status === 'PAID') {
       const fullOrder = await tx.order.findFirst({ where: { id: orderId, tenantId }, include: { items: true } });
-      if (fullOrder && !fullOrder.finalizedAt && fullOrder.channel !== 'POS_LOCAL') {
+      const finalizesOnPayment =
+        fullOrder &&
+        (fullOrder.channel === 'WHATSAPP' ||
+          (fullOrder.channel === 'WEB_CHECKOUT' && fullOrder.paymentCollectionMode !== 'CASH_ON_DELIVERY'));
+      if (fullOrder && !fullOrder.finalizedAt && finalizesOnPayment) {
         await finalizeReservedStockInTransaction({
           tx, tenantId, branchId: fullOrder.branchId, orderId,
           items: fullOrder.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
@@ -200,11 +233,17 @@ export const refundOrderPayment = async (
     notes?: string | null;
     createdByUserId?: string | null;
     idempotencyKey?: string | null;
+    branchId?: string | null;
   } = {}
 ) => {
   return prisma.$transaction(async (tx) => {
     const original = await tx.payment.findFirst({
-      where: { id: paymentId, orderId, tenantId },
+      where: {
+        id: paymentId,
+        orderId,
+        tenantId,
+        ...(input.branchId ? { branchId: input.branchId } : {}),
+      },
     });
     if (!original) throw new AppError('Payment not found', 404, 'PAYMENT_NOT_FOUND');
     if (original.status !== 'COMPLETED' || original.refundOfPaymentId) {
@@ -248,9 +287,13 @@ export const refundOrderPayment = async (
   });
 };
 
-export const getOrderPayments = async (tenantId: string, orderId: string) => {
+export const getOrderPayments = async (
+  tenantId: string,
+  orderId: string,
+  branchId?: string | null
+) => {
   return prisma.payment.findMany({
-    where: { tenantId, orderId },
+    where: { tenantId, orderId, ...(branchId ? { branchId } : {}) },
     include: {
       createdByUser: { select: { id: true, name: true, email: true } },
     },

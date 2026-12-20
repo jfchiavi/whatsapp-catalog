@@ -63,9 +63,9 @@ const enrichOrder = (order: OrderWithPayments) => {
   return { ...order, ...amounts };
 };
 
-const loadOrder = async (tenantId: string, orderId: string) => {
+const loadOrder = async (tenantId: string, orderId: string, branchId?: string | null) => {
   const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
+    where: { id: orderId, tenantId, ...(branchId ? { branchId } : {}) },
     include: orderInclude,
   });
   if (!order) throw new AppError('Order not found', 404, 'NOT_FOUND');
@@ -128,9 +128,26 @@ const aggregateItems = (items: InputItem[]) => {
     map.set(item.variantId, {
       variantId: item.variantId,
       quantity: (existing?.quantity ?? 0) + item.quantity,
+      unitPrice: existing?.unitPrice ?? item.unitPrice,
     });
   }
   return [...map.values()];
+};
+
+const getReturnedQuantities = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string
+) => {
+  const movements = await tx.stockMovement.findMany({
+    where: { tenantId, orderId, type: 'RETURN' },
+    select: { variantId: true, quantity: true },
+  });
+  const returned = new Map<string, number>();
+  for (const movement of movements) {
+    returned.set(movement.variantId, (returned.get(movement.variantId) ?? 0) + movement.quantity);
+  }
+  return returned;
 };
 
 const prepareItems = async (
@@ -329,6 +346,13 @@ export const createWhatsappOrder = async (
     idempotencyKey?: string;
   }
 ) => {
+  if (input.idempotencyKey) {
+    const existing = await prisma.order.findFirst({
+      where: { tenantId, idempotencyKey: input.idempotencyKey },
+    });
+    if (existing) return (await getOrderById(tenantId, existing.id))!;
+  }
+  if (!input.items?.length) throw new AppError('At least one item is required', 400, 'EMPTY_ORDER');
   const customer = await findOrCreateCustomer(tenantId, {
     name: input.customerName.trim(),
     phone: input.customerPhone.trim(),
@@ -336,6 +360,10 @@ export const createWhatsappOrder = async (
   });
   const { currencyCode } = await getEffectiveTenantContext(tenantId);
   const order = await prisma.$transaction(async (tx) => {
+    const branch = await tx.branch.findFirst({
+      where: { id: input.branchId, tenantId, active: true },
+    });
+    if (!branch) throw new AppError('Branch not found or inactive', 404, 'BRANCH_NOT_FOUND');
     const items = await prepareItems(tx, tenantId, input.items, true, currencyCode);
     const total = roundMoney(
       items.reduce((sum, item) => sum + item.unitPriceSnapshot * item.quantity, 0),
@@ -347,7 +375,7 @@ export const createWhatsappOrder = async (
         id: orderId,
         tenantId,
         channel: 'WHATSAPP',
-        branchId: input.branchId,
+        branchId: branch.id,
         customerId: customer.id,
         representativeId: actorId,
         createdByUserId: actorId,
@@ -376,7 +404,7 @@ export const createWhatsappOrder = async (
     await reserveStockInTransaction({
       tx,
       tenantId,
-      branchId: input.branchId,
+      branchId: branch.id,
       orderId,
       items: items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
       userId: actorId,
@@ -384,6 +412,79 @@ export const createWhatsappOrder = async (
     return created;
   });
   return (await getOrderById(tenantId, order.id))!;
+};
+
+export const updateWhatsappOrderItems = async (
+  tenantId: string,
+  orderId: string,
+  actorId: string,
+  items: InputItem[],
+  branchId?: string | null
+) => {
+  if (!items?.length) throw new AppError('At least one item is required', 400, 'EMPTY_ORDER');
+  const order = await loadOrder(tenantId, orderId, branchId);
+  if (order.channel !== 'WHATSAPP') {
+    throw new AppError('Only WhatsApp orders can edit their quote items', 400, 'WHATSAPP_ONLY');
+  }
+  if (order.fulfillmentStatus !== 'PENDING' || order.finalizedAt) {
+    throw new AppError('Items can only be edited while the order is pending', 400, 'ORDER_NOT_EDITABLE');
+  }
+  if (order.payments.some((payment) => payment.status === 'COMPLETED')) {
+    throw new AppError('Items cannot be edited after receiving payments', 400, 'ORDER_HAS_PAYMENTS');
+  }
+
+  await prisma.$transaction(async (tx) => {
+    for (const oldItem of order.items) {
+      const released = await tx.$executeRaw`
+        UPDATE "Stock" SET "reservedQuantity" = "reservedQuantity" - ${oldItem.quantity}
+        WHERE "tenantId" = ${tenantId} AND "variantId" = ${oldItem.variantId}
+          AND "branchId" = ${order.branchId} AND "reservedQuantity" >= ${oldItem.quantity}
+      `;
+      if (released === 0) throw new AppError('Unable to release stock reservation', 400, 'RESERVATION_NOT_FOUND');
+      await tx.stockMovement.create({
+        data: {
+          variantId: oldItem.variantId, fromBranchId: order.branchId, toBranchId: order.branchId,
+          quantity: oldItem.quantity, type: 'RESERVATION_RELEASE', status: 'COMPLETED', orderId,
+          operationKey: `edit-release:${orderId}:${oldItem.variantId}:${randomUUID()}`,
+          userId: actorId, tenantId,
+        },
+      });
+    }
+
+    await tx.orderItem.deleteMany({ where: { orderId, tenantId } });
+    const prepared = await prepareItems(tx, tenantId, items, true, order.currencyCode);
+    const total = roundMoney(
+      prepared.reduce((sum, item) => sum + item.unitPriceSnapshot * item.quantity, 0), order.currencyCode
+    );
+    await tx.orderItem.createMany({
+      data: prepared.map((item) => ({
+        orderId, variantId: item.variantId, quantity: item.quantity,
+        unitPriceSnapshot: item.unitPriceSnapshot, skuSnapshot: item.skuSnapshot,
+        productNameSnapshot: item.productNameSnapshot, attributesSnapshot: item.attributesSnapshot,
+        tenantId,
+      })),
+    });
+    for (const item of prepared) {
+      const reserved = await tx.$executeRaw`
+        UPDATE "Stock" SET "reservedQuantity" = "reservedQuantity" + ${item.quantity}
+        WHERE "tenantId" = ${tenantId} AND "variantId" = ${item.variantId}
+          AND "branchId" = ${order.branchId} AND ("quantity" - "reservedQuantity") >= ${item.quantity}
+      `;
+      if (reserved === 0) throw new AppError('Insufficient available stock', 400, 'INSUFFICIENT_STOCK');
+      await tx.stockMovement.create({
+        data: {
+          variantId: item.variantId, fromBranchId: order.branchId, toBranchId: order.branchId,
+          quantity: item.quantity, type: 'RESERVATION', status: 'COMPLETED', orderId,
+          operationKey: `edit-reserve:${orderId}:${item.variantId}:${randomUUID()}`,
+          userId: actorId, tenantId,
+        },
+      });
+    }
+    await tx.order.update({ where: { id: orderId }, data: { totalSnapshot: total } });
+    await recalculateOrderPaymentStatus(tx, orderId, tenantId);
+  });
+
+  return (await getOrderById(tenantId, orderId))!;
 };
 
 const TRANSITIONS: Record<OrderFulfillmentStatus, OrderFulfillmentStatus[]> = {
@@ -400,9 +501,10 @@ export const transitionOrderFulfillment = async (
   tenantId: string,
   orderId: string,
   nextStatus: OrderFulfillmentStatus,
-  actorId?: string | null
+  actorId?: string | null,
+  branchId?: string | null
 ) => {
-  const order = await loadOrder(tenantId, orderId);
+  const order = await loadOrder(tenantId, orderId, branchId);
   if (!TRANSITIONS[order.fulfillmentStatus].includes(nextStatus)) {
     throw new AppError(
       `Cannot transition from ${order.fulfillmentStatus} to ${nextStatus}`,
@@ -478,9 +580,10 @@ export const transitionOrderFulfillment = async (
 export const cancelOrder = async (
   tenantId: string,
   orderId: string,
-  actorId?: string | null
+  actorId?: string | null,
+  branchId?: string | null
 ) => {
-  const order = await loadOrder(tenantId, orderId);
+  const order = await loadOrder(tenantId, orderId, branchId);
   if (order.fulfillmentStatus === 'CANCELLED') return enrichOrder(order);
   if (order.fulfillmentStatus === 'DELIVERED') {
     throw new AppError('Delivered orders require a return instead of cancellation', 400, 'ORDER_DELIVERED');
@@ -489,15 +592,25 @@ export const cancelOrder = async (
   await prisma.$transaction(async (tx) => {
     const items = order.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity }));
     if (order.finalizedAt) {
-      await returnStockInTransaction({
-        tx,
-        tenantId,
-        branchId: order.branchId,
-        orderId,
-        items,
-        userId: actorId,
-        operationKeyPrefix: `return:cancel:${orderId}:${randomUUID()}`,
-      });
+      const returned = await getReturnedQuantities(tx, tenantId, orderId);
+      const ordered = new Map<string, number>();
+      for (const item of order.items) {
+        ordered.set(item.variantId, (ordered.get(item.variantId) ?? 0) + item.quantity);
+      }
+      const pendingReturn = [...ordered.entries()]
+        .map(([variantId, quantity]) => ({ variantId, quantity: quantity - (returned.get(variantId) ?? 0) }))
+        .filter((item) => item.quantity > 0);
+      if (pendingReturn.length > 0) {
+        await returnStockInTransaction({
+          tx,
+          tenantId,
+          branchId: order.branchId,
+          orderId,
+          items: pendingReturn,
+          userId: actorId,
+          operationKeyPrefix: `return:cancel:${orderId}:${randomUUID()}`,
+        });
+      }
     } else if (order.channel !== 'POS_LOCAL') {
       await releaseReservedStockInTransaction({
         tx,
@@ -524,22 +637,24 @@ export const cancelOrder = async (
 export const returnOrder = async (
   tenantId: string,
   orderId: string,
-  input: { items: InputItem[]; actorId?: string | null; note?: string | null }
+  input: { items: InputItem[]; actorId?: string | null; note?: string | null; branchId?: string | null }
 ) => {
-  const order = await loadOrder(tenantId, orderId);
+  const order = await loadOrder(tenantId, orderId, input.branchId);
   if (!order.finalizedAt) {
     throw new AppError('Order has no finalized stock to return', 400, 'ORDER_NOT_FINALIZED');
   }
   const aggregated = aggregateItems(input.items);
-  for (const item of aggregated) {
-    const orderedQty = order.items
-      .filter((orderItem) => orderItem.variantId === item.variantId)
-      .reduce((sum, orderItem) => sum + orderItem.quantity, 0);
-    if (item.quantity > orderedQty) {
-      throw new AppError('Return quantity exceeds ordered quantity', 400, 'RETURN_QUANTITY_EXCEEDED');
-    }
-  }
   await prisma.$transaction(async (tx) => {
+    const returned = await getReturnedQuantities(tx, tenantId, orderId);
+    for (const item of aggregated) {
+      const orderedQty = order.items
+        .filter((orderItem) => orderItem.variantId === item.variantId)
+        .reduce((sum, orderItem) => sum + orderItem.quantity, 0);
+      const alreadyReturned = returned.get(item.variantId) ?? 0;
+      if (item.quantity > orderedQty - alreadyReturned) {
+        throw new AppError('Return quantity exceeds ordered quantity', 400, 'RETURN_QUANTITY_EXCEEDED');
+      }
+    }
     await returnStockInTransaction({
       tx,
       tenantId,
@@ -557,11 +672,15 @@ export const authorizeCreditDelivery = async (
   tenantId: string,
   orderId: string,
   actorId: string,
-  note: string
+  note: string,
+  branchId?: string | null
 ) => {
-  const order = await loadOrder(tenantId, orderId);
+  const order = await loadOrder(tenantId, orderId, branchId);
   if (order.channel !== 'WHATSAPP') {
     throw new AppError('Credit delivery is only supported for WhatsApp orders', 400, 'CREDIT_DELIVERY_NOT_SUPPORTED');
+  }
+  if (order.fulfillmentStatus === 'DELIVERED' || order.fulfillmentStatus === 'CANCELLED') {
+    throw new AppError('Credit delivery cannot be authorized for a closed order', 400, 'ORDER_NOT_EDITABLE');
   }
   if (!note.trim()) throw new AppError('A note is required to authorize credit delivery', 400, 'NOTE_REQUIRED');
   await prisma.order.update({
@@ -578,10 +697,15 @@ export const authorizeCreditDelivery = async (
 
 export const revokeCreditDelivery = async (
   tenantId: string,
-  orderId: string
+  orderId: string,
+  branchId?: string | null
 ) => {
-  await prisma.order.updateMany({
-    where: { id: orderId, tenantId },
+  const order = await loadOrder(tenantId, orderId, branchId);
+  if (order.fulfillmentStatus === 'DELIVERED') {
+    throw new AppError('Credit delivery cannot be revoked after delivery', 400, 'ORDER_DELIVERED');
+  }
+  await prisma.order.update({
+    where: { id: orderId },
     data: {
       allowCreditDelivery: false,
       creditDeliveryAuthorizedByUserId: null,
@@ -610,7 +734,8 @@ export const finalizePaidWebOrderIfNeeded = async (
   if (
     amounts.balanceDue === 0 &&
     !order.finalizedAt &&
-    (order.channel === 'WEB_CHECKOUT' || order.channel === 'WHATSAPP')
+    (order.channel === 'WHATSAPP' ||
+      (order.channel === 'WEB_CHECKOUT' && order.paymentCollectionMode !== 'CASH_ON_DELIVERY'))
   ) {
     await finalizeReservedStockInTransaction({
       tx,

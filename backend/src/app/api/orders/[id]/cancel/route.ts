@@ -12,7 +12,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (perm) return perm;
   try {
     const { id } = await params;
-    const order = await cancelOrder(requireTenantId(auth.tenantId, 'orders'), id, auth.userId);
+    const order = await cancelOrder(requireTenantId(auth.tenantId, 'orders'), id, auth.userId, auth.branchId);
     return NextResponse.json({ success: true, data: order });
   } catch (error) {
     return handleError(error);

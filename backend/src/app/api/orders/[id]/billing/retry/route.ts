@@ -22,7 +22,7 @@ export async function POST(
   try {
     const { id } = await params;
     const tenantId = requireTenantId(auth.tenantId, 'billing retry');
-    const invoice = await retryOrderBilling(tenantId, id);
+    const invoice = await retryOrderBilling(tenantId, id, auth.branchId);
     return NextResponse.json({ success: true, data: invoice });
   } catch (error) {
     return handleError(error);

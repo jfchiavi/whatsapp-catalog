@@ -28,6 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const order = await returnOrder(requireTenantId(auth.tenantId, 'orders'), id, {
       ...parsed.data,
       actorId: auth.userId,
+      branchId: auth.branchId,
     });
     return NextResponse.json({ success: true, data: order });
   } catch (error) {

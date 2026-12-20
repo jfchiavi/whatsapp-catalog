@@ -4,6 +4,8 @@ import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { requireTenantId } from '@/lib/auth';
 import { handleError } from '@/lib/errors';
 import { prisma } from '@/lib/prisma';
+import { cashDateRange, cashQuerySchema } from '@/validators/cash.schema';
+import type { PaymentMethod } from '@prisma/client';
 
 export async function GET(req: NextRequest) {
   const auth = authMiddleware(req);
@@ -13,20 +15,31 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url);
+    const parsed = cashQuerySchema.safeParse(Object.fromEntries(searchParams.entries()));
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid cash report query',
+            details: parsed.error.flatten(),
+          },
+        },
+        { status: 400 }
+      );
+    }
     const tenantId = requireTenantId(auth.tenantId, 'cash report');
-    const branchId = auth.branchId ?? searchParams.get('branchId') ?? undefined;
-    const method = searchParams.get('method') ?? undefined;
-    const fromRaw = searchParams.get('from');
-    const toRaw = searchParams.get('to');
-    const page = Math.max(1, Number(searchParams.get('page') || 1));
-    const pageSize = Math.min(100, Math.max(1, Number(searchParams.get('pageSize') || 20)));
-    const from = fromRaw ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(fromRaw) ? `${fromRaw}T00:00:00.000Z` : fromRaw) : undefined;
-    const to = toRaw ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(toRaw) ? `${toRaw}T23:59:59.999Z` : toRaw) : undefined;
+    const branchId = auth.branchId ?? parsed.data.branchId;
+    const method = parsed.data.method as PaymentMethod | undefined;
+    const page = parsed.data.page ?? 1;
+    const pageSize = parsed.data.pageSize ?? 20;
+    const { from, to } = cashDateRange(parsed.data.from, parsed.data.to);
 
     const where = {
       tenantId,
       ...(branchId ? { branchId } : {}),
-      ...(method ? { method: method as never } : {}),
+      ...(method ? { method } : {}),
       ...(from || to
         ? { paidAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
         : {}),

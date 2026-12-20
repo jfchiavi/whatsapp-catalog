@@ -5,6 +5,8 @@ export function isSaleDraftValid(items: SaleDraftItem[]) {
     items.length > 0 &&
     items.every(
       (item) =>
+        Number.isFinite(item.unitPrice) &&
+        item.unitPrice >= 0 &&
         Number.isInteger(item.quantity) &&
         item.quantity >= 1 &&
         item.quantity <= item.availableStock

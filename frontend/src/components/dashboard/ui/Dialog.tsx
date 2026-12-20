@@ -152,7 +152,7 @@ export function Dialog({
 
   const panelPlacement =
     placement === 'right'
-      ? 'h-dvh w-full max-w-md rounded-none border-l'
+      ? `h-dvh w-full ${SIZE_CLASSES[size]} rounded-none border-l`
       : placement === 'bottom'
         ? 'max-h-[92dvh] w-full max-w-2xl rounded-t-2xl border-x border-t'
         : `max-h-[calc(100dvh-2rem)] w-full ${SIZE_CLASSES[size]} rounded-xl border`;

@@ -32,7 +32,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       requireTenantId(auth.tenantId, 'orders'),
       id,
       auth.userId,
-      parsed.data.note
+      parsed.data.note,
+      auth.branchId
     );
     return NextResponse.json({ success: true, data: order });
   } catch (error) {
@@ -45,9 +46,19 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (auth instanceof NextResponse) return auth;
   const perm = permissionMiddleware(auth.role, 'sales');
   if (perm) return perm;
+  if (auth.role !== 'ADMIN' && auth.role !== 'BRANCH_MANAGER' && auth.role !== 'SUPER_ADMIN') {
+    return NextResponse.json(
+      { success: false, error: { code: 'FORBIDDEN', message: 'Only managers can revoke credit delivery' } },
+      { status: 403 }
+    );
+  }
   try {
     const { id } = await params;
-    const order = await revokeCreditDelivery(requireTenantId(auth.tenantId, 'orders'), id);
+    const order = await revokeCreditDelivery(
+      requireTenantId(auth.tenantId, 'orders'),
+      id,
+      auth.branchId
+    );
     return NextResponse.json({ success: true, data: order });
   } catch (error) {
     return handleError(error);

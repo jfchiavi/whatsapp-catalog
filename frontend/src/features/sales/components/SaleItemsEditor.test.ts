@@ -18,6 +18,9 @@ describe('SaleItemsEditor helpers', () => {
     expect(isSaleDraftValid([{ ...baseItem, quantity: 0 }])).toBe(false);
     expect(isSaleDraftValid([{ ...baseItem, quantity: 1.5 }])).toBe(false);
     expect(isSaleDraftValid([{ ...baseItem, quantity: 4 }])).toBe(false);
+    expect(isSaleDraftValid([{ ...baseItem, unitPrice: -1 }])).toBe(false);
+    expect(isSaleDraftValid([{ ...baseItem, unitPrice: Number.NaN }])).toBe(false);
+    expect(isSaleDraftValid([{ ...baseItem, unitPrice: 0 }])).toBe(true);
   });
 
   it('calculates the cart total from unit price and quantity', () => {

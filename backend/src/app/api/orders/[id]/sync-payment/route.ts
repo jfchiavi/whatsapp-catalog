@@ -22,7 +22,7 @@ export async function POST(
 
   try {
     const { id } = await params;
-    const result = await syncOrderPayment(auth.tenantId, id);
+    const result = await syncOrderPayment(auth.tenantId, id, auth.branchId);
     return NextResponse.json({ success: true, data: result });
   } catch (error) {
     return handleError(error);

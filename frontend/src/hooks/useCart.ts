@@ -2,8 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createCart, getCart, addToCart, updateCartItem, removeCartItem, setCartBranch,
   submitCartOrder, fetchOrders, fetchOrderById, createPosOrder, updateOrderFulfillment,
-  cancelOrder, returnOrder, authorizeCreditDelivery, recordOrderPayment, refundOrderPayment,
-  retryOrderBilling, type OrderFilters, type CreatePosOrderInput, type OrderFulfillmentStatus,
+  cancelOrder, returnOrder, authorizeCreditDelivery, revokeCreditDelivery, recordOrderPayment, refundOrderPayment,
+  updateWhatsappOrderItems, retryOrderBilling, type OrderFilters, type CreatePosOrderInput, type OrderFulfillmentStatus,
   type PaymentMethod,
 } from '../services/cart.api';
 
@@ -206,6 +206,14 @@ export const useAuthorizeCreditDelivery = () => {
   });
 };
 
+export const useRevokeCreditDelivery = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, orderId }: { tenantId: string; orderId: string }) => revokeCreditDelivery(tenantId, orderId),
+    onSuccess: () => invalidateOrderQueries(queryClient),
+  });
+};
+
 export const useRecordOrderPayment = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -220,6 +228,14 @@ export const useRefundOrderPayment = () => {
   return useMutation({
     mutationFn: ({ tenantId, orderId, paymentId, amount, notes }: { tenantId: string; orderId: string; paymentId: string; amount?: number; notes?: string | null }) =>
       refundOrderPayment(tenantId, orderId, paymentId, { amount, notes }),
+    onSuccess: () => invalidateOrderQueries(queryClient),
+  });
+};
+
+export const useUpdateWhatsappOrderItems = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, orderId, items }: { tenantId: string; orderId: string; items: Array<{ variantId: string; quantity: number; unitPrice?: number }> }) => updateWhatsappOrderItems(tenantId, orderId, items),
     onSuccess: () => invalidateOrderQueries(queryClient),
   });
 };

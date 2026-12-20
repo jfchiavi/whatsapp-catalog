@@ -104,10 +104,11 @@ export const reconciliationToCSV = async (
 
 export const syncOrderPayment = async (
   tenantId: string,
-  orderId: string
+  orderId: string,
+  branchId?: string | null
 ): Promise<SyncPaymentResult> => {
   const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
+    where: { id: orderId, tenantId, ...(branchId ? { branchId } : {}) },
     include: { payments: { orderBy: { createdAt: 'desc' } } },
   });
   if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');

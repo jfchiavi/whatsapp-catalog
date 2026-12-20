@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useCashReport } from '@/hooks/useCash';
+import { useCashReport, useExportCashReport } from '@/hooks/useCash';
 import { useMoney } from '@/hooks/useMoney';
 import { useBranches } from '@/hooks/useBranches';
 import { PageHeader } from '@/components/dashboard/ui/PageHeader';
 import { Card } from '@/components/dashboard/ui/Card';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Download } from 'lucide-react';
+import { useToast } from '@/components/dashboard/ui/toast-context';
 import { Badge } from '@/components/dashboard/ui/Badge';
 import { Input, Select } from '@/components/dashboard/ui/Field';
 import { DataTable } from '@/components/dashboard/ui/DataTable';
@@ -13,6 +16,8 @@ import type { CashPaymentRecord } from '@/services/cash.api';
 
 export default function CashPage() {
   const { format } = useMoney();
+  const toast = useToast();
+  const exportCash = useExportCashReport();
   const { data: branches = [] } = useBranches();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -31,7 +36,7 @@ export default function CashPage() {
   ];
   return (
     <div className="space-y-5">
-      <PageHeader title="Caja" description="Movimientos de cobros y reembolsos registrados en Payment." />
+      <PageHeader title="Caja" description="Movimientos de cobros y reembolsos registrados en Payment." actions={<Button variant="outline" loading={exportCash.isPending} onClick={() => exportCash.mutate({ from: from || undefined, to: to || undefined, branchId: branchId || undefined, method: method || undefined }, { onSuccess: () => toast.success('Exportación iniciada'), onError: () => toast.error('No se pudo exportar la caja') })}><Download size={15} />Exportar CSV</Button>} />
       <Card className="p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Input aria-label="Desde" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
         <Input aria-label="Hasta" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />

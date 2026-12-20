@@ -34,7 +34,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       requireTenantId(auth.tenantId, 'orders'),
       id,
       parsed.data.fulfillmentStatus,
-      auth.userId
+      auth.userId,
+      auth.branchId
     );
     return NextResponse.json({ success: true, data: order });
   } catch (error) {

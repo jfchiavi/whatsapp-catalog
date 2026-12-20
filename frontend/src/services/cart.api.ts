@@ -93,9 +93,14 @@ export const returnOrder = async (tenantId: string, orderId: string, items: Arra
   (await api.post(`/orders/${orderId}/return`, { items, note }, { headers: tenantHeader(tenantId) })).data;
 export const authorizeCreditDelivery = async (tenantId: string, orderId: string, note: string): Promise<OrderData> =>
   (await api.post(`/orders/${orderId}/credit-delivery`, { note }, { headers: tenantHeader(tenantId) })).data;
+export const revokeCreditDelivery = async (tenantId: string, orderId: string): Promise<OrderData> =>
+  (await api.delete(`/orders/${orderId}/credit-delivery`, { headers: tenantHeader(tenantId) })).data;
 export const recordOrderPayment = async (tenantId: string, orderId: string, payload: { amount: number; method: PaymentMethod; reference?: string | null; notes?: string | null }) =>
   (await api.post(`/orders/${orderId}/payments`, { ...payload, idempotencyKey: crypto.randomUUID() }, { headers: tenantHeader(tenantId) })).data;
 export const refundOrderPayment = async (tenantId: string, orderId: string, paymentId: string, payload: { amount?: number; notes?: string | null }) =>
   (await api.post(`/orders/${orderId}/payments/${paymentId}/refund`, { ...payload, idempotencyKey: crypto.randomUUID() }, { headers: tenantHeader(tenantId) })).data;
 export const retryOrderBilling = async (tenantId: string, orderId: string): Promise<{ invoiceId: string; invoiceUrl: string | null }> =>
   (await api.post(`/orders/${orderId}/billing/retry`, {}, { headers: tenantHeader(tenantId) })).data;
+
+export const updateWhatsappOrderItems = async (tenantId: string, orderId: string, items: Array<{ variantId: string; quantity: number; unitPrice?: number }>): Promise<OrderData> =>
+  (await api.patch(`/orders/${orderId}/items`, { items }, { headers: tenantHeader(tenantId) })).data;

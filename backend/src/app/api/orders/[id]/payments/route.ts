@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (perm) return perm;
   try {
     const { id } = await params;
-    const payments = await getOrderPayments(requireTenantId(auth.tenantId, 'orders'), id);
+    const payments = await getOrderPayments(requireTenantId(auth.tenantId, 'orders'), id, auth.branchId);
     return NextResponse.json({ success: true, data: payments });
   } catch (error) {
     return handleError(error);
@@ -45,6 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const result = await recordManualPayment(requireTenantId(auth.tenantId, 'orders'), id, {
       ...parsed.data,
       createdByUserId: auth.userId,
+      branchId: auth.branchId,
     });
     return NextResponse.json({ success: true, data: result }, { status: 201 });
   } catch (error) {

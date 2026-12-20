@@ -833,3 +833,40 @@ No se requieren scripts de backfill ni adaptadores de datos legacy.
 10. Reportes, caja y comprobantes usan `Order + Payment`, sin depender de tablas legacy.
 11. Storefront mantiene el comportamiento de carrito, checkout, pago online, links WhatsApp, polling y factura.
 12. La base puede recrearse desde cero con baseline limpia, seed y tests verdes.
+
+---
+
+## 8. Estado de implementación y validación (2026-12-20)
+
+### Validado con evidencia
+
+- Backend: `npm test` → 19 archivos / 148 pruebas OK; `npx tsc --noEmit` OK; build de Next.js y smoke en Docker OK.
+- Frontend: `npm test` → 24 archivos / 37 pruebas OK; `npx tsc -b` OK; `npm run build` (Vite) OK.
+- E2E API contra Docker con `seed-docker.sql` (login `admin@demo.com / 123456`), dejando la base reseedeada al final:
+  - POS con pagos mixtos exactos, mismatch (`PAYMENT_TOTAL_MISMATCH`) sin mover stock y doble submit idempotente.
+  - Web prepago: orden única al reintentar carrito, reserva, pago parcial/total, salida de stock una sola vez, polling pending/paid, 404 cross-tenant y errores controlados sin configuración de pago/facturación.
+  - Web contra entrega: reserva al crear, pago anticipado sin salida de stock, `SALE_OUT` recién en `PREPARING`, cancelación previa liberando reserva y posterior con `RETURN`.
+  - WhatsApp: crear con precio personalizado, editar ítems/precios con re-reserva atómica, seña `PARTIAL`, `PREPARING` parcial, `DELIVERED` bloqueado sin pago, autorización/revocación/reautorización de crédito, salida de stock al entregar con crédito, saldo posterior sin doble movimiento, aislamiento de sucursal para SELLER y revocación solo para managers.
+  - Devoluciones parciales acumuladas con tope, reembolsos parciales/totales, `paymentStatus` recalculado, stock intacto por reembolsos y orden `REFUNDED` sin nuevos pagos.
+  - Caja: filtros por fecha/método/sucursal, resumen capturado/reembolsado/neto, exportación CSV, alcance por sucursal y `400 VALIDATION_ERROR` ante filtros inválidos.
+  - Checkout público: carrito, creación única de orden, reintento, link de WhatsApp, validación de email, polling pending/partial/paid y facturación bloqueada si no está pagada.
+  - JWT prevalece sobre `X-Tenant-ID`; SELLER solo lista/consulta órdenes de su sucursal; `/api/sales` y `/api/whatsapp/orders` responden 404.
+- Legacy: sin referencias activas en código de backend/frontend; solo persisten en el archivo histórico `backend/prisma/migrations_old/` y en un string de fixture (`title: 'Sale'`).
+
+### Correcciones aplicadas
+
+- Alcance por sucursal en mutaciones de órdenes, pagos, reembolsos, devoluciones, edición WhatsApp, reintento de facturación y sincronización de pago.
+- `createWhatsappOrder` valida sucursal activa del tenant y respeta idempotencia; `aggregateItems` conserva precio personalizado en variantes duplicadas.
+- Pagos manuales rechazan órdenes pagadas/canceladas/reembolsadas/POS y sobrepago; COD no finaliza stock al cobrar antes de `PREPARING`.
+- Devoluciones parciales acumuladas validadas con movimientos `RETURN`; cancelar tras salida definitiva repone solo lo pendiente.
+- Crédito de entrega bloqueado en órdenes cerradas, revocación bloqueada tras entrega y limpieza de metadatos; permisos de manager para autorizar/revocar.
+- Checkout polling expone `partial` y la UI muestra “Pago parcial”.
+- UI WhatsApp permite editar precio unitario; pagos adicionales ocultos en POS/pagadas; controles de crédito/devolución según rol/estado.
+- Filtros de caja/exportación validados con Zod (`cash.schema.ts`).
+
+### Pendiente
+
+- [ ] Validación visual en navegador del frontend actualizado (Drawer de órdenes, POS, edición de precios WhatsApp, Caja/CSV y badge parcial); la imagen Docker del frontend no se reconstruyó en esta sesión por pedido explícito.
+- [ ] Sandbox real de Libélula/Mercado Pago (QR/link, webhook pagado, factura nativa) y FactElec/ARCA con credenciales reales; los caminos felices quedan cubiertos por pruebas con mock/fetch.
+- [ ] Confirmación manual del usuario de los checks manuales pendientes.
+- [ ] Decidir eliminación del histórico `backend/prisma/migrations_old/`.

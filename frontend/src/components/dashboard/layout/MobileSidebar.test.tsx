@@ -10,9 +10,9 @@ describe('MobileSidebar', () => {
     useAuthStore.setState({
       user: {
         id: 'u1',
-        name: 'Vendedor',
-        email: 'seller@test.com',
-        role: 'SELLER',
+        name: 'Admin',
+        email: 'admin@test.com',
+        role: 'ADMIN',
         branchId: 'b1',
         tenantId: 't1',
       },
@@ -32,7 +32,7 @@ describe('MobileSidebar', () => {
       name: 'Navegación principal móvil',
     });
     expect(within(mobileNav).getAllByRole('link')).toHaveLength(4);
-    expect(within(mobileNav).getByRole('link', { name: 'Ventas' })).toBeInTheDocument();
+    expect(within(mobileNav).getByRole('link', { name: 'Productos' })).toBeInTheDocument();
     expect(within(mobileNav).queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ver más secciones' }));
@@ -40,6 +40,6 @@ describe('MobileSidebar', () => {
     const sheet = screen.getByRole('dialog', { name: 'Más secciones' });
     expect(within(sheet).getByRole('link', { name: 'Clientes' })).toBeInTheDocument();
     expect(within(sheet).getByRole('link', { name: 'Notificaciones' })).toBeInTheDocument();
-    expect(within(sheet).queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument();
+    expect(within(sheet).getByRole('link', { name: 'Usuarios' })).toBeInTheDocument();
   });
 });

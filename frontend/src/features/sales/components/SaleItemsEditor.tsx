@@ -25,6 +25,7 @@ interface SaleItemsEditorProps {
   items: SaleDraftItem[];
   onChange: (items: SaleDraftItem[]) => void;
   disabled?: boolean;
+  allowPriceEdit?: boolean;
 }
 
 export function SaleItemsEditor({
@@ -32,6 +33,7 @@ export function SaleItemsEditor({
   items,
   onChange,
   disabled = false,
+  allowPriceEdit = false,
 }: SaleItemsEditorProps) {
   const { format } = useMoney();
   const stockQuery = useStockByBranch(branchId);
@@ -70,7 +72,7 @@ export function SaleItemsEditor({
                 ...item,
                 quantity: nextQuantity,
                 availableStock: stock.quantity,
-                unitPrice: stock.variant.price,
+                unitPrice: allowPriceEdit ? item.unitPrice : stock.variant.price,
               }
             : item
         )
@@ -97,6 +99,17 @@ export function SaleItemsEditor({
       items.map((item) =>
         item.variantId === variantId
           ? { ...item, quantity: Number.isFinite(quantity) ? quantity : 0 }
+          : item
+      )
+    );
+  };
+
+  const updateUnitPrice = (variantId: string, rawValue: string) => {
+    const unitPrice = Number(rawValue);
+    onChange(
+      items.map((item) =>
+        item.variantId === variantId
+          ? { ...item, unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0 }
           : item
       )
     );
@@ -344,7 +357,23 @@ export function SaleItemsEditor({
                         </td>
                         <td className="px-3 py-3 font-mono text-xs text-zinc-500">{item.sku}</td>
                         <td className="px-3 py-3 text-right tabular-nums">
-                          {format(item.unitPrice)}
+                          {allowPriceEdit ? (
+                            <Input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={item.unitPrice}
+                              onChange={(event) =>
+                                updateUnitPrice(item.variantId, event.target.value)
+                              }
+                              disabled={disabled}
+                              aria-label={`Precio unitario de ${item.productName}`}
+                              aria-invalid={!Number.isFinite(item.unitPrice) || item.unitPrice < 0}
+                              className="ml-auto h-9 w-28 text-right"
+                            />
+                          ) : (
+                            format(item.unitPrice)
+                          )}
                         </td>
                         <td className="px-3 py-3">
                           <Input

@@ -41,10 +41,11 @@ const logBillingFailure = async (tenantId: string, orderId: string, error: unkno
  */
 export const retryOrderBilling = async (
   tenantId: string,
-  orderId: string
+  orderId: string,
+  branchId?: string | null
 ): Promise<EmitInvoiceResult> => {
   const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId },
+    where: { id: orderId, tenantId, ...(branchId ? { branchId } : {}) },
     include: billingOrderInclude,
   });
 

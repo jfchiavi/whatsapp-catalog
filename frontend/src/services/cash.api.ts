@@ -1,4 +1,5 @@
 import { api } from './api';
+import { downloadCsv } from './import-export.api';
 
 export interface CashPaymentRecord {
   id: string; amount: number; currencyCode: string; method: string; status: string; reference?: string | null;
@@ -17,4 +18,11 @@ export const fetchCashReport = async (filters: { from?: string; to?: string; bra
   Object.entries(filters).forEach(([k, v]) => { if (v) params[k] = String(v); });
   const { data } = await api.get('/reports/cash', { params });
   return data;
+};
+
+export const exportCashReportCsv = async (filters: { from?: string; to?: string; branchId?: string; method?: string }): Promise<void> => {
+  const params: Record<string, string> = {};
+  Object.entries(filters).forEach(([k, v]) => { if (v) params[k] = String(v); });
+  const { data } = await api.get('/reports/cash/export', { params, responseType: 'text' });
+  downloadCsv(data, 'caja.csv');
 };
