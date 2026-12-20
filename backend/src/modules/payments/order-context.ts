@@ -1,20 +1,17 @@
 import type { OrderContext } from './payment-types';
 
-/** Orden con sus ítems y snapshot de variante, tal como la carga el webhook. */
 export type WebhookOrder = {
   id: string;
   tenantId: string;
-  status: string;
-  gatewayStatus: string | null;
   totalSnapshot: number;
   currencyCode: string;
-  customerName: string;
-  customerPhone: string;
+  customerName: string | null;
+  customerPhone: string | null;
   customerEmail: string | null;
   customerNit: string | null;
-  representativeId: string | null;
   items: Array<{
     skuSnapshot: string;
+    productNameSnapshot: string | null;
     quantity: number;
     unitPriceSnapshot: number;
     variant: {
@@ -35,13 +32,13 @@ export const toOrderContext = (order: WebhookOrder): OrderContext => ({
   tenantId: order.tenantId,
   totalSnapshot: order.totalSnapshot,
   currencyCode: order.currencyCode,
-  customerName: order.customerName,
-  customerPhone: order.customerPhone,
+  customerName: order.customerName ?? 'Cliente',
+  customerPhone: order.customerPhone ?? '',
   customerEmail: order.customerEmail,
   customerNit: order.customerNit,
   lines: order.items.map((item) => ({
     sku: item.skuSnapshot,
-    description: `${item.variant.product.name} (${item.skuSnapshot})`,
+    description: `${item.productNameSnapshot ?? item.variant.product.name} (${item.skuSnapshot})`,
     quantity: item.quantity,
     unitPrice: item.unitPriceSnapshot,
     codigoProductoSin: item.variant.codigoProductoSin,

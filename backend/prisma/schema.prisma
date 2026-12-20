@@ -53,22 +53,80 @@ enum BillingProviderType {
   ARCA
 }
 
+enum OrderChannel {
+  WEB_CHECKOUT
+  WHATSAPP
+  POS_LOCAL
+}
+
+enum OrderPaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  REFUNDED
+}
+
+enum OrderFulfillmentStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY_FOR_PICKUP
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum OrderPaymentCollectionMode {
+  PREPAID
+  CASH_ON_DELIVERY
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+  QR_GATEWAY
+  OTHER
+}
+
+enum PaymentStatus {
+  COMPLETED
+  PENDING
+  FAILED
+  REFUNDED
+}
+
+enum StockMovementType {
+  ADJUST
+  TRANSFER
+  RESERVATION
+  RESERVATION_RELEASE
+  SALE_OUT
+  RETURN
+}
+
+enum StockMovementStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
 model Country {
-  code                      String                    @id
-  slug                      String                    @unique
+  code                      String                @id
+  slug                      String                @unique
   name                      String
   defaultCurrencyCode       String
-  supportedCurrencies       String[]                  @default([])
+  supportedCurrencies       String[]              @default([])
   locale                    String
   timezone                  String
   phonePrefix               String
-  supportedPaymentGateways  PaymentGatewayType[]      @default([])
-  supportedBillingProviders BillingProviderType[]     @default([])
-  active                    Boolean                   @default(true)
-  createdAt                 DateTime                  @default(now())
-  updatedAt                 DateTime                  @updatedAt
+  supportedPaymentGateways  PaymentGatewayType[]  @default([])
+  supportedBillingProviders BillingProviderType[] @default([])
+  active                    Boolean               @default(true)
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
 
-  tenants                   Tenant[]
+  tenants Tenant[]
 }
 
 model Tenant {
@@ -88,42 +146,40 @@ model Tenant {
   active         Boolean  @default(true)
   createdAt      DateTime @default(now())
 
-  users          User[]
-  branches       Branch[]
-  products       Product[]
-  variants       Variant[]
-  stocks         Stock[]
-  stockMovements StockMovement[]
-  sales          Sale[]
-  saleItems      SaleItem[]
-  whatsappOrders WhatsappOrder[]
-  refreshTokens  RefreshToken[]
-  customers      Customer[]
-  homePage       TenantHomePage?
-  homePublications TenantHomePublication[]
+  users             User[]
+  branches          Branch[]
+  products          Product[]
+  variants          Variant[]
+  stocks            Stock[]
+  stockMovements    StockMovement[]
+  payments          Payment[]
+  refreshTokens     RefreshToken[]
+  customers         Customer[]
+  homePage          TenantHomePage?
+  homePublications  TenantHomePublication[]
   storefrontMetrics StorefrontMetricDaily[]
-  carts          Cart[]
-  cartItems      CartItem[]
-  orders         Order[]
-  orderItems     OrderItem[]
-  auditLogs      AuditLog[]
-  notifications  Notification[]
-  discounts      Discount[]
-  paymentConfigs TenantPaymentConfig[]
-  billingConfigs TenantBillingConfig[]
+  carts             Cart[]
+  cartItems         CartItem[]
+  orders            Order[]
+  orderItems        OrderItem[]
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+  discounts         Discount[]
+  paymentConfigs    TenantPaymentConfig[]
+  billingConfigs    TenantBillingConfig[]
 
   @@index([countryCode])
 }
 
 model TenantPaymentConfig {
-  id              String              @id @default(uuid())
-  tenantId        String
-  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  gateway         PaymentGatewayType
+  id                   String             @id @default(uuid())
+  tenantId             String
+  tenant               Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  gateway              PaymentGatewayType
   credentialsEncrypted Json
-  isActive        Boolean             @default(true)
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  isActive             Boolean            @default(true)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
 
   @@unique([tenantId, gateway])
   @@index([tenantId, isActive])
@@ -144,15 +200,15 @@ model TenantBillingConfig {
 }
 
 model TenantHomePage {
-  id              String   @id @default(uuid())
-  tenantId        String   @unique
-  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  draftContent    Json
+  id               String    @id @default(uuid())
+  tenantId         String    @unique
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  draftContent     Json
   publishedContent Json?
-  publishedAt     DateTime?
-  revision        Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  publishedAt      DateTime?
+  revision         Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 }
 
 model TenantHomePublication {
@@ -197,11 +253,14 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  refreshTokens  RefreshToken[]
-  sales          Sale[]
-  stockMovements StockMovement[]
-  auditLogs      AuditLog[]
-  notifications  Notification[]
+  refreshTokens                  RefreshToken[]
+  ordersRepresentative           Order[]         @relation("OrderRepresentative")
+  ordersCreated                  Order[]         @relation("OrderCreatedByUser")
+  ordersCreditDeliveryAuthorized Order[]         @relation("OrderCreditDeliveryAuthorizedBy")
+  paymentsCreated                Payment[]       @relation("PaymentCreatedByUser")
+  stockMovements                 StockMovement[]
+  auditLogs                      AuditLog[]
+  notifications                  Notification[]
 
   @@unique([email, tenantId])
 }
@@ -228,13 +287,13 @@ model Branch {
   tenantId  String
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
 
-  users User[]
-  stock Stock[]
-  sales Sale[]
+  users              User[]
+  stock              Stock[]
+  payments           Payment[]
   stockMovementsFrom StockMovement[] @relation("StockMovementFromBranch")
   stockMovementsTo   StockMovement[] @relation("StockMovementToBranch")
-  carts Cart[]
-  orders Order[]
+  carts              Cart[]
+  orders             Order[]
 }
 
 model Product {
@@ -250,7 +309,7 @@ model Product {
   tenantId       String
   tenant         Tenant    @relation(fields: [tenantId], references: [id])
 
-  variants Variant[]
+  variants  Variant[]
   discounts Discount[]
 }
 
@@ -266,100 +325,68 @@ model ArcaStore {
 }
 
 model Variant {
-  id         String   @id @default(uuid())
-  productId  String
-  tenantId   String
-  sku        String
-  price      Float
-  cost       Float
+  id                String   @id @default(uuid())
+  productId         String
+  tenantId          String
+  sku               String
+  price             Float
+  cost              Float
   codigoProductoSin String?
   taxMetadata       Json?
-  attributes Json     @default("{}")
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  product    Product  @relation(fields: [productId], references: [id])
-  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  attributes        Json     @default("{}")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  product           Product  @relation(fields: [productId], references: [id])
+  tenant            Tenant   @relation(fields: [tenantId], references: [id])
 
-  stock     Stock[]
-  saleItems SaleItem[]
+  stock          Stock[]
   stockMovements StockMovement[]
-  cartItems CartItem[]
-  orderItems OrderItem[]
-  discounts Discount[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  discounts      Discount[]
 
   @@unique([tenantId, sku])
 }
 
 model Stock {
-  id        String  @id @default(uuid())
-  variantId String
-  branchId  String
-  quantity  Int
-  tenantId  String
-  tenant    Tenant  @relation(fields: [tenantId], references: [id])
-  variant   Variant @relation(fields: [variantId], references: [id])
-  branch    Branch  @relation(fields: [branchId], references: [id])
+  id               String  @id @default(uuid())
+  variantId        String
+  branchId         String
+  quantity         Int
+  reservedQuantity Int     @default(0)
+  tenantId         String
+  tenant           Tenant  @relation(fields: [tenantId], references: [id])
+  variant          Variant @relation(fields: [variantId], references: [id])
+  branch           Branch  @relation(fields: [branchId], references: [id])
 
   @@unique([tenantId, variantId, branchId])
 }
 
 model StockMovement {
-  id               String   @id @default(uuid())
+  id               String              @id @default(uuid())
   variantId        String
-  variant          Variant  @relation(fields: [variantId], references: [id])
+  variant          Variant             @relation(fields: [variantId], references: [id])
   fromBranchId     String?
   toBranchId       String?
   quantity         Int
   receivedQuantity Int?
-  type             String // ADJUST | TRANSFER | SALE
-  status           String   @default("COMPLETED") // PENDING | COMPLETED | CANCELLED
+  type             StockMovementType
+  status           StockMovementStatus @default(COMPLETED)
+  orderId          String?
+  order            Order?              @relation(fields: [orderId], references: [id])
+  paymentId        String?
+  payment          Payment?            @relation(fields: [paymentId], references: [id])
+  operationKey     String?
   userId           String?
-  user             User?    @relation(fields: [userId], references: [id])
+  user             User?               @relation(fields: [userId], references: [id])
   tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id])
-  fromBranch       Branch?  @relation("StockMovementFromBranch", fields: [fromBranchId], references: [id])
-  toBranch         Branch?  @relation("StockMovementToBranch", fields: [toBranchId], references: [id])
-  createdAt        DateTime @default(now())
-}
+  tenant           Tenant              @relation(fields: [tenantId], references: [id])
+  fromBranch       Branch?             @relation("StockMovementFromBranch", fields: [fromBranchId], references: [id])
+  toBranch         Branch?             @relation("StockMovementToBranch", fields: [toBranchId], references: [id])
+  createdAt        DateTime            @default(now())
 
-model Sale {
-  id        String   @id @default(uuid())
-  branchId  String
-  userId    String?
-  total     Float
-  currencyCode String @default("BOB")
-  createdAt DateTime @default(now())
-  tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id])
-
-  branch Branch     @relation(fields: [branchId], references: [id])
-  user   User?      @relation(fields: [userId], references: [id])
-  items  SaleItem[]
-}
-
-model SaleItem {
-  id        String @id @default(uuid())
-  saleId    String
-  variantId String
-  quantity  Int
-  price     Float
-  tenantId  String
-  tenant    Tenant @relation(fields: [tenantId], references: [id])
-
-  sale    Sale    @relation(fields: [saleId], references: [id])
-  variant Variant @relation(fields: [variantId], references: [id])
-}
-
-model WhatsappOrder {
-  id            String   @id @default(uuid())
-  customerName  String
-  customerPhone String
-  message       String
-  status        String // pending | processing | completed
-  total         Float
-  tenantId      String
-  tenant        Tenant   @relation(fields: [tenantId], references: [id])
-  createdAt     DateTime @default(now())
+  @@unique([tenantId, operationKey])
+  @@index([tenantId, orderId, type])
 }
 
 model Customer {
@@ -379,16 +406,16 @@ model Customer {
 }
 
 model Cart {
-  id        String   @id @default(uuid())
+  id        String     @id @default(uuid())
   tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
   sessionId String
   branchId  String?
-  branch    Branch?  @relation(fields: [branchId], references: [id])
-  status    String   @default("active") // active | submitted | abandoned
+  branch    Branch?    @relation(fields: [branchId], references: [id])
+  status    String     @default("active") // active | submitted | abandoned
   expiresAt DateTime
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
   items     CartItem[]
 
   @@unique([tenantId, sessionId])
@@ -409,53 +436,104 @@ model CartItem {
 }
 
 model Order {
-  id               String   @id @default(uuid())
-  tenantId         String
-  tenant           Tenant   @relation(fields: [tenantId], references: [id])
-  cartId           String?
-  branchId         String
-  branch           Branch   @relation(fields: [branchId], references: [id])
-  customerId       String?
-  customer         Customer? @relation(fields: [customerId], references: [id])
-  representativeId String?
-  customerName     String
-  customerPhone    String
-  customerEmail    String?
-  customerNit      String?
-  customerNotes    String?
-  status           String   @default("pending") // pending | contacted | confirmed | completed | cancelled
-  totalSnapshot    Float
-  currencyCode     String   @default("BOB")
-  whatsappMessage  String
-  whatsappUrl      String
-  paymentGateway       PaymentGatewayType?
-  gatewayTransactionId String?  @unique
-  gatewayStatus        String?  // initiated | paid | failed
-  gatewayQrUrl         String?
-  gatewayPaymentUrl    String?
-  billingInvoiceId     String?
-  billingInvoiceUrl    String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  items            OrderItem[]
+  id                               String                     @id @default(uuid())
+  tenantId                         String
+  tenant                           Tenant                     @relation(fields: [tenantId], references: [id])
+  channel                          OrderChannel
+  cartId                           String?
+  branchId                         String
+  branch                           Branch                     @relation(fields: [branchId], references: [id])
+  customerId                       String?
+  customer                         Customer?                  @relation(fields: [customerId], references: [id])
+  representativeId                 String?
+  representative                   User?                      @relation("OrderRepresentative", fields: [representativeId], references: [id])
+  createdByUserId                  String?
+  createdByUser                    User?                      @relation("OrderCreatedByUser", fields: [createdByUserId], references: [id])
+  customerName                     String?
+  customerPhone                    String?
+  customerEmail                    String?
+  customerNit                      String?
+  customerNotes                    String?
+  totalSnapshot                    Float
+  currencyCode                     String                     @default("BOB")
+  paymentStatus                    OrderPaymentStatus         @default(PENDING)
+  fulfillmentStatus                OrderFulfillmentStatus     @default(PENDING)
+  paymentCollectionMode            OrderPaymentCollectionMode @default(PREPAID)
+  allowCreditDelivery              Boolean                    @default(false)
+  creditDeliveryAuthorizedByUserId String?
+  creditDeliveryAuthorizedBy       User?                      @relation("OrderCreditDeliveryAuthorizedBy", fields: [creditDeliveryAuthorizedByUserId], references: [id])
+  creditDeliveryAuthorizedAt       DateTime?
+  creditDeliveryNote               String?
+  finalizedAt                      DateTime?
+  deliveredAt                      DateTime?
+  cancelledAt                      DateTime?
+  whatsappMessage                  String?
+  whatsappUrl                      String?
+  billingInvoiceId                 String?
+  billingInvoiceUrl                String?
+  idempotencyKey                   String?
+  createdAt                        DateTime                   @default(now())
+  updatedAt                        DateTime                   @updatedAt
+  items                            OrderItem[]
+  payments                         Payment[]
+  stockMovements                   StockMovement[]
 
-  @@index([paymentGateway, gatewayTransactionId])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, channel, fulfillmentStatus, createdAt])
+  @@index([tenantId, branchId, paymentStatus])
+  @@index([tenantId, branchId, fulfillmentStatus])
 }
 
 model OrderItem {
-  id                 String  @id @default(uuid())
-  orderId            String
-  order              Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  variantId          String
-  variant            Variant @relation(fields: [variantId], references: [id])
-  quantity           Int
-  unitPriceSnapshot  Float
-  skuSnapshot        String
-  attributesSnapshot Json
-  tenantId           String
-  tenant             Tenant  @relation(fields: [tenantId], references: [id])
+  id                  String  @id @default(uuid())
+  orderId             String
+  order               Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId           String
+  variant             Variant @relation(fields: [variantId], references: [id])
+  quantity            Int
+  unitPriceSnapshot   Float
+  skuSnapshot         String
+  productNameSnapshot String?
+  attributesSnapshot  Json
+  tenantId            String
+  tenant              Tenant  @relation(fields: [tenantId], references: [id])
+}
 
-  @@unique([tenantId, orderId, variantId])
+model Payment {
+  id                   String              @id @default(uuid())
+  tenantId             String
+  tenant               Tenant              @relation(fields: [tenantId], references: [id])
+  branchId             String
+  branch               Branch              @relation(fields: [branchId], references: [id])
+  orderId              String
+  order                Order               @relation(fields: [orderId], references: [id])
+  amount               Float
+  currencyCode         String
+  method               PaymentMethod
+  status               PaymentStatus
+  reference            String?
+  gateway              PaymentGatewayType?
+  gatewayTransactionId String?
+  gatewayEventId       String?
+  gatewayQrUrl         String?
+  gatewayPaymentUrl    String?
+  notes                String?
+  createdByUserId      String?
+  createdByUser        User?               @relation("PaymentCreatedByUser", fields: [createdByUserId], references: [id])
+  refundOfPaymentId    String?
+  refundOfPayment      Payment?            @relation("PaymentRefunds", fields: [refundOfPaymentId], references: [id])
+  refunds              Payment[]           @relation("PaymentRefunds")
+  paidAt               DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  idempotencyKey       String?
+  stockMovements       StockMovement[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, gateway, gatewayTransactionId])
+  @@unique([tenantId, gateway, gatewayEventId])
+  @@index([tenantId, orderId, status])
+  @@index([tenantId, branchId, method, paidAt])
 }
 
 model AuditLog {

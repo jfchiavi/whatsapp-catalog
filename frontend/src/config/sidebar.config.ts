@@ -1,13 +1,11 @@
 import {
   LayoutDashboard,
   Package,
-  ShoppingCart,
   BarChart,
   CirclePile,
   Users,
   Settings,
   PanelsTopLeft,
-  MessageSquare,
   ClipboardList,
   Building2,
   Bell,
@@ -15,6 +13,7 @@ import {
   UserRound,
   FileSpreadsheet,
   CreditCard,
+  Wallet,
   Store,
   ScrollText,
 } from 'lucide-react';
@@ -61,18 +60,6 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     permission: 'stock',
   },
   {
-    label: 'Ventas',
-    path: '/sales',
-    icon: ShoppingCart,
-    permission: 'sales',
-  },
-  {
-    label: 'Pedidos WhatsApp',
-    path: '/whatsapp-orders',
-    icon: MessageSquare,
-    permission: 'whatsapp_orders',
-  },
-  {
     label: 'Pedidos',
     path: '/orders',
     icon: ClipboardList,
@@ -89,6 +76,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     label: 'Conciliación',
     path: '/payments',
     icon: CreditCard,
+    permission: 'reports',
+  },
+  {
+    label: 'Caja',
+    path: '/cash',
+    icon: Wallet,
     permission: 'reports',
   },
   {

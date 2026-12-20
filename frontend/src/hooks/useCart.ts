@@ -1,18 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  createCart,
-  getCart,
-  addToCart,
-  updateCartItem,
-  removeCartItem,
-  setCartBranch,
-  submitCartOrder,
-  fetchOrders,
-  fetchOrderById,
-  updateOrderStatus,
-  confirmOrder,
-  retryOrderBilling,
-  type OrderFilters,
+  createCart, getCart, addToCart, updateCartItem, removeCartItem, setCartBranch,
+  submitCartOrder, fetchOrders, fetchOrderById, createPosOrder, updateOrderFulfillment,
+  cancelOrder, returnOrder, authorizeCreditDelivery, recordOrderPayment, refundOrderPayment,
+  retryOrderBilling, type OrderFilters, type CreatePosOrderInput, type OrderFulfillmentStatus,
+  type PaymentMethod,
 } from '../services/cart.api';
 
 export const useCart = (tenantId: string | null, sessionId: string | null) => {
@@ -149,12 +141,7 @@ export const useSubmitCart = () => {
   });
 };
 
-export const useOrders = (tenantId: string, branchOrFilters?: string | OrderFilters) => {
-  const filters: OrderFilters =
-    typeof branchOrFilters === 'string'
-      ? { branchId: branchOrFilters }
-      : (branchOrFilters ?? {});
-
+export const useOrders = (tenantId: string, filters: OrderFilters = {}) => {
   return useQuery({
     queryKey: ['orders', tenantId, filters],
     queryFn: () => fetchOrders(tenantId, filters),
@@ -170,57 +157,77 @@ export const useOrder = (tenantId: string, orderId: string) => {
   });
 };
 
-export const useUpdateOrderStatus = () => {
+const invalidateOrderQueries = (queryClient: ReturnType<typeof useQueryClient>) => {
+  ['orders', 'order', 'stock', 'stockHistory', 'reports', 'notifications', 'customers', 'customer-orders'].forEach((key) => {
+    queryClient.invalidateQueries({ queryKey: [key] });
+  });
+};
+
+export const useCreatePosOrder = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      tenantId,
-      orderId,
-      status,
-    }: {
-      tenantId: string;
-      orderId: string;
-      status: string;
-    }) => updateOrderStatus(tenantId, orderId, status),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['order'] });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-    },
+    mutationFn: ({ tenantId, payload }: { tenantId: string; payload: CreatePosOrderInput }) => createPosOrder(tenantId, payload),
+    onSuccess: () => invalidateOrderQueries(queryClient),
+  });
+};
+
+export const useUpdateOrderFulfillment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, orderId, fulfillmentStatus }: { tenantId: string; orderId: string; fulfillmentStatus: OrderFulfillmentStatus }) =>
+      updateOrderFulfillment(tenantId, orderId, fulfillmentStatus),
+    onSuccess: () => invalidateOrderQueries(queryClient),
+  });
+};
+
+export const useCancelOrder = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, orderId }: { tenantId: string; orderId: string }) => cancelOrder(tenantId, orderId),
+    onSuccess: () => invalidateOrderQueries(queryClient),
+  });
+};
+
+export const useReturnOrder = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, orderId, items, note }: { tenantId: string; orderId: string; items: Array<{ variantId: string; quantity: number }>; note?: string }) =>
+      returnOrder(tenantId, orderId, items, note),
+    onSuccess: () => invalidateOrderQueries(queryClient),
+  });
+};
+
+export const useAuthorizeCreditDelivery = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, orderId, note }: { tenantId: string; orderId: string; note: string }) =>
+      authorizeCreditDelivery(tenantId, orderId, note),
+    onSuccess: () => invalidateOrderQueries(queryClient),
+  });
+};
+
+export const useRecordOrderPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, orderId, amount, method, reference, notes }: { tenantId: string; orderId: string; amount: number; method: PaymentMethod; reference?: string | null; notes?: string | null }) =>
+      recordOrderPayment(tenantId, orderId, { amount, method, reference, notes }),
+    onSuccess: () => invalidateOrderQueries(queryClient),
+  });
+};
+
+export const useRefundOrderPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, orderId, paymentId, amount, notes }: { tenantId: string; orderId: string; paymentId: string; amount?: number; notes?: string | null }) =>
+      refundOrderPayment(tenantId, orderId, paymentId, { amount, notes }),
+    onSuccess: () => invalidateOrderQueries(queryClient),
   });
 };
 
 export const useRetryOrderBilling = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      tenantId,
-      orderId,
-    }: {
-      tenantId: string;
-      orderId: string;
-    }) => retryOrderBilling(tenantId, orderId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['order'] });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-    },
-  });
-};
-
-export const useConfirmOrder = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      tenantId,
-      orderId,
-    }: {
-      tenantId: string;
-      orderId: string;
-    }) => confirmOrder(tenantId, orderId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['order'] });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-      queryClient.invalidateQueries({ queryKey: ['stock'] });
-      queryClient.invalidateQueries({ queryKey: ['sales'] });
-    },
+    mutationFn: ({ tenantId, orderId }: { tenantId: string; orderId: string }) => retryOrderBilling(tenantId, orderId),
+    onSuccess: () => invalidateOrderQueries(queryClient),
   });
 };

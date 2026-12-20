@@ -1,12 +1,15 @@
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
+import { roundMoney } from '@/lib/money';
 import { assertGatewayAllowed, getEffectiveTenantContext } from '@/modules/countries/country.service';
 import { PaymentContext } from './payment-context';
 import { getActivePaymentCredentials } from './payment-config.service';
 import { registerBuiltinStrategies } from './builtin-strategies';
+import {
+  calculateOrderPaymentAmounts,
+  createPaymentInTransaction,
+} from './payment.service';
 import type { OrderContext } from './payment-types';
-
-const PAYABLE_ORDER_STATUSES = ['pending', 'contacted', 'confirmed'];
 
 export type CheckoutResult = {
   orderId: string;
@@ -20,11 +23,23 @@ export type CheckoutResult = {
 export type CheckoutStatusView = {
   orderId: string;
   status: string;
+  paymentStatus: string;
   gatewayStatus: string | null;
   qrUrl: string | null;
   paymentUrl: string | null;
   billingInvoiceId: string | null;
   billingInvoiceUrl: string | null;
+};
+
+const toGatewayStatus = (
+  paymentStatus: string,
+  payments: Array<{ status: string }>
+): string | null => {
+  if (paymentStatus === 'PAID' || paymentStatus === 'REFUNDED') return 'paid';
+  if (payments.some((payment) => payment.status === 'PENDING')) return 'initiated';
+  if (payments.some((payment) => payment.status === 'FAILED')) return 'failed';
+  if (payments.some((payment) => payment.status === 'COMPLETED')) return 'paid';
+  return null;
 };
 
 export const getCheckoutStatus = async (
@@ -33,27 +48,20 @@ export const getCheckoutStatus = async (
 ): Promise<CheckoutStatusView> => {
   const order = await prisma.order.findFirst({
     where: { id: orderId, tenantId },
-    select: {
-      id: true,
-      status: true,
-      gatewayStatus: true,
-      gatewayQrUrl: true,
-      gatewayPaymentUrl: true,
-      billingInvoiceId: true,
-      billingInvoiceUrl: true,
+    include: {
+      payments: { orderBy: { createdAt: 'desc' } },
     },
   });
+  if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
 
-  if (!order) {
-    throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
-  }
-
+  const latest = order.payments[0] ?? null;
   return {
     orderId: order.id,
-    status: order.status,
-    gatewayStatus: order.gatewayStatus,
-    qrUrl: order.gatewayQrUrl,
-    paymentUrl: order.gatewayPaymentUrl,
+    status: order.fulfillmentStatus.toLowerCase(),
+    paymentStatus: order.paymentStatus,
+    gatewayStatus: toGatewayStatus(order.paymentStatus, order.payments),
+    qrUrl: latest?.gatewayQrUrl ?? null,
+    paymentUrl: latest?.gatewayPaymentUrl ?? null,
     billingInvoiceId: order.billingInvoiceId,
     billingInvoiceUrl: order.billingInvoiceUrl,
   };
@@ -65,10 +73,11 @@ const toOrderContext = (
     tenantId: string;
     totalSnapshot: number;
     currencyCode: string;
-    customerName: string;
-    customerPhone: string;
+    customerName: string | null;
+    customerPhone: string | null;
     items: Array<{
       skuSnapshot: string;
+      productNameSnapshot: string | null;
       quantity: number;
       unitPriceSnapshot: number;
       variant: {
@@ -77,20 +86,21 @@ const toOrderContext = (
       };
     }>;
   },
+  amount: number,
   customerEmail: string,
   customerNit?: string | null
 ): OrderContext => ({
   id: order.id,
   tenantId: order.tenantId,
-  totalSnapshot: order.totalSnapshot,
+  totalSnapshot: amount,
   currencyCode: order.currencyCode,
-  customerName: order.customerName,
-  customerPhone: order.customerPhone,
+  customerName: order.customerName ?? 'Cliente',
+  customerPhone: order.customerPhone ?? '',
   customerEmail,
   customerNit: customerNit ?? null,
   lines: order.items.map((item) => ({
     sku: item.skuSnapshot,
-    description: `${item.variant.product.name} (${item.skuSnapshot})`,
+    description: `${item.productNameSnapshot ?? item.variant.product.name} (${item.skuSnapshot})`,
     quantity: item.quantity,
     unitPrice: item.unitPriceSnapshot,
     taxMetadata:
@@ -111,93 +121,86 @@ export const initiateCheckout = async (
   const order = await prisma.order.findFirst({
     where: { id: orderId, tenantId },
     include: {
-      items: {
-        include: { variant: { include: { product: true } } },
-      },
+      items: { include: { variant: { include: { product: true } } } },
+      payments: { orderBy: { createdAt: 'desc' } },
     },
   });
-
-  if (!order) {
-    throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
-  }
-
-  if (order.gatewayStatus === 'paid') {
+  if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+  if (order.paymentStatus === 'PAID' || order.paymentStatus === 'REFUNDED') {
     throw new AppError('Order is already paid', 400, 'ORDER_ALREADY_PAID');
   }
-
-  if (!PAYABLE_ORDER_STATUSES.includes(order.status)) {
-    throw new AppError(
-      'Order is not payable in its current status',
-      400,
-      'ORDER_NOT_PAYABLE'
-    );
+  if (order.fulfillmentStatus === 'CANCELLED' || order.fulfillmentStatus === 'DELIVERED') {
+    throw new AppError('Order is not payable in its current status', 400, 'ORDER_NOT_PAYABLE');
+  }
+  if (order.paymentCollectionMode === 'CASH_ON_DELIVERY') {
+    throw new AppError('Cash on delivery orders cannot use online checkout', 400, 'ORDER_NOT_PAYABLE');
   }
 
   const { country } = await getEffectiveTenantContext(tenantId);
   const activeConfig = await getActivePaymentCredentials(tenantId);
-
   if (!activeConfig) {
-    throw new AppError(
-      'No active payment configuration for this tenant',
-      400,
-      'PAYMENT_NOT_CONFIGURED'
-    );
+    throw new AppError('No active payment configuration for this tenant', 400, 'PAYMENT_NOT_CONFIGURED');
   }
-
   assertGatewayAllowed(country, activeConfig.gateway);
 
-  if (order.paymentGateway && order.paymentGateway !== activeConfig.gateway) {
-    throw new AppError(
-      'Order payment gateway does not match the active payment configuration',
-      400,
-      'PAYMENT_GATEWAY_MISMATCH'
-    );
-  }
-
-  if (order.gatewayStatus === 'initiated' && order.gatewayTransactionId) {
-    if (!order.paymentGateway) {
-      await prisma.order.update({
-        where: { id: order.id },
-        data: { paymentGateway: activeConfig.gateway },
-      });
-    }
-
+  const existingPending = order.payments.find(
+    (payment) =>
+      payment.status === 'PENDING' &&
+      payment.gateway === activeConfig.gateway &&
+      payment.gatewayTransactionId
+  );
+  if (existingPending?.gatewayTransactionId) {
     return {
       orderId: order.id,
       customerEmail,
-      gatewayTransactionId: order.gatewayTransactionId,
-      qrUrl: order.gatewayQrUrl ?? null,
-      paymentUrl: order.gatewayPaymentUrl ?? null,
+      gatewayTransactionId: existingPending.gatewayTransactionId,
+      qrUrl: existingPending.gatewayQrUrl ?? null,
+      paymentUrl: existingPending.gatewayPaymentUrl ?? null,
       gatewayStatus: 'initiated',
     };
   }
 
-  registerBuiltinStrategies();
+  const amounts = calculateOrderPaymentAmounts(
+    order.payments,
+    roundMoney(order.totalSnapshot, order.currencyCode)
+  );
+  const amount = amounts.balanceDue > 0 ? amounts.balanceDue : order.totalSnapshot;
 
+  registerBuiltinStrategies();
   const result = await PaymentContext.createPayment(
     tenantId,
-    toOrderContext(order, customerEmail, customerNit)
+    toOrderContext(order, amount, customerEmail, customerNit)
   );
 
-  const updated = await prisma.order.update({
-    where: { id: order.id },
-    data: {
-      customerEmail,
-      customerNit: customerNit ?? order.customerNit,
-      paymentGateway: activeConfig.gateway,
+  const payment = await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        customerEmail,
+        customerNit: customerNit ?? order.customerNit,
+      },
+    });
+    return createPaymentInTransaction(tx, {
+      tenantId,
+      branchId: order.branchId,
+      orderId: order.id,
+      amount,
+      currencyCode: order.currencyCode,
+      method: 'QR_GATEWAY',
+      status: 'PENDING',
+      gateway: activeConfig.gateway,
       gatewayTransactionId: result.gatewayTransactionId,
-      gatewayStatus: 'initiated',
       gatewayQrUrl: result.qrUrl ?? null,
       gatewayPaymentUrl: result.paymentUrl ?? null,
-    },
+    });
   });
 
   return {
-    orderId: updated.id,
+    orderId: order.id,
     customerEmail,
-    gatewayTransactionId: updated.gatewayTransactionId!,
-    qrUrl: updated.gatewayQrUrl ?? null,
-    paymentUrl: updated.gatewayPaymentUrl ?? null,
-    gatewayStatus: updated.gatewayStatus ?? 'initiated',
+    gatewayTransactionId: payment.gatewayTransactionId!,
+    qrUrl: payment.gatewayQrUrl ?? null,
+    paymentUrl: payment.gatewayPaymentUrl ?? null,
+    gatewayStatus: 'initiated',
   };
 };

@@ -9,8 +9,10 @@ const isoDateSchema = z
   }, 'Invalid calendar date');
 
 export const orderQuerySchema = z.object({
-  status: z
-    .enum(['pending', 'contacted', 'confirmed', 'completed', 'cancelled'])
+  channel: z.enum(['WEB_CHECKOUT', 'WHATSAPP', 'POS_LOCAL']).optional(),
+  paymentStatus: z.enum(['PENDING', 'PARTIAL', 'PAID', 'REFUNDED']).optional(),
+  fulfillmentStatus: z
+    .enum(['PENDING', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'SHIPPED', 'DELIVERED', 'CANCELLED'])
     .optional(),
   branchId: z.string().uuid().optional(),
   dateFrom: isoDateSchema.optional(),

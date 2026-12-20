@@ -620,48 +620,48 @@ export const exportProducts = async (tenantId: string) => {
 };
 
 export const exportSales = async (tenantId: string, from?: Date, to?: Date) => {
-  const sales = await prisma.sale.findMany({
+  const orders = await prisma.order.findMany({
     where: {
       tenantId,
-      ...(from || to
-        ? {
-            createdAt: {
-              ...(from ? { gte: from } : {}),
-              ...(to ? { lte: to } : {}),
-            },
-          }
-        : {}),
+      finalizedAt: {
+        not: null,
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lte: to } : {}),
+      },
     },
     include: {
       branch: { select: { name: true } },
-      user: { select: { name: true, email: true } },
+      representative: { select: { name: true } },
+      createdByUser: { select: { name: true } },
       items: {
         include: {
           variant: { select: { sku: true, product: { select: { name: true } } } },
         },
       },
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { finalizedAt: 'desc' },
   });
 
-  const rows = sales.flatMap((sale) =>
-    sale.items.map((item) => [
-      sale.id,
-      sale.createdAt.toISOString(),
-      sale.branch.name,
-      sale.user?.name ?? 'Sistema',
-      item.variant.product.name,
-      item.variant.sku,
+  const rows = orders.flatMap((order) =>
+    order.items.map((item) => [
+      order.id,
+      order.channel,
+      order.finalizedAt?.toISOString() ?? '',
+      order.branch.name,
+      order.createdByUser?.name ?? order.representative?.name ?? 'Sistema',
+      item.productNameSnapshot ?? item.variant.product.name,
+      item.skuSnapshot,
       item.quantity,
-      item.price,
-      item.price * item.quantity,
-      sale.total,
+      item.unitPriceSnapshot,
+      item.unitPriceSnapshot * item.quantity,
+      order.totalSnapshot,
     ])
   );
 
   return toCSV(
     [
-      'saleId',
+      'orderId',
+      'channel',
       'date',
       'branch',
       'user',
@@ -670,7 +670,7 @@ export const exportSales = async (tenantId: string, from?: Date, to?: Date) => {
       'quantity',
       'unitPrice',
       'lineTotal',
-      'saleTotal',
+      'orderTotal',
     ],
     rows
   );

@@ -2,86 +2,83 @@ import type { PaymentGatewayType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { logAction } from '@/modules/audit/audit.service';
-import { confirmOrder } from '@/modules/orders/order.service';
-import { BillingContext, PaymentContext } from './payment-context';
+import { finalizeReservedStockInTransaction } from '@/modules/stock/stock.service';
+import { PaymentContext } from './payment-context';
 import { registerBuiltinStrategies } from './builtin-strategies';
-import { toOrderContext, type WebhookOrder } from './order-context';
-import type { WebhookProcessResult } from './payment-types';
-
-export type WebhookQuery = Record<string, string | undefined>;
+import {
+  calculateOrderPaymentAmounts,
+  createPaymentInTransaction,
+  recalculateOrderPaymentStatus,
+} from './payment.service';
+import { retryOrderBilling } from './billing.service';
 
 export type WebhookRequest = {
-  query: WebhookQuery;
+  query: Record<string, string | undefined>;
   headers?: Record<string, string>;
   body?: unknown;
 };
 
-export type WebhookOutcome =
-  | {
-      accepted: true;
-      orderId: string;
-      tenantId: string;
-      alreadyPaid: boolean;
-      billingTask: Promise<void>;
-    }
-  | {
-      accepted: false;
-      status: number;
-      code: string;
-      message: string;
-    };
-
-const normalizeGateway = (value: string): string => {
-  const normalized = value.toUpperCase().replace(/-/g, '_');
-  return normalized === 'MERCADOPAGO' ? 'MERCADO_PAGO' : normalized;
+export type WebhookOutcome = {
+  accepted: boolean;
+  status: number;
+  code?: string;
+  message?: string;
+  orderId?: string;
+  tenantId?: string;
+  alreadyPaid?: boolean;
+  billingTask: Promise<void>;
 };
 
-const isPaymentGateway = (value: string): value is PaymentGatewayType =>
-  value === 'LIBELULA' || value === 'CUCU' || value === 'MERCADO_PAGO';
-
-const bodyRecord = (body: unknown): Record<string, unknown> =>
-  body && typeof body === 'object' && !Array.isArray(body)
-    ? (body as Record<string, unknown>)
-    : {};
-
-const getBodyValue = (request: WebhookRequest, ...keys: string[]): string | undefined => {
-  const body = bodyRecord(request.body);
-  for (const key of keys) {
-    const value = body[key];
-    if (value != null && typeof value !== 'object') return String(value);
-  }
-  return undefined;
-};
-
-const getTransactionId = (request: WebhookRequest): string | undefined => {
-  const data = bodyRecord(bodyRecord(request.body).data);
-  const candidate =
-    request.query.transaction_id ??
-    getBodyValue(request, 'transaction_id', 'transactionId') ??
-    (data.id == null ? undefined : String(data.id));
-
-  return candidate;
-};
+const noopBillingTask = Promise.resolve();
 
 const reject = (status: number, code: string, message: string): WebhookOutcome => ({
   accepted: false,
   status,
   code,
   message,
+  billingTask: noopBillingTask,
 });
 
-const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+const normalizeGateway = (value: string): PaymentGatewayType | null => {
+  const normalized = value.trim().toUpperCase();
+  if (normalized === 'LIBELULA') return 'LIBELULA';
+  if (normalized === 'CUCU') return 'CUCU';
+  if (normalized === 'MERCADO_PAGO' || normalized === 'MERCADOPAGO') return 'MERCADO_PAGO';
+  return null;
+};
 
-export const logWebhookFailure = async (
+const bodyValue = (body: unknown, keys: string[]): string | undefined => {
+  if (!body || typeof body !== 'object') return undefined;
+  const record = body as Record<string, unknown>;
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' || typeof value === 'number') return String(value);
+  }
+  const data = record.data;
+  if (data && typeof data === 'object') {
+    const nested = data as Record<string, unknown>;
+    for (const key of keys) {
+      const value = nested[key];
+      if (typeof value === 'string' || typeof value === 'number') return String(value);
+    }
+  }
+  return undefined;
+};
+
+const getTransactionId = (request: WebhookRequest) =>
+  request.query.transaction_id ??
+  request.query.id ??
+  request.query['data.id'] ??
+  bodyValue(request.body, ['transaction_id', 'transactionId', 'id']);
+
+const logWebhookFailure = async (
   action: 'CONFIRM_FAILED' | 'BILLING_FAILED',
   tenantId: string,
   orderId: string,
   error: unknown
 ) => {
-  const message = errorMessage(error);
+  const message = error instanceof Error ? error.message : String(error);
   const code = error instanceof AppError ? error.code : 'UNKNOWN';
-  console.error(`[webhook] ${action.toLowerCase()} for order ${orderId} (${code}):`, message);
   await logAction({
     tenantId,
     action,
@@ -91,159 +88,166 @@ export const logWebhookFailure = async (
   }).catch(() => undefined);
 };
 
-const noopBillingTask = Promise.resolve();
-
-// Reclama el pago de forma idempotente y, si corresponde, confirma la orden
-// (stock + Sale) y lanza la facturación asíncrona. Lo usan el webhook y la
-// sincronización manual del Slice 11.
-export const processPaidOrder = async (
-  order: WebhookOrder,
-  invoiceId: string | null,
-  invoiceUrl: string | null
-): Promise<{ claimed: boolean; billingTask: Promise<void> }> => {
-  const claim = await prisma.$transaction(async (tx) => {
-    const updated = await tx.order.updateMany({
-      where: { id: order.id, gatewayStatus: { not: 'paid' } },
-      data: {
-        gatewayStatus: 'paid',
-        ...(invoiceId ? { billingInvoiceId: invoiceId } : {}),
-        ...(invoiceUrl ? { billingInvoiceUrl: invoiceUrl } : {}),
+export const processPaidOrder = async (input: {
+  orderId: string;
+  tenantId: string;
+  gateway: PaymentGatewayType;
+  gatewayTransactionId: string;
+  gatewayEventId?: string | null;
+  amount?: number | null;
+  paidAt?: Date | null;
+  invoiceId?: string | null;
+  invoiceUrl?: string | null;
+}): Promise<{ claimed: boolean; orderId: string; billingTask: Promise<void> }> => {
+  const result = await prisma.$transaction(async (tx) => {
+    const order = await tx.order.findFirst({
+      where: { id: input.orderId, tenantId: input.tenantId },
+      include: {
+        tenant: { select: { active: true } },
+        items: true,
+        payments: true,
       },
     });
-
-    if (updated.count === 0) {
-      return { claimed: false, nextStatus: order.status };
+    if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+    if (!order.tenant.active) throw new AppError('Tenant is inactive', 400, 'TENANT_INACTIVE');
+    if (order.fulfillmentStatus === 'CANCELLED') {
+      throw new AppError('Order is cancelled', 400, 'ORDER_CANCELLED');
     }
 
-    let nextStatus = order.status;
-    if (order.status === 'pending' || order.status === 'contacted') {
-      await tx.order.update({ where: { id: order.id }, data: { status: 'confirmed' } });
-      nextStatus = 'confirmed';
+    const existingPayment = order.payments.find(
+      (payment) =>
+        payment.gateway === input.gateway &&
+        payment.gatewayTransactionId === input.gatewayTransactionId
+    ) ?? order.payments.find(
+      (payment) => payment.gateway === input.gateway && payment.status === 'PENDING'
+    );
+
+    if (existingPayment?.status === 'COMPLETED' && order.paymentStatus === 'PAID') {
+      return { claimed: false, billingNeeded: false };
     }
 
-    return { claimed: true, nextStatus };
+    if (existingPayment) {
+      await tx.payment.update({
+        where: { id: existingPayment.id },
+        data: {
+          status: 'COMPLETED',
+          amount: input.amount !== undefined && input.amount !== null ? input.amount : existingPayment.amount,
+          gatewayTransactionId: input.gatewayTransactionId,
+          gatewayEventId: input.gatewayEventId ?? existingPayment.gatewayEventId,
+          paidAt: input.paidAt ?? new Date(),
+        },
+      });
+    } else {
+      await createPaymentInTransaction(tx, {
+        tenantId: order.tenantId,
+        branchId: order.branchId,
+        orderId: order.id,
+        amount: input.amount ?? order.totalSnapshot,
+        currencyCode: order.currencyCode,
+        method: 'QR_GATEWAY',
+        status: 'COMPLETED',
+        gateway: input.gateway,
+        gatewayTransactionId: input.gatewayTransactionId,
+        gatewayEventId: input.gatewayEventId ?? null,
+        reference: input.gatewayTransactionId,
+        paidAt: input.paidAt ?? new Date(),
+      });
+    }
+
+    const totals = await recalculateOrderPaymentStatus(tx, order.id, order.tenantId);
+
+    if (totals.status === 'PAID' && !order.finalizedAt && order.channel !== 'POS_LOCAL') {
+      await finalizeReservedStockInTransaction({
+        tx,
+        tenantId: order.tenantId,
+        branchId: order.branchId,
+        orderId: order.id,
+        items: order.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
+        userId: order.representativeId,
+      });
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          finalizedAt: new Date(),
+          ...(order.fulfillmentStatus === 'PENDING' ? { fulfillmentStatus: 'CONFIRMED' } : {}),
+          ...(input.invoiceId ? { billingInvoiceId: input.invoiceId } : {}),
+          ...(input.invoiceUrl ? { billingInvoiceUrl: input.invoiceUrl } : {}),
+        },
+      });
+    } else if (input.invoiceId || input.invoiceUrl) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          ...(input.invoiceId ? { billingInvoiceId: input.invoiceId } : {}),
+          ...(input.invoiceUrl ? { billingInvoiceUrl: input.invoiceUrl } : {}),
+        },
+      });
+    }
+
+    return {
+      claimed: true,
+      billingNeeded: totals.status === 'PAID' && !order.billingInvoiceId && !input.invoiceId,
+    };
   });
 
-  if (!claim.claimed) {
-    return { claimed: false, billingTask: noopBillingTask };
-  }
-
-  if (claim.nextStatus === 'confirmed') {
-    try {
-      await confirmOrder(order.tenantId, order.id, order.representativeId);
-    } catch (error) {
-      await logWebhookFailure('CONFIRM_FAILED', order.tenantId, order.id, error);
-    }
-  } else if (claim.nextStatus === 'cancelled') {
-    await logWebhookFailure(
-      'CONFIRM_FAILED',
-      order.tenantId,
-      order.id,
-      new AppError('Order is paid but was cancelled; confirmation skipped', 400, 'ORDER_CANCELLED')
-    );
-  }
-
   const billingTask = (async () => {
+    if (!result.billingNeeded) return;
     try {
-      registerBuiltinStrategies();
-      const invoice = await BillingContext.emitInvoice(order.tenantId, toOrderContext(order));
-      if (invoice) {
-        await prisma.order.update({
-          where: { id: order.id },
-          data: {
-            billingInvoiceId: invoice.invoiceId,
-            billingInvoiceUrl: invoice.invoiceUrl,
-          },
-        });
-      }
+      await retryOrderBilling(input.tenantId, input.orderId);
     } catch (error) {
-      await logWebhookFailure('BILLING_FAILED', order.tenantId, order.id, error);
+      await logWebhookFailure('BILLING_FAILED', input.tenantId, input.orderId, error);
     }
   })();
 
-  return { claimed: true, billingTask };
+  return { claimed: result.claimed, orderId: input.orderId, billingTask };
 };
 
 const handleMercadoPagoWebhook = async (request: WebhookRequest): Promise<WebhookOutcome> => {
   const tenantId = request.query.tenantId;
-  if (!tenantId) {
-    return reject(400, 'TENANT_REQUIRED', 'tenantId is required in the notification URL');
-  }
+  if (!tenantId) return reject(400, 'TENANT_REQUIRED', 'tenantId is required in the notification URL');
 
   registerBuiltinStrategies();
-
-  let result;
+  let processed;
   try {
-    result = await PaymentContext.processWebhook(tenantId, 'MERCADO_PAGO', request);
+    processed = await PaymentContext.processWebhook(tenantId, 'MERCADO_PAGO', request);
   } catch (error) {
-    if (error instanceof AppError) {
-      return reject(error.statusCode, error.code, error.message);
-    }
-    throw error;
+    if (error instanceof AppError) return reject(error.statusCode, error.code, error.message);
+    return reject(502, 'PAYMENT_VERIFICATION_FAILED', 'Could not verify MercadoPago payment');
   }
 
-  if (!result.processed) {
-    if (result.orderId) {
-      return {
-        accepted: true,
-        orderId: result.orderId,
-        tenantId,
-        alreadyPaid: true,
-        billingTask: noopBillingTask,
-      };
+  if (!processed.processed) {
+    if (processed.orderId) {
+      return { accepted: true, status: 200, orderId: processed.orderId, tenantId, alreadyPaid: true, billingTask: noopBillingTask };
     }
     return reject(400, 'PAYMENT_NOT_APPROVED', 'The MercadoPago payment is not approved');
   }
-
-  if (!result.orderId) {
+  if (!processed.orderId) {
     return reject(400, 'PAYMENT_NOT_APPROVED', 'The MercadoPago payment has no external reference');
   }
 
-  const order = await prisma.order.findFirst({
-    where: { id: result.orderId, tenantId, paymentGateway: 'MERCADO_PAGO' },
-    include: {
-      tenant: { select: { active: true } },
-      items: {
-        include: {
-          variant: {
-            select: {
-              codigoProductoSin: true,
-              taxMetadata: true,
-              product: { select: { name: true } },
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!order) {
-    return reject(400, 'ORDER_NOT_FOUND', 'No order matches the MercadoPago payment');
-  }
-
-  if (!order.tenant.active) {
-    return reject(400, 'TENANT_INACTIVE', 'The tenant for this order is inactive');
-  }
-
-  if (order.gatewayStatus === 'paid') {
+  try {
+    const paymentResult = await processPaidOrder({
+      orderId: processed.orderId,
+      tenantId,
+      gateway: 'MERCADO_PAGO',
+      gatewayTransactionId: processed.gatewayTransactionId ?? getTransactionId(request) ?? processed.orderId,
+      gatewayEventId: getTransactionId(request),
+      amount: null,
+      invoiceId: processed.invoiceId ?? null,
+      invoiceUrl: processed.invoiceUrl ?? null,
+    });
     return {
       accepted: true,
-      orderId: order.id,
-      tenantId: order.tenantId,
-      alreadyPaid: true,
-      billingTask: noopBillingTask,
+      status: 200,
+      orderId: paymentResult.orderId,
+      tenantId,
+      alreadyPaid: !paymentResult.claimed,
+      billingTask: paymentResult.billingTask,
     };
+  } catch (error) {
+    if (error instanceof AppError) return reject(error.statusCode, error.code, error.message);
+    return reject(500, 'INTERNAL_ERROR', 'Could not process MercadoPago payment');
   }
-
-  const processed = await processPaidOrder(order, null, null);
-
-  return {
-    accepted: true,
-    orderId: order.id,
-    tenantId: order.tenantId,
-    alreadyPaid: !processed.claimed,
-    billingTask: processed.billingTask,
-  };
 };
 
 export const handlePaymentWebhook = async (
@@ -251,76 +255,40 @@ export const handlePaymentWebhook = async (
   request: WebhookRequest
 ): Promise<WebhookOutcome> => {
   const gateway = normalizeGateway(gatewayParam);
-  if (!isPaymentGateway(gateway)) {
-    return reject(400, 'INVALID_GATEWAY', `Unknown payment gateway ${gatewayParam}`);
-  }
+  if (!gateway) return reject(400, 'INVALID_GATEWAY', `Unknown payment gateway ${gatewayParam}`);
+  if (gateway === 'MERCADO_PAGO') return handleMercadoPagoWebhook(request);
 
-  const { query } = request;
   const transactionId = getTransactionId(request);
-  if (!transactionId) {
-    return reject(400, 'INVALID_WEBHOOK_PAYLOAD', 'transaction_id is required');
-  }
+  if (!transactionId) return reject(400, 'INVALID_WEBHOOK_PAYLOAD', 'transaction_id is required');
 
-  if (gateway === 'MERCADO_PAGO') {
-    return handleMercadoPagoWebhook(request);
-  }
-
-  const order = await prisma.order.findFirst({
-    where: { gatewayTransactionId: transactionId, paymentGateway: gateway },
-    include: {
-      tenant: { select: { active: true } },
-      items: {
-        include: {
-          variant: {
-            select: {
-              codigoProductoSin: true,
-              taxMetadata: true,
-              product: { select: { name: true } },
-            },
-          },
-        },
-      },
-    },
+  const payment = await prisma.payment.findFirst({
+    where: { gateway, gatewayTransactionId: transactionId },
+    include: { order: { select: { id: true, tenantId: true } } },
   });
 
-  if (!order) {
-    return reject(400, 'ORDER_NOT_FOUND', 'No order matches the provided transaction_id');
+  let orderId = payment?.orderId;
+  let tenantId = payment?.order.tenantId;
+  if (!orderId) {
+    const identifier = request.query.identificador_deuda ?? bodyValue(request.body, ['identificador_deuda']);
+    if (identifier) {
+      const order = await prisma.order.findFirst({ where: { id: identifier }, select: { id: true, tenantId: true } });
+      orderId = order?.id;
+      tenantId = order?.tenantId;
+    }
   }
-
-  if (!order.tenant.active) {
-    return reject(400, 'TENANT_INACTIVE', 'The tenant for this order is inactive');
-  }
-
-  if (order.gatewayStatus === 'paid') {
-    return {
-      accepted: true,
-      orderId: order.id,
-      tenantId: order.tenantId,
-      alreadyPaid: true,
-      billingTask: noopBillingTask,
-    };
-  }
+  if (!orderId || !tenantId) return reject(400, 'ORDER_NOT_FOUND', 'No order matches the provided transaction_id');
 
   registerBuiltinStrategies();
-
-  let verification: WebhookProcessResult;
+  let verification;
   try {
-    verification = await PaymentContext.processWebhook(order.tenantId, gateway, {
-      query: {
-        ...query,
-        transaction_id: transactionId,
-        identificador_deuda: order.id,
-      },
+    verification = await PaymentContext.processWebhook(tenantId, gateway, {
+      query: { ...request.query, transaction_id: transactionId, identificador_deuda: orderId },
       headers: request.headers,
       body: request.body,
     });
   } catch (error) {
     if (error instanceof AppError) {
-      return reject(
-        error.statusCode >= 500 ? 502 : error.statusCode,
-        error.code,
-        error.message
-      );
+      return reject(error.statusCode >= 500 ? 502 : error.statusCode, error.code, error.message);
     }
     return reject(502, 'PAYMENT_VERIFICATION_FAILED', 'Could not verify payment with gateway');
   }
@@ -329,26 +297,31 @@ export const handlePaymentWebhook = async (
     return reject(400, 'PAYMENT_NOT_APPROVED', 'The gateway has not confirmed this payment');
   }
 
-  const invoiceId = query.invoice_id ?? getBodyValue(request, 'invoice_id', 'invoiceId') ?? null;
-  const invoiceUrl = query.invoice_url ?? getBodyValue(request, 'invoice_url', 'invoiceUrl') ?? null;
+  const invoiceId = request.query.invoice_id ?? bodyValue(request.body, ['invoice_id', 'invoiceId']) ?? null;
+  const invoiceUrl = request.query.invoice_url ?? bodyValue(request.body, ['invoice_url', 'invoiceUrl']) ?? null;
 
-  const result = await processPaidOrder(order, invoiceId, invoiceUrl);
-
-  if (!result.claimed) {
+  try {
+    const result = await processPaidOrder({
+      orderId,
+      tenantId,
+      gateway,
+      gatewayTransactionId: transactionId,
+      gatewayEventId: bodyValue(request.body, ['event_id', 'eventId']) ?? null,
+      amount: null,
+      paidAt: null,
+      invoiceId,
+      invoiceUrl,
+    });
     return {
       accepted: true,
-      orderId: order.id,
-      tenantId: order.tenantId,
-      alreadyPaid: true,
-      billingTask: noopBillingTask,
+      status: 200,
+      orderId,
+      tenantId,
+      alreadyPaid: !result.claimed,
+      billingTask: result.billingTask,
     };
+  } catch (error) {
+    if (error instanceof AppError) return reject(error.statusCode, error.code, error.message);
+    return reject(500, 'INTERNAL_ERROR', 'Could not process payment');
   }
-
-  return {
-    accepted: true,
-    orderId: order.id,
-    tenantId: order.tenantId,
-    alreadyPaid: false,
-    billingTask: result.billingTask,
-  };
 };

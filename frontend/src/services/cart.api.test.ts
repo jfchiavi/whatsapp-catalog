@@ -20,14 +20,15 @@ describe('cart.api orders', () => {
 
     await fetchOrders('tenant-1', {
       branchId: 'branch-1',
-      status: 'confirmed',
+      channel: 'WEB_CHECKOUT',
+      fulfillmentStatus: 'CONFIRMED',
       dateFrom: '2026-01-01',
       dateTo: '2026-01-31',
       customer: 'Ana',
     });
 
     expect(getMock).toHaveBeenCalledWith(
-      '/orders?branchId=branch-1&status=confirmed&dateFrom=2026-01-01&dateTo=2026-01-31&customer=Ana',
+      '/orders?branchId=branch-1&channel=WEB_CHECKOUT&fulfillmentStatus=CONFIRMED&dateFrom=2026-01-01&dateTo=2026-01-31&customer=Ana',
       { headers: { 'X-Tenant-ID': 'tenant-1' } }
     );
   });

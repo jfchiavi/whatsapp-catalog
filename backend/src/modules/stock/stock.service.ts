@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { checkLowStock } from '@/modules/notifications/notifications.service';
@@ -338,4 +339,198 @@ export const getStockHistory = async (
     },
     orderBy: { createdAt: 'desc' },
   });
+};
+
+
+type StockLine = { variantId: string; quantity: number };
+
+type StockTxInput = {
+  tx: Prisma.TransactionClient;
+  tenantId: string;
+  branchId: string;
+  orderId: string;
+  items: StockLine[];
+  userId?: string | null;
+};
+
+export const reserveStockInTransaction = async ({
+  tx,
+  tenantId,
+  branchId,
+  orderId,
+  items,
+  userId,
+}: StockTxInput) => {
+  for (const item of items) {
+    const updated = await tx.$executeRaw`
+      UPDATE "Stock"
+      SET "reservedQuantity" = "reservedQuantity" + ${item.quantity}
+      WHERE "tenantId" = ${tenantId}
+        AND "variantId" = ${item.variantId}
+        AND "branchId" = ${branchId}
+        AND ("quantity" - "reservedQuantity") >= ${item.quantity}
+    `;
+    if (updated === 0) {
+      throw new AppError('Insufficient available stock', 400, 'INSUFFICIENT_STOCK');
+    }
+    await tx.stockMovement.create({
+      data: {
+        variantId: item.variantId,
+        fromBranchId: branchId,
+        toBranchId: branchId,
+        quantity: item.quantity,
+        type: 'RESERVATION',
+        status: 'COMPLETED',
+        orderId,
+        operationKey: `reserve:${orderId}:${item.variantId}`,
+        userId,
+        tenantId,
+      },
+    });
+  }
+};
+
+export const finalizeReservedStockInTransaction = async ({
+  tx,
+  tenantId,
+  branchId,
+  orderId,
+  items,
+  userId,
+}: StockTxInput) => {
+  for (const item of items) {
+    const updated = await tx.$executeRaw`
+      UPDATE "Stock"
+      SET "quantity" = "quantity" - ${item.quantity},
+          "reservedQuantity" = "reservedQuantity" - ${item.quantity}
+      WHERE "tenantId" = ${tenantId}
+        AND "variantId" = ${item.variantId}
+        AND "branchId" = ${branchId}
+        AND "quantity" >= ${item.quantity}
+        AND "reservedQuantity" >= ${item.quantity}
+    `;
+    if (updated === 0) {
+      throw new AppError('Unable to finalize reserved stock', 400, 'INSUFFICIENT_STOCK');
+    }
+    await tx.stockMovement.create({
+      data: {
+        variantId: item.variantId,
+        fromBranchId: branchId,
+        toBranchId: branchId,
+        quantity: item.quantity,
+        type: 'SALE_OUT',
+        status: 'COMPLETED',
+        orderId,
+        operationKey: `sale-out:${orderId}:${item.variantId}`,
+        userId,
+        tenantId,
+      },
+    });
+  }
+};
+
+export const releaseReservedStockInTransaction = async ({
+  tx,
+  tenantId,
+  branchId,
+  orderId,
+  items,
+  userId,
+}: StockTxInput) => {
+  for (const item of items) {
+    const updated = await tx.$executeRaw`
+      UPDATE "Stock"
+      SET "reservedQuantity" = "reservedQuantity" - ${item.quantity}
+      WHERE "tenantId" = ${tenantId}
+        AND "variantId" = ${item.variantId}
+        AND "branchId" = ${branchId}
+        AND "reservedQuantity" >= ${item.quantity}
+    `;
+    if (updated === 0) {
+      throw new AppError('Unable to release stock reservation', 400, 'RESERVATION_NOT_FOUND');
+    }
+    await tx.stockMovement.create({
+      data: {
+        variantId: item.variantId,
+        fromBranchId: branchId,
+        toBranchId: branchId,
+        quantity: item.quantity,
+        type: 'RESERVATION_RELEASE',
+        status: 'COMPLETED',
+        orderId,
+        operationKey: `release:${orderId}:${item.variantId}`,
+        userId,
+        tenantId,
+      },
+    });
+  }
+};
+
+export const sellStockDirectInTransaction = async ({
+  tx,
+  tenantId,
+  branchId,
+  orderId,
+  items,
+  userId,
+}: StockTxInput) => {
+  for (const item of items) {
+    const updated = await tx.$executeRaw`
+      UPDATE "Stock"
+      SET "quantity" = "quantity" - ${item.quantity}
+      WHERE "tenantId" = ${tenantId}
+        AND "variantId" = ${item.variantId}
+        AND "branchId" = ${branchId}
+        AND "quantity" >= ${item.quantity}
+    `;
+    if (updated === 0) {
+      throw new AppError('Insufficient stock', 400, 'INSUFFICIENT_STOCK');
+    }
+    await tx.stockMovement.create({
+      data: {
+        variantId: item.variantId,
+        fromBranchId: branchId,
+        toBranchId: branchId,
+        quantity: item.quantity,
+        type: 'SALE_OUT',
+        status: 'COMPLETED',
+        orderId,
+        operationKey: `sale-out:${orderId}:${item.variantId}`,
+        userId,
+        tenantId,
+      },
+    });
+  }
+};
+
+export const returnStockInTransaction = async ({
+  tx,
+  tenantId,
+  branchId,
+  orderId,
+  items,
+  userId,
+  operationKeyPrefix,
+}: StockTxInput & { operationKeyPrefix: string }) => {
+  for (const item of items) {
+    await tx.stock.upsert({
+      where: { tenantId_variantId_branchId: { tenantId, variantId: item.variantId, branchId } },
+      update: { quantity: { increment: item.quantity } },
+      create: { tenantId, variantId: item.variantId, branchId, quantity: item.quantity },
+    });
+    await tx.stockMovement.create({
+      data: {
+        variantId: item.variantId,
+        fromBranchId: branchId,
+        toBranchId: branchId,
+        quantity: item.quantity,
+        type: 'RETURN',
+        status: 'COMPLETED',
+        orderId,
+        operationKey: `${operationKeyPrefix}:${item.variantId}`,
+        userId,
+        tenantId,
+      },
+    });
+  }
 };

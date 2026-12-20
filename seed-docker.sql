@@ -4,22 +4,28 @@ BEGIN;
 
 TRUNCATE TABLE
   "RefreshToken",
-  "SaleItem",
-  "Sale",
+  "Payment",
+  "OrderItem",
+  "Order",
   "StockMovement",
   "Stock",
-  "WhatsappOrder",
   "Variant",
   "Product",
   "User",
   "Branch",
+  "Country",
   "Tenant"
 RESTART IDENTITY CASCADE;
 
+-- Countries
+INSERT INTO "Country" (code, slug, name, "defaultCurrencyCode", "supportedCurrencies", locale, timezone, "phonePrefix", "supportedPaymentGateways", "supportedBillingProviders", active, "updatedAt") VALUES
+  ('BO', 'bolivia', 'Bolivia', 'BOB', ARRAY['BOB','USD'], 'es-BO', 'America/La_Paz', '591', ARRAY[]::"PaymentGatewayType"[], ARRAY[]::"BillingProviderType"[], true, NOW()),
+  ('AR', 'argentina', 'Argentina', 'ARS', ARRAY['ARS','USD'], 'es-AR', 'America/Argentina/Buenos_Aires', '54', ARRAY[]::"PaymentGatewayType"[], ARRAY[]::"BillingProviderType"[], true, NOW());
+
 -- Tenant
-INSERT INTO "Tenant" (id, name, slug, domain, "logoUrl", "primaryColor", description, "whatsappNumber", active) VALUES
-  ('0b95f160-f948-5ac3-921a-56029e130fa9', 'Demo Tenant', 'demo', NULL, NULL, '#2563eb', 'Tienda de ropa casual y calzado', '5491112345678', true),
-  ('b63747fe-2573-5214-b490-32828299d672', 'Fashion Tenant', 'fashion', NULL, NULL, '#dc2626', 'Moda premium y accesorios', '5491165432100', true);
+INSERT INTO "Tenant" (id, name, slug, domain, "countryCode", "currencyCode", locale, timezone, "logoUrl", "primaryColor", description, "whatsappNumber", active) VALUES
+  ('0b95f160-f948-5ac3-921a-56029e130fa9', 'Demo Tenant', 'demo', NULL, 'BO', 'BOB', 'es-BO', 'America/La_Paz', NULL, '#2563eb', 'Tienda de ropa casual y calzado', '5491112345678', true),
+  ('b63747fe-2573-5214-b490-32828299d672', 'Fashion Tenant', 'fashion', NULL, 'BO', 'BOB', 'es-BO', 'America/La_Paz', NULL, '#dc2626', 'Moda premium y accesorios', '5491165432100', true);
 
 -- Branches
 INSERT INTO "Branch" (id, name, type, address, hours, "tenantId") VALUES
@@ -30,10 +36,10 @@ INSERT INTO "Branch" (id, name, type, address, hours, "tenantId") VALUES
 
 -- Users (password: 123456 for all)
 INSERT INTO "User" (id, name, email, password, role, "branchId", "tenantId", "updatedAt") VALUES
-  ('3446d34c-deb5-58ef-8822-2b94fb6f5842', 'Admin Demo', 'admin@demo.com', '$2b$10$4EugrtvDPexe0g4OSYo77exqwxrQU.mLgSWQSQVmo3j4j6SZvkpZC', 'SUPER_ADMIN', NULL, '0b95f160-f948-5ac3-921a-56029e130fa9', NOW()),
+  ('3446d34c-deb5-58ef-8822-2b94fb6f5842', 'Admin Demo', 'admin@demo.com', '$2b$10$4EugrtvDPexe0g4OSYo77exqwxrQU.mLgSWQSQVmo3j4j6SZvkpZC', 'ADMIN', NULL, '0b95f160-f948-5ac3-921a-56029e130fa9', NOW()),
   ('8e188ee8-0bdf-55b0-abb3-1deb8d6f2da0', 'Gerente Central', 'manager@demo.com', '$2b$10$4EugrtvDPexe0g4OSYo77exqwxrQU.mLgSWQSQVmo3j4j6SZvkpZC', 'BRANCH_MANAGER', '1075ea0b-a199-5f89-ad10-bcb83627b8a6', '0b95f160-f948-5ac3-921a-56029e130fa9', NOW()),
   ('46b4faa7-e0bd-510f-bc69-a0270b7eb450', 'Vendedor Tienda', 'seller@demo.com', '$2b$10$4EugrtvDPexe0g4OSYo77exqwxrQU.mLgSWQSQVmo3j4j6SZvkpZC', 'SELLER', '1075ea0b-a199-5f89-ad10-bcb83627b8a6', '0b95f160-f948-5ac3-921a-56029e130fa9', NOW()),
-  ('7c25527d-593e-5b76-a595-838858e598cd', 'Admin Fashion', 'admin@fashion.com', '$2b$10$4EugrtvDPexe0g4OSYo77exqwxrQU.mLgSWQSQVmo3j4j6SZvkpZC', 'SUPER_ADMIN', NULL, 'b63747fe-2573-5214-b490-32828299d672', NOW()),
+  ('7c25527d-593e-5b76-a595-838858e598cd', 'Admin Fashion', 'admin@fashion.com', '$2b$10$4EugrtvDPexe0g4OSYo77exqwxrQU.mLgSWQSQVmo3j4j6SZvkpZC', 'ADMIN', NULL, 'b63747fe-2573-5214-b490-32828299d672', NOW()),
   ('4350621d-006a-5d6c-9876-888fc92a3716', 'Vendedor Fashion', 'seller@fashion.com', '$2b$10$4EugrtvDPexe0g4OSYo77exqwxrQU.mLgSWQSQVmo3j4j6SZvkpZC', 'SELLER', '30dde5a8-9bb3-5a8d-9bcf-a624f3d771cd', 'b63747fe-2573-5214-b490-32828299d672', NOW());
 
 -- Products
@@ -113,27 +119,16 @@ INSERT INTO "StockMovement" (id, "variantId", "fromBranchId", "toBranchId", quan
   ('b7c8d9e0-f1a2-3456-abcd-567890123456', 'd0c80090-2783-57b6-aa18-1a1cf466323a', NULL, '26762c5d-3146-5891-9b67-92b5f416f739', 60, 'ADJUST', '7c25527d-593e-5b76-a595-838858e598cd', 'b63747fe-2573-5214-b490-32828299d672'),
   ('c8d9e0f1-a2b3-4567-bcde-678901234567', '93679d14-33a2-566b-a7b1-0d22b00322c1', NULL, '26762c5d-3146-5891-9b67-92b5f416f739', 55, 'ADJUST', '7c25527d-593e-5b76-a595-838858e598cd', 'b63747fe-2573-5214-b490-32828299d672');
 
--- Sales
-INSERT INTO "Sale" (id, "branchId", "userId", total, "tenantId", "createdAt") VALUES
-  ('e30f47be-32a0-57d5-976a-7dd54715ec60', '1075ea0b-a199-5f89-ad10-bcb83627b8a6', '46b4faa7-e0bd-510f-bc69-a0270b7eb450', 23500, '0b95f160-f948-5ac3-921a-56029e130fa9', NOW() - INTERVAL '5 days'),
-  ('09df768a-6ce2-58a2-ad35-713e2eab3fd9', '1075ea0b-a199-5f89-ad10-bcb83627b8a6', '46b4faa7-e0bd-510f-bc69-a0270b7eb450', 8500, '0b95f160-f948-5ac3-921a-56029e130fa9', NOW() - INTERVAL '3 days'),
-  ('283e0512-a2ca-541a-be8e-0792ff98bc48', '1075ea0b-a199-5f89-ad10-bcb83627b8a6', '46b4faa7-e0bd-510f-bc69-a0270b7eb450', 51500, '0b95f160-f948-5ac3-921a-56029e130fa9', NOW() - INTERVAL '1 day');
+-- POS Order
+INSERT INTO "Order" (id, "tenantId", channel, "branchId", "representativeId", "createdByUserId", "customerName", "totalSnapshot", "currencyCode", "paymentStatus", "fulfillmentStatus", "paymentCollectionMode", "finalizedAt", "deliveredAt", "createdAt", "updatedAt") VALUES
+  ('e30f47be-32a0-57d5-976a-7dd54715ec60', '0b95f160-f948-5ac3-921a-56029e130fa9', 'POS_LOCAL', '1075ea0b-a199-5f89-ad10-bcb83627b8a6', '46b4faa7-e0bd-510f-bc69-a0270b7eb450', '46b4faa7-e0bd-510f-bc69-a0270b7eb450', 'Cliente POS', 23500, 'BOB', 'PAID', 'DELIVERED', 'PREPAID', NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days');
 
--- Sale Items
-INSERT INTO "SaleItem" (id, "saleId", "variantId", quantity, price, "tenantId") VALUES
-  ('bdabe30e-3858-515d-8517-7f4fb3945aea', 'e30f47be-32a0-57d5-976a-7dd54715ec60', 'a9fbfe58-6361-557b-90c0-7dadf311090d', 1, 8500, '0b95f160-f948-5ac3-921a-56029e130fa9'),
-  ('fdac74ed-121e-5b70-ad10-f7722cb84936', 'e30f47be-32a0-57d5-976a-7dd54715ec60', '7ce11874-16d9-55a8-ab96-149f2c546805', 1, 15000, '0b95f160-f948-5ac3-921a-56029e130fa9'),
-  ('ec0efbc3-5e6a-57f4-983b-0f2fb8e5922b', '09df768a-6ce2-58a2-ad35-713e2eab3fd9', '40bff466-6107-58ea-af9a-ebb91ec2034a', 1, 8500, '0b95f160-f948-5ac3-921a-56029e130fa9'),
-  ('b52dc3b9-5c40-55ea-9aae-57633e54a255', '283e0512-a2ca-541a-be8e-0792ff98bc48', 'd744183c-949e-51f8-b591-33954650b06e', 1, 35000, '0b95f160-f948-5ac3-921a-56029e130fa9'),
-  ('b6dd8635-76ff-519d-903c-1c2eba47f29c', '283e0512-a2ca-541a-be8e-0792ff98bc48', '009e6cf9-52ba-56ad-97a9-2488a266d5f9', 1, 9000, '0b95f160-f948-5ac3-921a-56029e130fa9'),
-  ('029bde05-3f59-5656-b6e0-70e9d99e0320', '283e0512-a2ca-541a-be8e-0792ff98bc48', 'fd3167b2-8250-5827-92b3-27e96f253688', 1, 7500, '0b95f160-f948-5ac3-921a-56029e130fa9');
+INSERT INTO "OrderItem" (id, "orderId", "variantId", quantity, "unitPriceSnapshot", "skuSnapshot", "productNameSnapshot", "attributesSnapshot", "tenantId") VALUES
+  ('bdabe30e-3858-515d-8517-7f4fb3945aea', 'e30f47be-32a0-57d5-976a-7dd54715ec60', 'a9fbfe58-6361-557b-90c0-7dadf311090d', 1, 8500, 'REM-NEG-S', 'Remera Oversize', '{"talle":"S"}', '0b95f160-f948-5ac3-921a-56029e130fa9'),
+  ('fdac74ed-121e-5b70-ad10-f7722cb84936', 'e30f47be-32a0-57d5-976a-7dd54715ec60', '7ce11874-16d9-55a8-ab96-149f2c546805', 1, 15000, 'JEAN-SLIM-38', 'Pantalón Jean Slim', '{"talle":"38"}', '0b95f160-f948-5ac3-921a-56029e130fa9');
 
--- WhatsApp Orders
-INSERT INTO "WhatsappOrder" (id, "customerName", "customerPhone", message, status, total, "tenantId") VALUES
-  ('ee65a3bb-0547-5354-a0a2-77e87d4669a1', 'Juan Pérez', '+5491112345678', 'Hola! Quiero comprar 2 Remeras Talle M y 1 Jean Talle 38. ¿Tienen stock?', 'pending', 23500, '0b95f160-f948-5ac3-921a-56029e130fa9'),
-  ('50c822ef-0e8e-5ddb-90fe-acfa5d22ed0f', 'María García', '+5491165432100', 'Buenas tardes. Necesito 1 par de Zapatillas Urban talle 41. ¿Cuál es el precio?', 'contacted', 35000, '0b95f160-f948-5ac3-921a-56029e130fa9'),
-  ('a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'Carlos López', '+5491198765432', 'Hola, me interesa una Campera de Cuero talle L. ¿Tienen stock?', 'pending', 45000, 'b63747fe-2573-5214-b490-32828299d672'),
-  ('b2c3d4e5-f6a7-8901-bcde-f12345678901', 'Ana Martínez', '+5491155556666', 'Buen día. Quiero una Bufanda de Lana color rojo. ¿Cuánto sale?', 'contacted', 8000, 'b63747fe-2573-5214-b490-32828299d672');
+INSERT INTO "Payment" (id, "tenantId", "branchId", "orderId", amount, "currencyCode", method, status, "createdByUserId", "paidAt", "createdAt", "updatedAt") VALUES
+  ('11111111-2222-4333-8444-555555555555', '0b95f160-f948-5ac3-921a-56029e130fa9', '1075ea0b-a199-5f89-ad10-bcb83627b8a6', 'e30f47be-32a0-57d5-976a-7dd54715ec60', 23500, 'BOB', 'CASH', 'COMPLETED', '46b4faa7-e0bd-510f-bc69-a0270b7eb450', NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days');
 
 -- Refresh Token
 INSERT INTO "RefreshToken" (id, token, "userId", "expiresAt", "tenantId") VALUES

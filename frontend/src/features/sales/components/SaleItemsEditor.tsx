@@ -16,7 +16,7 @@ import { Alert } from '@/components/dashboard/ui/Alert';
 import { EmptyState } from '@/components/dashboard/ui/EmptyState';
 import { Input } from '@/components/dashboard/ui/Field';
 import { Skeleton } from '@/components/dashboard/ui/Skeleton';
-import type { SaleDraftItem } from '@/types/sales';
+import type { SaleDraftItem } from '@/types/orders';
 import type { StockByBranch } from '@/types/stock';
 import { isSaleDraftValid, saleDraftTotal } from '../saleDraft';
 

@@ -1,551 +1,185 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import {
-  ArrowLeft,
-  CheckCircle2,
-  FileText,
-  MessageCircle,
-  RefreshCw,
-} from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, CreditCard, RefreshCw, RotateCcw } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import {
-  useOrder,
-  useUpdateOrderStatus,
-  useConfirmOrder,
-  useRetryOrderBilling,
+  useOrder, useUpdateOrderFulfillment, useCancelOrder, useRecordOrderPayment,
+  useRefundOrderPayment, useRetryOrderBilling, useAuthorizeCreditDelivery, useReturnOrder,
 } from '@/hooks/useCart';
 import { useSyncPayment } from '@/hooks/usePayments';
 import { useMoney } from '@/hooks/useMoney';
-import { RoleBasedRender } from '@/components/dashboard/auth/RoleBasedRender';
 import { PageHeader } from '@/components/dashboard/ui/PageHeader';
 import { Card } from '@/components/dashboard/ui/Card';
 import { Button } from '@/components/dashboard/ui/Button';
 import { Badge, type BadgeVariant } from '@/components/dashboard/ui/Badge';
 import { Alert } from '@/components/dashboard/ui/Alert';
-import { EmptyState } from '@/components/dashboard/ui/EmptyState';
-import { Skeleton } from '@/components/dashboard/ui/Skeleton';
+import { Input, Select } from '@/components/dashboard/ui/Field';
 import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 import { useToast } from '@/components/dashboard/ui/toast-context';
-import { orderStatusLabel, orderStatusVariant } from '@/utils/orderStatus';
 import { describeOperationError } from '@/utils/operationErrors';
+import type { OrderFulfillmentStatus, OrderPaymentStatus, OrderChannel, PaymentMethod } from '@/services/cart.api';
 
-type PendingAction = 'cancel' | 'complete' | null;
+const CHANNEL_LABELS: Record<OrderChannel, string> = { WEB_CHECKOUT: 'Web', WHATSAPP: 'WhatsApp', POS_LOCAL: 'POS local' };
+const PAYMENT_LABELS: Record<OrderPaymentStatus, string> = { PENDING: 'Pendiente', PARTIAL: 'Parcial', PAID: 'Pagado', REFUNDED: 'Reembolsado' };
+const PAYMENT_VARIANTS: Record<OrderPaymentStatus, BadgeVariant> = { PENDING: 'warning', PARTIAL: 'info', PAID: 'success', REFUNDED: 'neutral' };
+const FULFILLMENT_LABELS: Record<OrderFulfillmentStatus, string> = { PENDING: 'Pendiente', CONFIRMED: 'Confirmado', PREPARING: 'Preparando', READY_FOR_PICKUP: 'Listo retiro', SHIPPED: 'Enviado', DELIVERED: 'Entregado', CANCELLED: 'Cancelado' };
+const FULFILLMENT_VARIANTS: Record<OrderFulfillmentStatus, BadgeVariant> = { PENDING: 'warning', CONFIRMED: 'info', PREPARING: 'info', READY_FOR_PICKUP: 'info', SHIPPED: 'purple', DELIVERED: 'success', CANCELLED: 'danger' };
+const METHODS: Record<PaymentMethod, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia', CARD: 'Tarjeta', QR_GATEWAY: 'QR pasarela', OTHER: 'Otro' };
+const NEXT: Record<OrderFulfillmentStatus, OrderFulfillmentStatus[]> = { PENDING: ['CONFIRMED'], CONFIRMED: ['PREPARING'], PREPARING: ['READY_FOR_PICKUP', 'SHIPPED'], READY_FOR_PICKUP: ['DELIVERED'], SHIPPED: ['DELIVERED'], DELIVERED: [], CANCELLED: [] };
 
 export default function OrderDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
-  const { format } = useMoney();
   const toast = useToast();
+  const user = useAuthStore((s) => s.user);
   const tenantId = user?.tenantId ?? '';
-
-  const orderQuery = useOrder(tenantId, id || '');
+  const { format } = useMoney();
+  const orderQuery = useOrder(tenantId, id);
   const order = orderQuery.data;
-  const updateStatus = useUpdateOrderStatus();
-  const confirmOrderMutation = useConfirmOrder();
-  const syncPayment = useSyncPayment();
+  const transition = useUpdateOrderFulfillment();
+  const cancel = useCancelOrder();
+  const recordPayment = useRecordOrderPayment();
+  const refundPayment = useRefundOrderPayment();
   const retryBilling = useRetryOrderBilling();
-  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
-  const [lastSaleId, setLastSaleId] = useState<string | null>(null);
+  const authorizeCredit = useAuthorizeCreditDelivery();
+  const returnOrderMutation = useReturnOrder();
+  const syncPayment = useSyncPayment();
 
-  const gatewayMeta = (gatewayStatus: string): { label: string; variant: BadgeVariant } => {
-    const labels: Record<string, string> = {
-      initiated: 'Pago iniciado',
-      paid: 'Pagado',
-      failed: 'Pago fallido',
-    };
-    const variants: Record<string, BadgeVariant> = {
-      initiated: 'warning',
-      paid: 'success',
-      failed: 'danger',
-    };
-    return {
-      label: labels[gatewayStatus] ?? gatewayStatus,
-      variant: variants[gatewayStatus] ?? 'neutral',
-    };
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [creditNote, setCreditNote] = useState('');
+  const [confirmAction, setConfirmAction] = useState<'cancel' | 'return' | 'refund' | null>(null);
+  const [refundPaymentId, setRefundPaymentId] = useState<string | null>(null);
+
+  if (orderQuery.isLoading) return <div>Cargando orden...</div>;
+  if (!order) return <Card className="p-6 text-center text-sm text-zinc-500">Orden no encontrada o sin acceso.</Card>;
+
+  const actionError = (error: unknown, fallback: string) => toast.error(fallback, describeOperationError(error, 'Intentá nuevamente.'));
+  const remaining = order.balanceDue ?? Math.max(0, order.totalSnapshot - (order.netPaid ?? 0));
+
+  const handleTransition = (next: OrderFulfillmentStatus) => {
+    transition.mutate({ tenantId, orderId: order.id, fulfillmentStatus: next }, {
+      onSuccess: () => toast.success('Estado actualizado', `La orden pasó a ${FULFILLMENT_LABELS[next]}.`),
+      onError: (e) => actionError(e, 'No se pudo cambiar el estado'),
+    });
   };
-
-  const changeStatus = (nextStatus: string) => {
-    if (!order) return;
-    updateStatus.mutate(
-      { tenantId, orderId: order.id, status: nextStatus },
-      {
-        onSuccess: () => {
-          toast.success(
-            'Pedido actualizado',
-            `El pedido #${order.id.slice(0, 8)} quedó ${orderStatusLabel(nextStatus).toLowerCase()}.`
-          );
-        },
-        onError: (error) => {
-          toast.error(
-            'No se pudo actualizar el pedido',
-            describeOperationError(error, 'Intentá nuevamente.')
-          );
-        },
-      }
-    );
+  const handleAddPayment = () => {
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    recordPayment.mutate({ tenantId, orderId: order.id, amount, method: paymentMethod, reference: paymentReference || null }, {
+      onSuccess: () => { toast.success('Pago registrado'); setPaymentAmount(''); setPaymentReference(''); },
+      onError: (e) => actionError(e, 'No se pudo registrar el pago'),
+    });
   };
-
-  const confirmPendingAction = () => {
-    if (!order || !pendingAction) return;
-
-    if (pendingAction === 'cancel') {
-      updateStatus.mutate(
-        { tenantId, orderId: order.id, status: 'cancelled' },
-        {
-          onSuccess: () => {
-            toast.success('Pedido cancelado', `El pedido #${order.id.slice(0, 8)} fue cancelado.`);
-          },
-          onError: (error) => {
-            toast.error(
-              'No se pudo cancelar el pedido',
-              describeOperationError(error, 'Intentá nuevamente.')
-            );
-          },
-          onSettled: () => setPendingAction(null),
-        }
-      );
-      return;
+  const runConfirm = () => {
+    if (confirmAction === 'cancel') {
+      cancel.mutate({ tenantId, orderId: order.id }, { onSuccess: () => toast.success('Orden cancelada'), onError: (e) => actionError(e, 'No se pudo cancelar'), onSettled: () => setConfirmAction(null) });
+    } else if (confirmAction === 'return') {
+      returnOrderMutation.mutate({ tenantId, orderId: order.id, items: order.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })) }, { onSuccess: () => toast.success('Devolución registrada'), onError: (e) => actionError(e, 'No se pudo registrar devolución'), onSettled: () => setConfirmAction(null) });
+    } else if (confirmAction === 'refund' && refundPaymentId) {
+      refundPayment.mutate({ tenantId, orderId: order.id, paymentId: refundPaymentId }, { onSuccess: () => toast.success('Reembolso registrado'), onError: (e) => actionError(e, 'No se pudo reembolsar'), onSettled: () => { setConfirmAction(null); setRefundPaymentId(null); } });
     }
-
-    confirmOrderMutation.mutate(
-      { tenantId, orderId: order.id },
-      {
-        onSuccess: (sale) => {
-          setLastSaleId(sale.id);
-          toast.success(
-            'Venta creada',
-            `Se registró la venta #${sale.id.slice(0, 8)} y se descontó stock.`
-          );
-        },
-        onError: (error) => {
-          toast.error(
-            'No se pudo completar la venta',
-            describeOperationError(error, 'Revisá el stock e intentá nuevamente.')
-          );
-        },
-        onSettled: () => setPendingAction(null),
-      }
-    );
   };
-
-  if (!tenantId) {
-    return (
-      <Alert variant="warning" title="Sesión sin tenant activo">
-        Iniciá sesión con un usuario de una tienda para ver este pedido.
-      </Alert>
-    );
-  }
-
-  if (orderQuery.isLoading) {
-    return (
-      <div className="space-y-5">
-        <Skeleton className="h-9 w-64" />
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Skeleton className="h-36 w-full rounded-xl" />
-          <Skeleton className="h-36 w-full rounded-xl" />
-        </div>
-        <Skeleton className="h-64 w-full rounded-xl" />
-      </div>
-    );
-  }
-
-  if (!order) {
-    return (
-      <Card>
-        <EmptyState
-          icon={<FileText size={20} strokeWidth={1.5} aria-hidden="true" />}
-          title="Pedido no encontrado"
-          description="El pedido no existe o no tenés acceso a su sucursal."
-          action={
-            <Button variant="outline" onClick={() => navigate('/orders')}>
-              Volver a pedidos
-            </Button>
-          }
-        />
-      </Card>
-    );
-  }
-
-  const isUpdating =
-    (updateStatus.isPending && updateStatus.variables?.orderId === order.id) ||
-    (confirmOrderMutation.isPending && confirmOrderMutation.variables?.orderId === order.id);
-  const isSyncing = syncPayment.isPending && syncPayment.variables === order.id;
-  const isBilling = retryBilling.isPending && retryBilling.variables?.orderId === order.id;
-  const statusError =
-    updateStatus.isError && updateStatus.variables?.orderId === order.id
-      ? updateStatus.error
-      : confirmOrderMutation.isError && confirmOrderMutation.variables?.orderId === order.id
-        ? confirmOrderMutation.error
-        : null;
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={`Pedido #${order.id.slice(0, 8)}`}
-        description={`Creado el ${new Date(order.createdAt).toLocaleString('es-BO')}`}
-        actions={
-          <div className="flex items-center gap-2">
-            <Badge variant={orderStatusVariant(order.status)}>
-              {orderStatusLabel(order.status)}
-            </Badge>
-            <Button variant="outline" size="sm" onClick={() => navigate('/orders')}>
-              <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
-              Volver
-            </Button>
-          </div>
-        }
-      />
+      <PageHeader title={`Orden #${order.id.slice(0, 8)}`} description={`${CHANNEL_LABELS[order.channel]} · ${new Date(order.createdAt).toLocaleString('es-BO')}`} actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={PAYMENT_VARIANTS[order.paymentStatus]}>{PAYMENT_LABELS[order.paymentStatus]}</Badge>
+          <Badge variant={FULFILLMENT_VARIANTS[order.fulfillmentStatus]}>{FULFILLMENT_LABELS[order.fulfillmentStatus]}</Badge>
+          <Button variant="outline" size="sm" onClick={() => navigate('/orders')}><ArrowLeft size={15} />Volver</Button>
+        </div>
+      } />
 
-      {lastSaleId && (
-        <Alert
-          variant="success"
-          title="Venta registrada"
-          action={
-            <Link
-              to={`/sales/${lastSaleId}`}
-              className="inline-flex min-h-8 items-center rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            >
-              Ver comprobante
-            </Link>
-          }
-        >
-          La venta #{lastSaleId.slice(0, 8)} quedó asociada al pedido y el stock fue actualizado.
-        </Alert>
-      )}
-
-      {statusError && (
-        <Alert variant="error">
-          {describeOperationError(statusError, 'No se pudo actualizar el pedido.')}
-        </Alert>
-      )}
-
-      {order.gatewayStatus === 'paid' && order.status === 'confirmed' && (
-        <Alert variant="warning" title="Pago confirmado, venta pendiente">
-          El pago online fue confirmado, pero la venta todavía no se cerró. Completá la venta para
-          descontar stock y generar el comprobante.
-        </Alert>
-      )}
-
-      {order.gatewayStatus === 'paid' && order.status === 'completed' && (
-        <Alert variant="success" title="Pago y venta completados">
-          El pago fue confirmado, la venta quedó registrada y el stock fue descontado.
-        </Alert>
+      {order.allowCreditDelivery && (
+        <Alert variant="warning" title="Entrega con crédito autorizada">{order.creditDeliveryNote || 'Autorización registrada.'}</Alert>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
-          <h2 className="text-sm font-semibold text-zinc-900">Cliente</h2>
+          <h2 className="text-sm font-semibold text-zinc-900">Cliente y sucursal</h2>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
-            <dt className="text-zinc-500">Nombre</dt>
-            <dd className="text-zinc-800">{order.customerName}</dd>
-            <dt className="text-zinc-500">Teléfono</dt>
-            <dd className="tabular-nums text-zinc-800">{order.customerPhone}</dd>
-            {order.customerNotes && (
-              <>
-                <dt className="text-zinc-500">Notas</dt>
-                <dd className="whitespace-pre-wrap text-zinc-800">{order.customerNotes}</dd>
-              </>
-            )}
+            <dt className="text-zinc-500">Cliente</dt><dd>{order.customerName || 'Cliente ocasional'}</dd>
+            <dt className="text-zinc-500">Teléfono</dt><dd>{order.customerPhone || '—'}</dd>
+            <dt className="text-zinc-500">Sucursal</dt><dd>{order.branch.name}</dd>
+            <dt className="text-zinc-500">Canal</dt><dd>{CHANNEL_LABELS[order.channel]}</dd>
+            <dt className="text-zinc-500">Modo de cobro</dt><dd>{order.paymentCollectionMode === 'CASH_ON_DELIVERY' ? 'Pago contra entrega' : 'Prepago'}</dd>
           </dl>
         </Card>
-
         <Card className="p-4">
-          <h2 className="text-sm font-semibold text-zinc-900">Sucursal</h2>
+          <h2 className="text-sm font-semibold text-zinc-900">Totales</h2>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
-            <dt className="text-zinc-500">Nombre</dt>
-            <dd className="text-zinc-800">{order.branch.name}</dd>
-            <dt className="text-zinc-500">Moneda</dt>
-            <dd className="text-zinc-800">{order.currencyCode}</dd>
-            {order.customer && (
-              <>
-                <dt className="text-zinc-500">Cliente registrado</dt>
-                <dd>
-                  <Link
-                    to={`/customers/${order.customer.id}`}
-                    className="text-blue-700 underline-offset-4 hover:underline"
-                  >
-                    Ver ficha
-                  </Link>
-                </dd>
-              </>
-            )}
+            <dt className="text-zinc-500">Total</dt><dd className="font-semibold">{format(order.totalSnapshot, { currencyCode: order.currencyCode })}</dd>
+            <dt className="text-zinc-500">Cobrado</dt><dd>{format(order.netPaid ?? 0, { currencyCode: order.currencyCode })}</dd>
+            <dt className="text-zinc-500">Saldo</dt><dd className="font-medium text-amber-700">{format(remaining, { currencyCode: order.currencyCode })}</dd>
+            {order.billingInvoiceUrl && <><dt className="text-zinc-500">Factura</dt><dd><a className="text-blue-700 hover:underline" href={order.billingInvoiceUrl} target="_blank" rel="noreferrer">Ver factura</a></dd></>}
           </dl>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {order.paymentStatus === 'PAID' && !order.billingInvoiceId && (
+              <Button variant="outline" size="sm" loading={retryBilling.isPending} onClick={() => retryBilling.mutate({ tenantId, orderId: order.id }, { onSuccess: () => toast.success('Factura emitida'), onError: (e) => actionError(e, 'No se pudo emitir factura') })}>Emitir factura</Button>
+            )}
+            {order.payments.some((p) => p.gateway) && order.paymentStatus !== 'PAID' && (
+              <Button variant="outline" size="sm" loading={syncPayment.isPending} onClick={() => syncPayment.mutate(order.id, { onSuccess: (r) => toast.success(r.paid ? 'Pago sincronizado' : 'Pago pendiente'), onError: (e) => actionError(e, 'No se pudo sincronizar') })}><RefreshCw size={14} />Sincronizar pago</Button>
+            )}
+          </div>
         </Card>
       </div>
 
       <Card className="overflow-hidden">
-        <div className="border-b border-zinc-200 px-4 py-3">
-          <h2 className="text-sm font-semibold text-zinc-900">Productos</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr className="bg-zinc-50 text-xs font-medium text-zinc-500">
-                <th scope="col" className="px-4 py-2.5 text-left">Producto</th>
-                <th scope="col" className="px-3 py-2.5 text-left">SKU</th>
-                <th scope="col" className="px-3 py-2.5 text-center">Cantidad</th>
-                <th scope="col" className="px-3 py-2.5 text-right">Precio</th>
-                <th scope="col" className="px-4 py-2.5 text-right">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              {order.items.map((item) => (
-                <tr key={item.id} className="border-t border-zinc-100">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      {item.variant.product.imageUrl && (
-                        <img
-                          src={item.variant.product.imageUrl}
-                          alt=""
-                          className="size-10 rounded-md object-cover"
-                        />
-                      )}
-                      <div>
-                        <p className="font-medium text-zinc-900">{item.variant.product.name}</p>
-                        {Object.keys(item.attributesSnapshot).length > 0 && (
-                          <p className="text-xs text-zinc-500">
-                            {Object.entries(item.attributesSnapshot)
-                              .map(([key, value]) => `${key}: ${String(value)}`)
-                              .join(', ')}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 font-mono text-xs text-zinc-500">
-                    {item.skuSnapshot}
-                  </td>
-                  <td className="px-3 py-3 text-center tabular-nums">{item.quantity}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {format(item.unitPriceSnapshot, { currencyCode: order.currencyCode })}
-                  </td>
-                  <td className="px-4 py-3 text-right font-medium tabular-nums text-zinc-900">
-                    {format(item.unitPriceSnapshot * item.quantity, {
-                      currencyCode: order.currencyCode,
-                    })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t border-zinc-200 bg-zinc-50">
-                <td colSpan={4} className="px-4 py-3 text-right text-sm font-medium text-zinc-600">
-                  Total
-                </td>
-                <td className="px-4 py-3 text-right text-base font-semibold tabular-nums text-zinc-950">
-                  {format(order.totalSnapshot, { currencyCode: order.currencyCode })}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+        <div className="border-b border-zinc-200 px-4 py-3"><h2 className="text-sm font-semibold text-zinc-900">Ítems</h2></div>
+        <table className="min-w-full text-sm">
+          <thead><tr className="bg-zinc-50 text-xs text-zinc-500"><th className="px-4 py-2 text-left">Producto</th><th className="px-3 py-2 text-left">SKU</th><th className="px-3 py-2 text-center">Cantidad</th><th className="px-3 py-2 text-right">Precio</th><th className="px-4 py-2 text-right">Subtotal</th></tr></thead>
+          <tbody>{order.items.map((item) => (
+            <tr key={item.id} className="border-t border-zinc-100"><td className="px-4 py-3">{item.productNameSnapshot ?? item.variant.product.name}</td><td className="px-3 py-3 font-mono text-xs text-zinc-500">{item.skuSnapshot}</td><td className="px-3 py-3 text-center">{item.quantity}</td><td className="px-3 py-3 text-right">{format(item.unitPriceSnapshot, { currencyCode: order.currencyCode })}</td><td className="px-4 py-3 text-right font-medium">{format(item.unitPriceSnapshot * item.quantity, { currencyCode: order.currencyCode })}</td></tr>
+          ))}</tbody>
+        </table>
       </Card>
 
-      {(order.gatewayStatus || order.gatewayTransactionId) && (
-        <Card className="space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-zinc-900">Pago y facturación</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              {order.gatewayStatus && (
-                <Badge variant={gatewayMeta(order.gatewayStatus).variant}>
-                  {gatewayMeta(order.gatewayStatus).label}
-                </Badge>
-              )}
-              {order.billingInvoiceId && <Badge variant="success">Factura emitida</Badge>}
+      <Card className="p-4 space-y-3">
+        <div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-zinc-900">Pagos</h2><Badge variant={PAYMENT_VARIANTS[order.paymentStatus]}>{PAYMENT_LABELS[order.paymentStatus]}</Badge></div>
+        {order.payments.length === 0 ? <p className="text-sm text-zinc-500">Todavía no hay pagos registrados.</p> : (
+          <div className="space-y-2">{order.payments.map((payment) => (
+            <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm">
+              <div><span className="font-medium">{format(payment.amount, { currencyCode: payment.currencyCode })}</span> · {METHODS[payment.method]} <Badge variant={payment.status === 'COMPLETED' ? 'success' : payment.status === 'REFUNDED' ? 'neutral' : 'warning'} className="ml-1">{payment.status}</Badge>{payment.reference && <span className="ml-2 text-xs text-zinc-500">{payment.reference}</span>}{payment.refundOfPaymentId && <span className="ml-2 text-xs text-zinc-500">Reembolso</span>}</div>
+              {payment.status === 'COMPLETED' && !payment.refundOfPaymentId && <Button variant="ghost" size="sm" onClick={() => { setRefundPaymentId(payment.id); setConfirmAction('refund'); }}>Reembolsar</Button>}
             </div>
+          ))}</div>
+        )}
+        {order.paymentStatus !== 'REFUNDED' && order.fulfillmentStatus !== 'CANCELLED' && (
+          <div className="grid gap-2 border-t border-zinc-100 pt-3 sm:grid-cols-[140px_140px_1fr_auto]">
+            <Select aria-label="Método de pago" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}>{Object.entries(METHODS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+            <Input aria-label="Importe" type="number" min="0" step="0.01" placeholder={remaining > 0 ? String(remaining) : 'Importe'} value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} />
+            <Input aria-label="Referencia" placeholder="Referencia (opcional)" value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} />
+            <Button onClick={handleAddPayment} loading={recordPayment.isPending} disabled={recordPayment.isPending || !(Number(paymentAmount) > 0)}><CreditCard size={15} />Registrar pago</Button>
           </div>
+        )}
+      </Card>
 
-          {order.gatewayTransactionId && (
-            <p className="font-mono text-xs text-zinc-500">
-              Transacción: {order.gatewayTransactionId}
-            </p>
-          )}
-
-          {syncPayment.data?.orderId === order.id && (
-            <Alert
-              variant={
-                syncPayment.data.paid && syncPayment.data.changed
-                  ? 'success'
-                  : syncPayment.data.paid
-                    ? 'info'
-                    : 'warning'
-              }
-            >
-              {syncPayment.data.paid && syncPayment.data.changed
-                ? 'Pago sincronizado: la orden quedó confirmada.'
-                : syncPayment.data.paid
-                  ? 'La orden ya estaba pagada; no hubo cambios.'
-                  : 'La pasarela todavía no reporta el pago de esta orden.'}
-            </Alert>
-          )}
-
-          {syncPayment.isError && syncPayment.variables === order.id && (
-            <Alert variant="error">No se pudo sincronizar el pago con la pasarela.</Alert>
-          )}
-
-          {retryBilling.isError && retryBilling.variables?.orderId === order.id && (
-            <Alert variant="error">
-              No se pudo emitir la factura. Revisá la configuración de facturación del tenant.
-            </Alert>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <RoleBasedRender permission="settings">
-              {order.gatewayTransactionId && order.gatewayStatus !== 'paid' && (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    syncPayment.mutate(order.id, {
-                      onSuccess: (result) => {
-                        if (result.paid && result.changed) {
-                          toast.success('Pago sincronizado', 'La orden quedó confirmada.');
-                        } else if (result.paid) {
-                          toast.info('Pago ya registrado', 'La orden estaba pagada; no hubo cambios.');
-                        } else {
-                          toast.warning(
-                            'Pago pendiente',
-                            'La pasarela todavía no reporta el pago de esta orden.'
-                          );
-                        }
-                      },
-                      onError: (error) =>
-                        toast.error(
-                          'No se pudo sincronizar el pago',
-                          describeOperationError(error, 'Intentá nuevamente.')
-                        ),
-                    })
-                  }
-                  loading={isSyncing}
-                  disabled={isSyncing}
-                >
-                  {!isSyncing && (
-                    <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
-                  )}
-                  {isSyncing ? 'Sincronizando...' : 'Sincronizar pago'}
-                </Button>
-              )}
-            </RoleBasedRender>
-
-            <RoleBasedRender permission="sales">
-              {order.gatewayStatus === 'paid' && !order.billingInvoiceId && (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    retryBilling.mutate(
-                      { tenantId, orderId: order.id },
-                      {
-                        onSuccess: () =>
-                          toast.success('Factura emitida', 'El comprobante quedó asociado al pedido.'),
-                        onError: (error) =>
-                          toast.error(
-                            'No se pudo emitir la factura',
-                            describeOperationError(
-                              error,
-                              'Revisá la configuración de facturación.'
-                            )
-                          ),
-                      }
-                    )
-                  }
-                  loading={isBilling}
-                  disabled={isBilling}
-                >
-                  {!isBilling && <FileText size={15} strokeWidth={1.75} aria-hidden="true" />}
-                  {isBilling ? 'Emitiendo...' : 'Emitir factura'}
-                </Button>
-              )}
-            </RoleBasedRender>
-
-            {order.billingInvoiceUrl && (
-              <a
-                href={order.billingInvoiceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
-              >
-                <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
-                Ver factura
-              </a>
-            )}
-          </div>
+      {order.channel === 'WHATSAPP' && order.paymentStatus !== 'PAID' && !order.allowCreditDelivery && (
+        <Card className="p-4 space-y-2">
+          <h2 className="text-sm font-semibold text-zinc-900">Autorizar entrega con crédito</h2>
+          <div className="flex flex-wrap gap-2"><Input className="min-w-60 flex-1" placeholder="Nota obligatoria de autorización" value={creditNote} onChange={(e) => setCreditNote(e.target.value)} /><Button variant="outline" loading={authorizeCredit.isPending} disabled={creditNote.trim().length < 3} onClick={() => authorizeCredit.mutate({ tenantId, orderId: order.id, note: creditNote }, { onSuccess: () => { toast.success('Crédito autorizado'); setCreditNote(''); }, onError: (e) => actionError(e, 'No se pudo autorizar') })}>Autorizar crédito</Button></div>
         </Card>
       )}
 
       <Card className="p-4">
-        <h2 className="text-sm font-semibold text-zinc-900">Acciones del pedido</h2>
+        <h2 className="text-sm font-semibold text-zinc-900">Acciones</h2>
         <div className="mt-3 flex flex-wrap gap-2">
-          {order.status === 'pending' && (
-            <Button
-              variant="secondary"
-              onClick={() => changeStatus('contacted')}
-              loading={isUpdating}
-              disabled={isUpdating}
-            >
-              Marcar como contactado
-            </Button>
+          {NEXT[order.fulfillmentStatus].map((next) => (
+            <Button key={next} onClick={() => handleTransition(next)} loading={transition.isPending} disabled={transition.isPending}>Pasar a {FULFILLMENT_LABELS[next]}</Button>
+          ))}
+          {order.fulfillmentStatus !== 'CANCELLED' && order.fulfillmentStatus !== 'DELIVERED' && (
+            <Button variant="outline" className="border-red-200 text-red-700" onClick={() => setConfirmAction('cancel')} disabled={cancel.isPending}>Cancelar orden</Button>
           )}
-          {order.status === 'contacted' && (
-            <Button
-              onClick={() => changeStatus('confirmed')}
-              loading={isUpdating}
-              disabled={isUpdating}
-            >
-              Confirmar pedido
-            </Button>
-          )}
-          {order.status === 'confirmed' && (
-            <Button
-              onClick={() => setPendingAction('complete')}
-              disabled={isUpdating}
-            >
-              <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
-              Completar venta
-            </Button>
-          )}
-          {['pending', 'contacted', 'confirmed'].includes(order.status) && (
-            <Button
-              variant="outline"
-              className="border-red-200 text-red-700 hover:border-red-300 hover:bg-red-50"
-              onClick={() => setPendingAction('cancel')}
-              disabled={isUpdating}
-            >
-              Cancelar pedido
-            </Button>
-          )}
-          {order.whatsappUrl && (
-            <a
-              href={order.whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-            >
-              <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />
-              Abrir en WhatsApp
-            </a>
+          {order.finalizedAt && (
+            <Button variant="outline" onClick={() => setConfirmAction('return')} loading={returnOrderMutation.isPending}><RotateCcw size={15} />Registrar devolución total</Button>
           )}
         </div>
+        <p className="mt-3 text-xs text-zinc-500">El POS nace pagado y entregado. En web prepago el stock se descuenta al pagarse; en pago contra entrega al preparar. En WhatsApp se exige pago completo para entregar salvo crédito autorizado.</p>
       </Card>
 
-      <ConfirmDialog
-        open={Boolean(pendingAction)}
-        onClose={() => setPendingAction(null)}
-        onConfirm={confirmPendingAction}
-        title={pendingAction === 'complete' ? 'Completar venta' : 'Cancelar pedido'}
-        description={
-          pendingAction === 'complete'
-            ? `Se creará una venta por el pedido #${order.id.slice(0, 8)} y se descontará el stock de ${order.branch.name}.`
-            : `Se cancelará el pedido #${order.id.slice(0, 8)} de ${order.customerName}.`
-        }
-        confirmLabel={pendingAction === 'complete' ? 'Completar venta' : 'Cancelar pedido'}
-        cancelLabel="Volver"
-        variant={pendingAction === 'cancel' ? 'danger' : 'primary'}
-        loading={
-          pendingAction === 'cancel'
-            ? updateStatus.isPending
-            : confirmOrderMutation.isPending
-        }
-      />
+      <ConfirmDialog open={Boolean(confirmAction)} onClose={() => { setConfirmAction(null); setRefundPaymentId(null); }} onConfirm={runConfirm} title={confirmAction === 'cancel' ? 'Cancelar orden' : confirmAction === 'return' ? 'Registrar devolución' : 'Reembolsar pago'} description={confirmAction === 'cancel' ? 'Si la orden aún no tiene salida de stock se liberará la reserva; si ya salió, se generará una devolución.' : confirmAction === 'return' ? 'Se repondrá el stock de todos los ítems de la orden.' : 'Se registrará un reembolso por el saldo disponible del pago seleccionado.'} confirmLabel={confirmAction === 'cancel' ? 'Cancelar orden' : confirmAction === 'return' ? 'Confirmar devolución' : 'Confirmar reembolso'} cancelLabel="Volver" variant="danger" loading={cancel.isPending || returnOrderMutation.isPending || refundPayment.isPending} />
     </div>
   );
 }

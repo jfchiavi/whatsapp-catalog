@@ -108,16 +108,9 @@ export const syncOrderPayment = async (
 ): Promise<SyncPaymentResult> => {
   const order = await prisma.order.findFirst({
     where: { id: orderId, tenantId },
-    include: {
-      items: {
-        include: { variant: { include: { product: { select: { name: true } } } } },
-      },
-    },
+    include: { payments: { orderBy: { createdAt: 'desc' } } },
   });
-
-  if (!order) {
-    throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
-  }
+  if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
 
   const { config, strategy } = await loadReconciliationStrategy(tenantId);
   const status = await strategy.queryOrderPayment!(config, order.id);
@@ -127,12 +120,12 @@ export const syncOrderPayment = async (
       orderId: order.id,
       paid: false,
       changed: false,
-      gatewayStatus: order.gatewayStatus,
+      gatewayStatus: order.paymentStatus === 'PAID' ? 'paid' : null,
       paidAt: null,
     };
   }
 
-  if (order.gatewayStatus === 'paid') {
+  if (order.paymentStatus === 'PAID') {
     return {
       orderId: order.id,
       paid: true,
@@ -142,32 +135,23 @@ export const syncOrderPayment = async (
     };
   }
 
-  if (order.gatewayTransactionId) {
-    // Mismo pipeline que el webhook: claim idempotente + confirmación + billing.
-    const result = await processPaidOrder(order, null, null);
-    if (result.claimed) {
-      await result.billingTask;
-    }
-    return {
-      orderId: order.id,
-      paid: true,
-      changed: result.claimed,
-      gatewayStatus: 'paid',
-      paidAt: status.paidAt,
-    };
-  }
-
-  // Caso borde: la pasarela conoce la deuda pero la orden quedó sin
-  // transacción registrada; se marca pagado sin pipeline (requiere revisión).
-  const claimed = await prisma.order.updateMany({
-    where: { id: order.id, gatewayStatus: { not: 'paid' } },
-    data: { gatewayStatus: 'paid' },
+  const pendingPayment = order.payments.find(
+    (payment) => payment.status === 'PENDING' && payment.gateway === config.gateway
+  );
+  const result = await processPaidOrder({
+    orderId: order.id,
+    tenantId,
+    gateway: config.gateway,
+    gatewayTransactionId:
+      pendingPayment?.gatewayTransactionId ?? order.id,
+    paidAt: status.paidAt ? new Date(status.paidAt) : new Date(),
+    amount: status.total,
   });
-
+  if (result.claimed) await result.billingTask;
   return {
     orderId: order.id,
     paid: true,
-    changed: claimed.count > 0,
+    changed: result.claimed,
     gatewayStatus: 'paid',
     paidAt: status.paidAt,
   };

@@ -42,7 +42,8 @@ export async function POST(req: NextRequest) {
       cartId,
       parsed.data.customerName,
       parsed.data.customerPhone,
-      parsed.data.customerNotes
+      parsed.data.customerNotes,
+      parsed.data.paymentCollectionMode
     );
 
     return NextResponse.json({ success: true, data: order }, { status: 201 });

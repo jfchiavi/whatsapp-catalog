@@ -1,0 +1,49 @@
+import { useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { useCashReport } from '@/hooks/useCash';
+import { useMoney } from '@/hooks/useMoney';
+import { useBranches } from '@/hooks/useBranches';
+import { PageHeader } from '@/components/dashboard/ui/PageHeader';
+import { Card } from '@/components/dashboard/ui/Card';
+import { Badge } from '@/components/dashboard/ui/Badge';
+import { Input, Select } from '@/components/dashboard/ui/Field';
+import { DataTable } from '@/components/dashboard/ui/DataTable';
+import { Link } from 'react-router-dom';
+import type { CashPaymentRecord } from '@/services/cash.api';
+
+export default function CashPage() {
+  const { format } = useMoney();
+  const { data: branches = [] } = useBranches();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [branchId, setBranchId] = useState('');
+  const [method, setMethod] = useState('');
+  const [page, setPage] = useState(1);
+  const query = useCashReport({ from: from || undefined, to: to || undefined, branchId: branchId || undefined, method: method || undefined, page, pageSize: 15 });
+  const report = query.data;
+  const columns: ColumnDef<CashPaymentRecord>[] = [
+    { accessorKey: 'paidAt', header: 'Fecha', cell: ({ row }) => <span className="text-xs text-zinc-500">{new Date(row.original.paidAt ?? row.original.createdAt).toLocaleString('es-BO')}</span> },
+    { accessorKey: 'method', header: 'Método', cell: ({ row }) => <Badge variant="info">{row.original.method}</Badge> },
+    { accessorKey: 'status', header: 'Estado', cell: ({ row }) => <Badge variant={row.original.status === 'COMPLETED' ? 'success' : row.original.status === 'REFUNDED' ? 'neutral' : 'warning'}>{row.original.status}</Badge> },
+    { id: 'order', header: 'Orden', cell: ({ row }) => row.original.order ? <Link className="text-blue-700 hover:underline" to={`/orders/${row.original.order.id}`}>#{row.original.order.id.slice(0,8)} · {row.original.order.channel}</Link> : '—' },
+    { accessorKey: 'branch', header: 'Sucursal', meta: { hideBelow: 'md' }, cell: ({ row }) => row.original.branch?.name ?? '—' },
+    { accessorKey: 'amount', header: 'Importe', meta: { align: 'right' }, cell: ({ row }) => <span className="font-medium tabular-nums">{format(row.original.amount, { currencyCode: row.original.currencyCode })}</span> },
+  ];
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Caja" description="Movimientos de cobros y reembolsos registrados en Payment." />
+      <Card className="p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Input aria-label="Desde" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+        <Input aria-label="Hasta" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+        <Select aria-label="Sucursal" value={branchId} onChange={(e) => { setBranchId(e.target.value); setPage(1); }}><option value="">Todas las sucursales</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
+        <Select aria-label="Método" value={method} onChange={(e) => { setMethod(e.target.value); setPage(1); }}><option value="">Todos los métodos</option>{['CASH','TRANSFER','CARD','QR_GATEWAY','OTHER'].map((m) => <option key={m} value={m}>{m}</option>)}</Select>
+      </Card>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="p-4"><p className="text-xs text-zinc-500">Capturado</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(report?.summary.captured ?? 0)}</p></Card>
+        <Card className="p-4"><p className="text-xs text-zinc-500">Reembolsado</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(report?.summary.refunded ?? 0)}</p></Card>
+        <Card className="p-4"><p className="text-xs text-zinc-500">Neto</p><p className="mt-1 text-2xl font-semibold tabular-nums">{format(report?.summary.net ?? 0)}</p></Card>
+      </div>
+      <DataTable ariaLabel="Movimientos de caja" columns={columns} data={report?.records ?? []} getRowId={(r) => r.id} isLoading={query.isLoading} isFetching={query.isFetching} enableSorting={false} error={query.isError ? 'No se pudo cargar la caja.' : undefined} onRetry={() => void query.refetch()} emptyTitle="Sin movimientos de caja" manualPagination={{ pageIndex: Math.max(0, (report?.meta.page ?? 1) - 1), pageSize: report?.meta.pageSize ?? 15, pageCount: Math.max(1, Math.ceil((report?.meta.total ?? 0) / (report?.meta.pageSize ?? 15))), total: report?.meta.total ?? 0, onPageChange: (i) => setPage(i + 1) }} />
+    </div>
+  );
+}

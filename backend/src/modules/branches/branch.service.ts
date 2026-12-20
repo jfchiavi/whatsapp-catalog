@@ -93,7 +93,7 @@ export const deactivateBranch = async (id: string, tenantId: string) => {
     where: {
       branchId: id,
       tenantId,
-      status: { in: ['pending', 'contacted', 'confirmed'] },
+      fulfillmentStatus: { in: ['PENDING', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'SHIPPED'] },
     },
   });
 

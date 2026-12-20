@@ -45,7 +45,7 @@ export default function DashboardHome() {
   const { data: sales7 } = useSalesReport(from7, to);
   const { data: topProducts } = useProductsReport(from30, to);
   const { data: branchComparison } = useBranchComparison(from30, to);
-  const { data: orders } = useOrders(tenantId, branchId);
+  const { data: orders } = useOrders(tenantId, { branchId });
   const { data: notificationsPage } = useNotifications({
     pageSize: 50,
     type: 'LOW_STOCK',
@@ -54,7 +54,7 @@ export default function DashboardHome() {
 
   const total7 = (sales7 ?? []).reduce((sum, item) => sum + item.totalAmount, 0);
   const total30 = (sales30 ?? []).reduce((sum, item) => sum + item.totalAmount, 0);
-  const pendingOrders = (orders ?? []).filter((order) => order.status === 'pending').length;
+  const pendingOrders = (orders ?? []).filter((order) => order.fulfillmentStatus === 'PENDING').length;
   const lowStockAlerts = (notificationsPage?.notifications ?? []).filter(
     (item) => !item.read
   );
@@ -196,7 +196,7 @@ export default function DashboardHome() {
                   <p className="text-sm font-medium">
                     {format(order.totalSnapshot, { currencyCode: order.currencyCode })}
                   </p>
-                  <span className="text-xs text-gray-500">{order.status}</span>
+                  <span className="text-xs text-gray-500">{order.fulfillmentStatus}</span>
                 </div>
               </div>
             ))

@@ -56,7 +56,7 @@ export const retryOrderBilling = async (
     throw new AppError('Tenant is inactive', 400, 'TENANT_INACTIVE');
   }
 
-  if (order.gatewayStatus !== 'paid' && order.status !== 'completed') {
+  if (order.paymentStatus !== 'PAID') {
     throw new AppError('Order is not paid yet', 400, 'BILLING_NOT_PAID');
   }
 

@@ -17,4 +17,5 @@ export const submitCartSchema = z.object({
   customerName: z.string().min(2),
   customerPhone: z.string().min(6),
   customerNotes: z.string().optional(),
+  paymentCollectionMode: z.enum(['PREPAID', 'CASH_ON_DELIVERY']).optional(),
 });

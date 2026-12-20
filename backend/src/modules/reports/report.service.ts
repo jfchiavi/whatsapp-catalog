@@ -13,12 +13,14 @@ export const getSalesReport = async (
 ): Promise<SalesReportItem[]> => {
   return prisma.$queryRaw<SalesReportItem[]>`
     SELECT
-      DATE(s."createdAt") as date,
+      DATE(s."finalizedAt") as date,
       COUNT(s.id)::int as "totalSales",
-      SUM(s.total)::float as "totalAmount"
-    FROM "Sale" s
-    WHERE s."createdAt" BETWEEN ${from} AND ${to} AND s."tenantId" = ${tenantId}
-    GROUP BY DATE(s."createdAt")
+      SUM(s."totalSnapshot")::float as "totalAmount"
+    FROM "Order" s
+    WHERE s."finalizedAt" IS NOT NULL
+      AND s."finalizedAt" BETWEEN ${from} AND ${to}
+      AND s."tenantId" = ${tenantId}
+    GROUP BY DATE(s."finalizedAt")
     ORDER BY date ASC
   `;
 };
@@ -33,13 +35,14 @@ export const getProductsReport = async (
       p.id as "productId",
       p.name,
       SUM(si.quantity)::int as "quantitySold",
-      SUM(si.quantity * si.price)::float as "totalRevenue"
-    FROM "SaleItem" si
+      SUM(si.quantity * si."unitPriceSnapshot")::float as "totalRevenue"
+    FROM "OrderItem" si
     JOIN "Variant" v ON v.id = si."variantId"
     JOIN "Product" p ON p.id = v."productId"
-    JOIN "Sale" s ON s.id = si."saleId"
+    JOIN "Order" s ON s.id = si."orderId"
     WHERE s."tenantId" = ${tenantId}
-      AND s."createdAt" BETWEEN ${from} AND ${to}
+      AND s."finalizedAt" IS NOT NULL
+      AND s."finalizedAt" BETWEEN ${from} AND ${to}
     GROUP BY p.id, p.name
     ORDER BY "quantitySold" DESC
   `;
@@ -86,8 +89,10 @@ export const getInventoryReport = async (
   for (const movement of laterMovements) {
     if (movement.type === 'ADJUST') {
       addAdjustment(movement.variantId, movement.fromBranchId, -movement.quantity);
-    } else if (movement.type === 'SALE') {
+    } else if (movement.type === 'SALE_OUT') {
       addAdjustment(movement.variantId, movement.fromBranchId, movement.quantity);
+    } else if (movement.type === 'RETURN') {
+      addAdjustment(movement.variantId, movement.fromBranchId ?? movement.toBranchId, -movement.quantity);
     } else if (movement.type === 'TRANSFER') {
       if (movement.status !== 'CANCELLED') {
         addAdjustment(movement.variantId, movement.fromBranchId, movement.quantity);
@@ -137,11 +142,12 @@ export const getBranchComparison = async (
       b.id as "branchId",
       b.name as "branchName",
       COUNT(s.id)::int as "totalSales",
-      SUM(s.total)::float as "totalAmount"
-    FROM "Sale" s
+      SUM(s."totalSnapshot")::float as "totalAmount"
+    FROM "Order" s
     JOIN "Branch" b ON b.id = s."branchId"
     WHERE s."tenantId" = ${tenantId}
-      AND s."createdAt" BETWEEN ${from} AND ${to}
+      AND s."finalizedAt" IS NOT NULL
+      AND s."finalizedAt" BETWEEN ${from} AND ${to}
     GROUP BY b.id, b.name
     ORDER BY "totalAmount" DESC
   `;

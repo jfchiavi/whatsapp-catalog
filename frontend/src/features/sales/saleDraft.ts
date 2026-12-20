@@ -1,4 +1,4 @@
-import type { SaleDraftItem } from '@/types/sales';
+import type { SaleDraftItem } from '@/types/orders';
 
 export function isSaleDraftValid(items: SaleDraftItem[]) {
   return (

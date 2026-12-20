@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isSaleDraftValid, saleDraftTotal } from '../saleDraft';
-import type { SaleDraftItem } from '@/types/sales';
+import type { SaleDraftItem } from '@/types/orders';
 
 const baseItem: SaleDraftItem = {
   variantId: 'variant-1',

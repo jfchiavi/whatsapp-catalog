@@ -14,13 +14,9 @@ import LoginPage  from '@/features/auth/LoginPage';
 import HomeDashBoard from '@/features/dashboard/Home';
 import ProductsPage from '@/features/products/ProductsPage';
 import StockPage from '@/features/stock/StockPage';
-import SalesListPage from '@/features/sales/SalesListPage';
-import CreateSalePage from '@/features/sales/CreateSalePage';
-import SaleDetailPage from '@/features/sales/SaleDetailPage';
 import ReportsPage from '@/features/reports/ReportsPage';
 import TenantSettingsPage from '@/features/settings/TenantSettingsPage';
 import StorefrontEditorPage from '@/features/settings/StorefrontEditorPage';
-import WhatsAppOrdersPage from '@/features/whatsapp/WhatsAppOrdersPage';
 import OrdersPage from '@/features/orders/OrdersPage';
 import OrderDetailPage from '@/features/orders/OrderDetailPage';
 import TenantsPage from '@/features/platform/TenantsPage';
@@ -34,6 +30,7 @@ import NotificationsPage from '@/features/notifications/NotificationsPage';
 import AuditPage from '@/features/audit/AuditPage';
 import ImportPage from '@/features/import/ImportPage';
 import ReconciliationPage from '@/features/payments/ReconciliationPage';
+import CashPage from '@/features/cash/CashPage';
 import ErrorPage from '@/components/dashboard/layout/ErrorPage';
 
 export const router = createBrowserRouter([
@@ -82,12 +79,9 @@ export const router = createBrowserRouter([
           },
           { path: '/products', lazy: async () => {return {Component: ProductsPage}; }},
           { path: '/stock', lazy: async () => {return {Component: StockPage }}},
-          { path: '/sales', lazy: async () => {return {Component: SalesListPage }} },
-          { path: '/sales/new', lazy: async () => {return {Component: CreateSalePage }} },
-          { path: '/sales/:id', lazy: async () => {return {Component: SaleDetailPage }} },
           { path: '/reports', lazy: async () => {return {Component: ReportsPage }}},
           { path: '/payments', lazy: async () => {return {Component: ReconciliationPage }}},
-          { path: '/whatsapp-orders', lazy: async () => {return {Component: WhatsAppOrdersPage }}},
+          { path: '/cash', lazy: async () => {return {Component: CashPage }}},
           { path: '/orders', lazy: async () => {return {Component: OrdersPage }}},
           { path: '/orders/:id', lazy: async () => {return {Component: OrderDetailPage }}},
           { path: '/users', lazy: async () => {return {Component: UsersPage }}},

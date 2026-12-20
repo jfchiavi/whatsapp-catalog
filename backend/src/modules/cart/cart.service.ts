@@ -6,6 +6,7 @@ import { applyDiscounts } from '@/modules/discounts/discounts.service';
 import { findOrCreateCustomer } from '@/modules/customers/customers.service';
 import { getEffectiveTenantContext } from '@/modules/countries/country.service';
 import { createNotification } from '@/modules/notifications/notifications.service';
+import { reserveStockInTransaction } from '@/modules/stock/stock.service';
 
 const CART_EXPIRY_HOURS = 24;
 
@@ -279,8 +280,15 @@ export const submitCart = async (
   cartId: string,
   customerName: string,
   customerPhone: string,
-  customerNotes?: string
+  customerNotes?: string,
+  paymentCollectionMode: 'PREPAID' | 'CASH_ON_DELIVERY' = 'PREPAID'
 ) => {
+  const existingOrder = await prisma.order.findFirst({
+    where: { tenantId, cartId },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (existingOrder) return existingOrder;
+
   const cart = await prisma.cart.findFirst({
     where: { id: cartId, tenantId, status: 'active' },
     include: {
@@ -298,31 +306,19 @@ export const submitCart = async (
   if (!cart) {
     throw new AppError('Cart not found or expired', 404, 'NOT_FOUND');
   }
-
   if (!cart.branchId) {
     throw new AppError('Please select a branch before checkout', 400, 'BRANCH_REQUIRED');
   }
-
   if (cart.items.length === 0) {
     throw new AppError('Cart is empty', 400, 'EMPTY_CART');
   }
 
   let representative = await prisma.user.findFirst({
-    where: {
-      tenantId,
-      branchId: cart.branchId,
-      role: 'BRANCH_MANAGER',
-      active: true,
-    },
+    where: { tenantId, branchId: cart.branchId, role: 'BRANCH_MANAGER', active: true },
   });
-
   if (!representative) {
     representative = await prisma.user.findFirst({
-      where: {
-        tenantId,
-        role: 'ADMIN',
-        active: true,
-      },
+      where: { tenantId, role: 'ADMIN', active: true },
     });
   }
 
@@ -334,16 +330,13 @@ export const submitCart = async (
       unitPrice: item.unitPriceSnapshot,
     }))
   );
-
   const customer = await findOrCreateCustomer(tenantId, {
     name: customerName,
     phone: customerPhone,
     notes: customerNotes ?? null,
   });
-
   const { currencyCode, location } = await getEffectiveTenantContext(tenantId);
   const total = roundMoney(pricing.total, currencyCode);
-
   const messageText = buildOrderMessage(cart, customerName, customerNotes, pricing, {
     currencyCode,
     locale: location.locale,
@@ -353,9 +346,18 @@ export const submitCart = async (
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(messageText)}`;
 
   const order = await prisma.$transaction(async (tx) => {
+    const claimedCart = await tx.cart.updateMany({
+      where: { id: cartId, tenantId, status: 'active' },
+      data: { status: 'submitted' },
+    });
+    if (claimedCart.count === 0) {
+      throw new AppError('Cart was already submitted', 409, 'ORDER_ALREADY_SUBMITTED');
+    }
+
     const createdOrder = await tx.order.create({
       data: {
         tenantId,
+        channel: 'WEB_CHECKOUT',
         cartId: cart.id,
         branchId: cart.branchId!,
         customerId: customer.id,
@@ -363,11 +365,14 @@ export const submitCart = async (
         customerName,
         customerPhone,
         customerNotes: customerNotes || null,
-        status: 'pending',
         totalSnapshot: total,
         currencyCode,
+        paymentStatus: 'PENDING',
+        fulfillmentStatus: 'PENDING',
+        paymentCollectionMode,
         whatsappMessage: messageText,
         whatsappUrl,
+        idempotencyKey: `cart:${cart.id}`,
         items: {
           create: cart.items.map((cartItem, index) => ({
             variantId: cartItem.variantId,
@@ -377,24 +382,25 @@ export const submitCart = async (
               currencyCode
             ),
             skuSnapshot: cartItem.variant.sku,
+            productNameSnapshot: cartItem.variant.product.name,
             attributesSnapshot: cartItem.variant.attributes as Record<string, string>,
             tenantId,
           })),
         },
       },
       include: {
-        items: {
-          include: {
-            variant: { include: { product: true } },
-          },
-        },
+        items: { include: { variant: { include: { product: true } } } },
         branch: true,
       },
     });
 
-    await tx.cart.update({
-      where: { id: cartId },
-      data: { status: 'submitted' },
+    await reserveStockInTransaction({
+      tx,
+      tenantId,
+      branchId: cart.branchId!,
+      orderId: createdOrder.id,
+      items: cart.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
+      userId: representative?.id ?? null,
     });
 
     return createdOrder;
