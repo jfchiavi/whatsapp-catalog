@@ -5,6 +5,7 @@ import { authMiddleware } from '@/middlewares/auth.middleware';
 import { permissionMiddleware } from '@/middlewares/permission.middleware';
 import { updateTenantConfigSchema } from '@/validators/tenant.schema';
 import { logAction } from '@/modules/audit/audit.service';
+import { assertDomainAvailable, rethrowDomainConflict } from '@/modules/tenants/tenant-domain.service';
 import { handleError } from '@/lib/errors';
 import {
   getEffectiveCurrency,
@@ -144,24 +145,20 @@ export async function PUT(
       }
     }
 
-    // Check domain uniqueness if changing
     if (parsed.data.domain !== undefined && parsed.data.domain !== existing.domain) {
-      if (parsed.data.domain) {
-        const domainTaken = await prisma.tenant.findUnique({ where: { domain: parsed.data.domain } });
-        if (domainTaken) {
-          return NextResponse.json(
-            { success: false, error: { code: 'DOMAIN_TAKEN', message: 'Domain already in use' } },
-            { status: 409 }
-          );
-        }
-      }
+      await assertDomainAvailable(parsed.data.domain, id);
     }
 
-    const tenant = await prisma.tenant.update({
-      where: { id },
-      data: parsed.data,
-      select: tenantSelect,
-    });
+    let tenant;
+    try {
+      tenant = await prisma.tenant.update({
+        where: { id },
+        data: parsed.data,
+        select: tenantSelect,
+      });
+    } catch (error) {
+      return rethrowDomainConflict(error);
+    }
 
     if (parsed.data.countryCode && parsed.data.countryCode !== existing.countryCode) {
       await logAction({

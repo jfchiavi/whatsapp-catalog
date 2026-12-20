@@ -11,6 +11,7 @@ import {
   localeSchema,
   timezoneSchema,
 } from '@/validators/country.schema';
+import { normalizedDomainSchema } from '@/validators/domain.schema';
 
 const createTenantSchema = z.object({
   name: z.string().min(2),
@@ -19,7 +20,7 @@ const createTenantSchema = z.object({
   currencyCode: currencyCodeSchema.optional(),
   locale: localeSchema.optional(),
   timezone: timezoneSchema.optional(),
-  domain: z.string().optional(),
+  domain: normalizedDomainSchema.optional(),
   logoUrl: z.string().url().optional(),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   description: z.string().optional(),

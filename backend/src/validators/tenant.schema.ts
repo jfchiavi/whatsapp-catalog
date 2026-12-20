@@ -5,6 +5,7 @@ import {
   localeSchema,
   timezoneSchema,
 } from './country.schema';
+import { normalizedDomainSchema } from './domain.schema';
 
 const imageUrlSchema = z
   .string()
@@ -140,6 +141,7 @@ export const updateTenantHomeDraftSchema = z.object({
 export const registerTenantSchema = z.object({
   tenantName: z.string().min(2),
   slug: z.string().min(2).regex(/^[a-z0-9-]+$/, 'Slug must be lowercase alphanumeric with hyphens'),
+  domain: normalizedDomainSchema.optional(),
   countryCode: countryCodeSchema,
   currencyCode: currencyCodeSchema.optional(),
   locale: localeSchema.optional(),
@@ -152,7 +154,7 @@ export const registerTenantSchema = z.object({
 export const updateTenantConfigSchema = z.object({
   name: z.string().min(2).optional(),
   slug: z.string().min(2).regex(/^[a-z0-9-]+$/).optional(),
-  domain: z.string().nullable().optional(),
+  domain: normalizedDomainSchema.optional(),
   countryCode: countryCodeSchema.optional(),
   currencyCode: currencyCodeSchema.nullable().optional(),
   locale: localeSchema.nullable().optional(),

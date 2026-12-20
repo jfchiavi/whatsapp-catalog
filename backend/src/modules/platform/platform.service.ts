@@ -2,6 +2,11 @@ import { prisma } from '@/lib/prisma';
 import { hashPassword } from '@/lib/auth';
 import { AppError } from '@/lib/errors';
 import { validateTenantCountrySelection } from '@/modules/countries/country.service';
+import {
+  assertDomainAvailable,
+  normalizeDomainForWrite,
+  rethrowDomainConflict,
+} from '@/modules/tenants/tenant-domain.service';
 
 export const getAllTenants = async () => {
   return prisma.tenant.findMany({
@@ -45,7 +50,7 @@ export const createTenant = async (data: {
   name: string;
   slug: string;
   countryCode: string;
-  domain?: string;
+  domain?: string | null;
   currencyCode?: string;
   locale?: string;
   timezone?: string;
@@ -62,34 +67,41 @@ export const createTenant = async (data: {
     throw new AppError('Tenant with this name or slug already exists', 409, 'TENANT_EXISTS');
   }
 
+  const domain = normalizeDomainForWrite(data.domain);
+  await assertDomainAvailable(domain);
+
   await validateTenantCountrySelection({
     countryCode: data.countryCode,
     currencyCode: data.currencyCode,
   });
 
-  return prisma.tenant.create({
-    data: {
-      name: data.name,
-      slug: data.slug,
-      countryCode: data.countryCode,
-      currencyCode: data.currencyCode,
-      locale: data.locale,
-      timezone: data.timezone,
-      domain: data.domain,
-      logoUrl: data.logoUrl,
-      primaryColor: data.primaryColor,
-      description: data.description,
-      whatsappNumber: data.whatsappNumber,
-    },
-    include: { country: true },
-  });
+  try {
+    return await prisma.tenant.create({
+      data: {
+        name: data.name,
+        slug: data.slug,
+        countryCode: data.countryCode,
+        currencyCode: data.currencyCode,
+        locale: data.locale,
+        timezone: data.timezone,
+        domain,
+        logoUrl: data.logoUrl,
+        primaryColor: data.primaryColor,
+        description: data.description,
+        whatsappNumber: data.whatsappNumber,
+      },
+      include: { country: true },
+    });
+  } catch (error) {
+    return rethrowDomainConflict(error);
+  }
 };
 
 export const createTenantWithAdmin = async (data: {
   name: string;
   slug: string;
   countryCode: string;
-  domain?: string;
+  domain?: string | null;
   currencyCode?: string;
   locale?: string;
   timezone?: string;
@@ -116,6 +128,9 @@ export const createTenantWithAdmin = async (data: {
     throw new AppError('Admin email is already in use', 409, 'ADMIN_EMAIL_EXISTS');
   }
 
+  const domain = normalizeDomainForWrite(data.domain);
+  await assertDomainAvailable(domain);
+
   await validateTenantCountrySelection({
     countryCode: data.countryCode,
     currencyCode: data.currencyCode,
@@ -123,44 +138,48 @@ export const createTenantWithAdmin = async (data: {
 
   const hashedPassword = await hashPassword(data.adminPassword);
 
-  return prisma.$transaction(async (tx) => {
-    const tenant = await tx.tenant.create({
-      data: {
-        name: data.name,
-        slug: data.slug,
-        countryCode: data.countryCode,
-        currencyCode: data.currencyCode,
-        locale: data.locale,
-        timezone: data.timezone,
-        domain: data.domain,
-        logoUrl: data.logoUrl,
-        primaryColor: data.primaryColor,
-        description: data.description,
-        whatsappNumber: data.whatsappNumber,
-      },
-      include: { country: true },
-    });
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const tenant = await tx.tenant.create({
+        data: {
+          name: data.name,
+          slug: data.slug,
+          countryCode: data.countryCode,
+          currencyCode: data.currencyCode,
+          locale: data.locale,
+          timezone: data.timezone,
+          domain,
+          logoUrl: data.logoUrl,
+          primaryColor: data.primaryColor,
+          description: data.description,
+          whatsappNumber: data.whatsappNumber,
+        },
+        include: { country: true },
+      });
 
-    const admin = await tx.user.create({
-      data: {
-        name: data.adminName,
-        email: data.adminEmail,
-        password: hashedPassword,
-        role: 'ADMIN',
-        tenantId: tenant.id,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        tenantId: true,
-        active: true,
-      },
-    });
+      const admin = await tx.user.create({
+        data: {
+          name: data.adminName,
+          email: data.adminEmail,
+          password: hashedPassword,
+          role: 'ADMIN',
+          tenantId: tenant.id,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          tenantId: true,
+          active: true,
+        },
+      });
 
-    return { tenant, admin };
-  });
+      return { tenant, admin };
+    });
+  } catch (error) {
+    return rethrowDomainConflict(error);
+  }
 };
 
 export const updateTenant = async (
@@ -172,7 +191,7 @@ export const updateTenant = async (
     currencyCode?: string | null;
     locale?: string | null;
     timezone?: string | null;
-    domain?: string;
+    domain?: string | null;
     logoUrl?: string;
     primaryColor?: string;
     description?: string;
@@ -194,6 +213,11 @@ export const updateTenant = async (
     }
   }
 
+  const domain = normalizeDomainForWrite(data.domain);
+  if (domain !== undefined && domain !== tenant.domain) {
+    await assertDomainAvailable(domain, id);
+  }
+
   if (data.countryCode || data.currencyCode) {
     await validateTenantCountrySelection({
       countryCode: data.countryCode ?? tenant.countryCode,
@@ -201,11 +225,18 @@ export const updateTenant = async (
     });
   }
 
-  return prisma.tenant.update({
-    where: { id },
-    data,
-    include: { country: true },
-  });
+  try {
+    return await prisma.tenant.update({
+      where: { id },
+      data: {
+        ...data,
+        ...(domain !== undefined ? { domain } : {}),
+      },
+      include: { country: true },
+    });
+  } catch (error) {
+    return rethrowDomainConflict(error);
+  }
 };
 
 export const deactivateTenant = async (id: string) => {

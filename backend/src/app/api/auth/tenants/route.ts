@@ -17,6 +17,7 @@ export async function POST(req: Request) {
   const {
     tenantName,
     slug,
+    domain,
     countryCode,
     currencyCode,
     locale,
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
     const result = await createTenantWithAdmin({
       name: tenantName,
       slug,
+      domain,
       countryCode,
       currencyCode,
       locale,
