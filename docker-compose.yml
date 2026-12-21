@@ -49,6 +49,7 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_URL: /api
+        VITE_MAIN_DOMAIN: ${VITE_MAIN_DOMAIN:-}
     container_name: catalog_frontend
     restart: always
     ports:

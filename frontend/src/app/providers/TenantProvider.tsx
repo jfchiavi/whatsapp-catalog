@@ -1,50 +1,25 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/services/api';
-import type { CountryData } from '@/types/country';
-
-export interface TenantConfig {
-  id: string;
-  name: string;
-  slug: string;
-  domain: string | null;
-  countryCode: string;
-  currencyCode: string;
-  locale: string;
-  timezone: string;
-  country: CountryData;
-  logoUrl: string | null;
-  primaryColor: string;
-  description: string | null;
-  whatsappNumber: string | null;
-}
-
-interface TenantContextType {
-  tenant: TenantConfig | null;
-  loading: boolean;
-  error: string | null;
-}
-
-const TenantContext = createContext<TenantContextType>({
-  tenant: null,
-  loading: true,
-  error: null,
-});
-
-export const useTenant = () => useContext(TenantContext);
+import { isLocalHost, normalizeHost } from '@/utils/host';
+import { TenantContext, type TenantConfig } from './tenantContext';
 
 interface TenantProviderProps {
   children: ReactNode;
   slug?: string;
   /** País de la ruta (`/bo/athelnova`); el backend responde 404 si el tenant no pertenece a él. */
   countrySlug?: string;
+  /** Resolución por hostname para dominios propios y subdominios wildcard. */
+  hostMode?: boolean;
 }
 
-export function TenantProvider({ children, slug, countrySlug }: TenantProviderProps) {
+export function TenantProvider({ children, slug, countrySlug, hostMode = false }: TenantProviderProps) {
   const [tenant, setTenant] = useState<TenantConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     const resolveTenant = async () => {
       try {
         setLoading(true);
@@ -52,55 +27,44 @@ export function TenantProvider({ children, slug, countrySlug }: TenantProviderPr
 
         let resolvedTenant: TenantConfig | null = null;
 
-        // Priority 1: slug from route params (validado contra el país de la ruta)
-        if (slug) {
+        if (hostMode) {
+          const hostname = normalizeHost(window.location.hostname);
+          const { data } = await api.get('/public/tenants/resolve', {
+            params: { host: hostname },
+          });
+          resolvedTenant = data;
+        } else if (slug) {
+          // Ruta del marketplace principal: el backend valida país y tenant.
           const { data } = await api.get(`/tenant/${slug}/config`, {
             params: countrySlug ? { country: countrySlug } : undefined,
           });
           resolvedTenant = data;
-        }
-
-        // Priority 2: domain-based resolution
-        if (!resolvedTenant) {
-          const hostname = window.location.hostname;
-
-          // In development (localhost), check for ?tenant= param
-          if (hostname === 'localhost' || hostname === '127.0.0.1') {
-            const urlParams = new URLSearchParams(window.location.search);
-            const tenantParam = urlParams.get('tenant');
-            if (tenantParam) {
-              const { data } = await api.get(`/tenant/${tenantParam}/config`);
-              resolvedTenant = data;
-            }
-          }
-
-          // In production, check for subdomain
-          if (!resolvedTenant && hostname !== 'localhost' && hostname !== '127.0.0.1') {
-            const parts = hostname.split('.');
-            if (parts.length > 2) {
-              // Subdomain: tenant.plataforma.com
-              const tenantSlug = parts[0];
-              const { data } = await api.get(`/tenant/${tenantSlug}/config`);
-              resolvedTenant = data;
-            } else {
-              // Custom domain: mitienda.com
-              const { data } = await api.get(`/tenant/resolve?domain=${hostname}`);
-              resolvedTenant = data;
-            }
+        } else if (isLocalHost(window.location.hostname)) {
+          // Fallback de desarrollo: /?tenant=slug
+          const urlParams = new URLSearchParams(window.location.search);
+          const tenantParam = urlParams.get('tenant');
+          if (tenantParam) {
+            const { data } = await api.get(`/tenant/${tenantParam}/config`);
+            resolvedTenant = data;
           }
         }
 
-        setTenant(resolvedTenant);
+        if (!cancelled) setTenant(resolvedTenant);
       } catch {
-        setError('Failed to resolve tenant');
-        setTenant(null);
+        if (!cancelled) {
+          setError('Failed to resolve tenant');
+          setTenant(null);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    resolveTenant();
-  }, [slug, countrySlug]);
+    void resolveTenant();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, countrySlug, hostMode]);
 
   return (
     <TenantContext.Provider value={{ tenant, loading, error }}>

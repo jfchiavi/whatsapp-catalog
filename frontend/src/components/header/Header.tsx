@@ -7,6 +7,7 @@ import { SearchBar } from './SearchBar';
 import { CartButton } from './CartButton';
 import { recordStorefrontMetric } from '@/services/storefront.api';
 import type { TenantHomeContent } from '@/types/storefront';
+import { getStorefrontPaths } from '@/utils/storefrontPaths';
 
 interface HeaderProps {
   sections?: TenantHomeContent['sections'];
@@ -28,9 +29,7 @@ export const Header = ({ sections, variant = 'default' }: HeaderProps) => {
   const reduceMotion = useReducedMotion();
   const isTenantStore = Boolean(tenant);
   const isCatalog = variant === 'catalog';
-  const storePath =
-    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
-  const catalogPath = storePath ? `${storePath}/catalogo` : '/catalogo';
+  const { basePath: storePath, homePath, catalogPath } = getStorefrontPaths(countrySlug, tenantSlug);
   const categorySection = sections?.find(
     (section): section is Extract<TenantHomeContent['sections'][number], { type: 'categories' }> =>
       section.type === 'categories' && section.enabled
@@ -38,7 +37,7 @@ export const Header = ({ sections, variant = 'default' }: HeaderProps) => {
   const contactSection = sections?.find((section) => section.type === 'contact' && section.enabled);
 
   const links: HeaderLink[] = [
-    { label: 'Inicio', to: isTenantStore ? storePath || '/' : '/', end: true },
+    { label: 'Inicio', to: isTenantStore ? homePath : '/', end: true },
     { label: 'Catálogo', to: catalogPath, metric: 'catalog' },
     ...(categorySection?.items.slice(0, 2).map((item) => ({
       label: item.label,
@@ -49,7 +48,7 @@ export const Header = ({ sections, variant = 'default' }: HeaderProps) => {
       metric: 'category' as const,
     })) ?? []),
     ...(contactSection
-      ? [{ label: 'Contacto', to: isCatalog ? `${storePath || '/'}#contacto` : '#contacto' }]
+      ? [{ label: 'Contacto', to: isCatalog ? `${homePath}#contacto` : '#contacto' }]
       : []),
   ];
 
@@ -97,7 +96,7 @@ export const Header = ({ sections, variant = 'default' }: HeaderProps) => {
         }`}
       >
         <Link
-          to={isTenantStore ? storePath || '/' : '/'}
+          to={isTenantStore ? homePath : '/'}
           className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 lg:flex-none ${
             isCatalog
               ? 'text-white focus-visible:outline-white'

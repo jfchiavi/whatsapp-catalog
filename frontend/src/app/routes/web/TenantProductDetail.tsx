@@ -8,6 +8,7 @@ import { ProductGallery } from '@/components/product/ProductGallery';
 import { QuantitySelector } from '@/components/product/QuantitySelector';
 import { ProductActions } from '@/components/product/ProductActions';
 import { useMoney } from '@/hooks/useMoney';
+import { getStorefrontPaths } from '@/utils/storefrontPaths';
 
 const ATTRIBUTE_LABELS: Record<string, string> = {
   material: 'Material',
@@ -25,16 +26,14 @@ const ATTRIBUTE_LABELS: Record<string, string> = {
   item_code: 'Código de ítem',
 };
 
-function TenantProductDetailContent() {
+export function TenantProductDetailContent() {
   const { id, tenantSlug, countrySlug } = useParams();
   const { tenant, loading: tenantLoading } = useTenant();
   const { data: product, isLoading, error } = useCatalogProduct(id || '');
   const { format } = useMoney();
   const [qty, setQty] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
-  const storePath =
-    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
-  const catalogPath = storePath ? `${storePath}/catalogo` : '/catalogo';
+  const { catalogPath } = getStorefrontPaths(countrySlug, tenantSlug);
 
   if (tenantLoading || isLoading) {
     return (

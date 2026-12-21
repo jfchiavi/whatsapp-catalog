@@ -12,17 +12,16 @@ import { TenantFilterSidebar } from '@/components/tenant/TenantFilterSidebar';
 import { TenantFooter } from '@/components/tenant/TenantFooter';
 import { Header } from '@/components/header/Header';
 import { recordStorefrontMetric } from '@/services/storefront.api';
+import { getStorefrontPaths } from '@/utils/storefrontPaths';
 
-function TenantCatalogContent() {
+export function TenantCatalogContent() {
   const { tenantSlug, countrySlug } = useParams();
   const [searchParams] = useSearchParams();
   const { tenant, loading: tenantLoading, error: tenantError } = useTenant();
   const { data: rawProducts, isLoading, error } = useCatalogProducts();
   const { data: publishedHome } = usePublishedTenantHome(tenant?.slug);
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
-  const storePath =
-    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
-  const catalogPath = storePath ? `${storePath}/catalogo` : '/catalogo';
+  const { basePath: storePath, catalogPath } = getStorefrontPaths(countrySlug, tenantSlug);
 
   // Hook de filtros y ordenamiento
   const {

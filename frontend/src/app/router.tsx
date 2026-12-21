@@ -1,13 +1,13 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import Home from "./routes/web/Home";
 import ProductDetail from "./routes/web/ProductDetail";
 import SearchResults from "./routes/web/SearchResults";
-import TenantHome from "./routes/web/TenantHome";
+import TenantHome, { TenantHomeContent } from "./routes/web/TenantHome";
 import LegacyTenantRedirect from "./routes/web/LegacyTenantRedirect";
 import TenantDomainHome from "./routes/web/TenantDomainHome";
 import Marketplace from "./routes/web/Marketplace";
-import TenantCatalog from "./routes/web/TenantCatalog";
-import TenantProductDetail from "./routes/web/TenantProductDetail";
+import TenantCatalog, { TenantCatalogContent } from "./routes/web/TenantCatalog";
+import TenantProductDetail, { TenantProductDetailContent } from "./routes/web/TenantProductDetail";
 import { DashboardLayout } from '@/components/dashboard/layout/DashboardLayout';
 import { ProtectedRoute } from '@/components/dashboard/auth/ProtectedRoute';
 import LoginPage  from '@/features/auth/LoginPage';
@@ -32,8 +32,23 @@ import ImportPage from '@/features/import/ImportPage';
 import ReconciliationPage from '@/features/payments/ReconciliationPage';
 import CashPage from '@/features/cash/CashPage';
 import ErrorPage from '@/components/dashboard/layout/ErrorPage';
+import { TenantHostLayout, TenantHostNotFound } from './routes/web/TenantHostLayout';
+import { getHostMode, isTenantHostMode, type HostMode } from '@/utils/host';
 
-export const router = createBrowserRouter([
+const tenantHostRoutes: RouteObject[] = [
+  {
+    element: <TenantHostLayout />,
+    errorElement: <ErrorPage />,
+    children: [
+      { path: '/', element: <TenantHomeContent /> },
+      { path: '/catalogo', element: <TenantCatalogContent /> },
+      { path: '/product/:id', element: <TenantProductDetailContent /> },
+      { path: '*', element: <TenantHostNotFound /> },
+    ],
+  },
+];
+
+const platformRoutes: RouteObject[] = [
   // Marketplace global (dominio raíz)
   { path: "/", element: <TenantDomainHome /> },
   { path: "/catalogo", element: <TenantCatalog /> },
@@ -103,4 +118,10 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+];
+
+export const getAppRoutes = (mode: HostMode = getHostMode()): RouteObject[] =>
+  isTenantHostMode(mode) ? tenantHostRoutes : platformRoutes;
+
+export const createAppRouter = (mode: HostMode = getHostMode()) =>
+  createBrowserRouter(getAppRoutes(mode));

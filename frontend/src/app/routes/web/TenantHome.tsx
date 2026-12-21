@@ -10,6 +10,7 @@ import { useCatalogProducts } from '@/hooks/useCatalog';
 import { usePublishedTenantHome } from '@/hooks/useStorefront';
 import { recordStorefrontMetric } from '@/services/storefront.api';
 import { useTenant } from '@/hooks/useTenant';
+import { getStorefrontPaths } from '@/utils/storefrontPaths';
 import type { TenantHomeContent } from '@/types/storefront';
 
 export function TenantHomeContent() {
@@ -19,9 +20,7 @@ export function TenantHomeContent() {
   const metricTenantSlug = tenant?.slug;
   const { data: products = [], isLoading, error } = useCatalogProducts();
   const { data: publishedHome } = usePublishedTenantHome(tenant?.slug);
-  const storePath =
-    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
-  const catalogPath = storePath ? `${storePath}/catalogo` : '/catalogo';
+  const { basePath: storePath, catalogPath } = getStorefrontPaths(countrySlug, tenantSlug);
   const publishedProducts = products.filter((product) => product.active);
   const heroProduct = publishedProducts.find((product) => product.imageUrl);
   const fallbackHero: Extract<TenantHomeContent['sections'][number], { type: 'hero' }> = {

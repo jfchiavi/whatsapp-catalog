@@ -30,6 +30,7 @@ import { TenantHero, type TenantHeroSlide } from './TenantHero';
 import { TenantProductCard } from './TenantProductCard';
 import { HorizontalCarousel } from './HorizontalCarousel';
 import { recordStorefrontMetric } from '@/services/storefront.api';
+import { getStorefrontPaths } from '@/utils/storefrontPaths';
 
 interface TenantHomeSectionsProps {
   sections: TenantHomeContent['sections'];
@@ -92,9 +93,7 @@ export function TenantHomeSections({
 }: TenantHomeSectionsProps) {
   const [currentTime, setCurrentTime] = useState(0);
   const updateCurrentTime = useEffectEvent(() => setCurrentTime(Date.now()));
-  const storePath =
-    countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : tenantSlug ? `/t/${tenantSlug}` : '';
-  const catalogPath = storePath ? `${storePath}/catalogo` : '/catalogo';
+  const { catalogPath } = getStorefrontPaths(countrySlug, tenantSlug);
 
   useEffect(() => {
     updateCurrentTime();

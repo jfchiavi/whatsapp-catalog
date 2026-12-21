@@ -4,6 +4,7 @@ import { ImageOff, ShoppingCart } from 'lucide-react';
 import type { Product } from '@/types/product';
 import { useCartStore } from '@/store/cart.store';
 import { useMoney } from '@/hooks/useMoney';
+import { getStorefrontPaths } from '@/utils/storefrontPaths';
 
 interface TenantProductCardProps {
   product: Product;
@@ -72,10 +73,7 @@ export const TenantProductCard = ({
 
   const { primaryImage, secondaryImage } = getProductImages(product);
 
-  const storePath = countrySlug && tenantSlug ? `/${countrySlug}/${tenantSlug}` : '';
-  const detailUrl = tenantSlug
-    ? `${storePath || `/t/${tenantSlug}`}/product/${product.id}`
-    : `/product/${product.id}`;
+  const detailUrl = getStorefrontPaths(countrySlug, tenantSlug).productPath(product.id);
   const imageAspectClass = imageAspect === 'square' ? 'aspect-square' : 'aspect-[4/5]';
   const isPlain = appearance === 'plain';
 

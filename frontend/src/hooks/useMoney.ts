@@ -1,4 +1,4 @@
-import { useTenant } from '@/app/providers/TenantProvider';
+import { useTenant } from '@/app/providers/tenantContext';
 import { useAuthStore } from '@/store/auth.store';
 import { roundMoney, formatMoney } from '@/utils/money';
 

@@ -1,4 +1,4 @@
-import { useTenant as useTenantContext } from '@/app/providers/TenantProvider';
+import { useTenant as useTenantContext } from '@/app/providers/tenantContext';
 
 export const useTenant = () => {
   const { tenant, loading, error } = useTenantContext();
