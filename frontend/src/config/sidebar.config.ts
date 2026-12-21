@@ -48,6 +48,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     permission: 'tenants',
   },
   {
+    label: 'Sistema',
+    path: '/platform/settings',
+    icon: Settings,
+    permission: 'tenants',
+  },
+  {
     label: 'Productos',
     path: '/products',
     icon: Package,

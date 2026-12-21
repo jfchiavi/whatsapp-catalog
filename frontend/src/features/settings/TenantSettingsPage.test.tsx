@@ -10,6 +10,14 @@ vi.mock('@/hooks/useTenantConfig', () => ({
   useTenantConfig: vi.fn(),
   useUpdateTenantConfig: vi.fn(),
 }));
+vi.mock('@/hooks/useStorageConfig', () => ({
+  useTenantStorageStatus: () => ({
+    data: { driver: 'local', source: 'default', cdnAvailable: false, configured: true },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}));
 vi.mock('./PaymentConfigSection', () => ({
   PaymentConfigSection: ({ gateways }: { gateways: string[] }) => (
     <div data-testid="payment-section">{gateways.join(',')}</div>

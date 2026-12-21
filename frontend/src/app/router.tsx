@@ -21,6 +21,7 @@ import OrdersPage from '@/features/orders/OrdersPage';
 import OrderDetailPage from '@/features/orders/OrderDetailPage';
 import TenantsPage from '@/features/platform/TenantsPage';
 import PlatformDashboard from '@/features/platform/PlatformDashboard';
+import PlatformSettingsPage from '@/features/platform/PlatformSettingsPage';
 import UsersPage from '@/features/users/UsersPage';
 import BranchesPage from '@/features/branches/BranchesPage';
 import DiscountsPage from '@/features/discounts/DiscountsPage';
@@ -112,6 +113,7 @@ const platformRoutes: RouteObject[] = [
             children: [
               { index: true, lazy: async () => {return {Component: PlatformDashboard};} },
               { path: 'tenants', lazy: async () => {return {Component: TenantsPage};} },
+              { path: 'settings', lazy: async () => {return {Component: PlatformSettingsPage};} },
             ],
           },
         ],

@@ -12,6 +12,7 @@ import { Input, FormField, Select, Textarea } from '@/components/dashboard/ui/Fi
 import { Skeleton } from '@/components/dashboard/ui/Skeleton';
 import { PaymentConfigSection } from './PaymentConfigSection';
 import { BillingConfigSection } from './BillingConfigSection';
+import { StorageStatusCard } from './StorageStatusCard';
 import { SettingsSectionHeader } from './SettingsSectionHeader';
 import { ImageUploader } from '@/components/dashboard/ui/ImageUploader';
 import { resolveAssetUrl } from '@/utils/assetUrl';
@@ -444,6 +445,7 @@ function TenantSettingsContent({
       </div>
 
       <div className="space-y-5">
+        <StorageStatusCard />
         <PaymentConfigSection gateways={tenant.country.supportedPaymentGateways} />
         <BillingConfigSection providers={tenant.country.supportedBillingProviders} />
       </div>

@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { getAppRoutes } from './router';
 
 const collectPaths = (
-  routes: ReturnType<typeof getAppRoutes>
+  routes: ReturnType<typeof getAppRoutes>,
+  parent = ''
 ): string[] =>
-  routes.flatMap((route) => [
-    route.path ?? '*',
-    ...(route.children ? collectPaths(route.children) : []),
-  ]);
+  routes.flatMap((route) => {
+    const path = route.path
+      ? route.path.startsWith('/')
+        ? route.path
+        : `${parent}/${route.path}`
+      : parent || '*';
+    const children = route.children ? collectPaths(route.children, path === '*' ? '' : path) : [];
+    return [path, ...children];
+  });
 
 const topPaths = (mode: 'platform' | 'subdomain' | 'custom-domain') =>
   collectPaths(getAppRoutes(mode));
@@ -20,6 +26,7 @@ describe('app router host modes', () => {
     expect(paths).toContain('/:countrySlug/:tenantSlug');
     expect(paths).toContain('/login');
     expect(paths).toContain('/dashboard');
+    expect(paths).toContain('/platform/settings');
   });
 
   it('mounts only storefront routes at root on subdomain and custom domains', () => {

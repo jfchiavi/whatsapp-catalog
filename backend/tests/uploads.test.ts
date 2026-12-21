@@ -17,6 +17,7 @@ import {
 } from '../src/modules/storage/storage-config.service';
 import { MAX_UPLOAD_BYTES } from '../src/modules/storage/image-processing';
 import { GET as uploadsGET } from '../src/app/uploads/[...path]/route';
+import { GET as tenantStorageStatusGET } from '../src/app/api/tenants/storage-status/route';
 import { imageUrlSchema } from '../src/validators/image-url.schema';
 import { createVariantSchema, updateVariantSchema } from '../src/validators/variant.schema';
 
@@ -366,5 +367,32 @@ describe('Uploads and storage config routes', () => {
       expect(created.data.imageUrl).toBe('/uploads/tenant-1/products/variant.webp');
     }
     expect(updateVariantSchema.safeParse({ imageUrl: null }).success).toBe(true);
+  });
+
+  it('exposes a safe read-only storage status to tenant admins', async () => {
+    const adminToken = tokenFor({ role: 'ADMIN', tenantId: 'tenant-upload-1' });
+    const sellerToken = tokenFor({ role: 'SELLER', tenantId: 'tenant-upload-1' });
+
+    const adminResponse = await tenantStorageStatusGET(
+      new NextRequest('http://localhost/api/tenants/storage-status', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      })
+    );
+    expect(adminResponse.status).toBe(200);
+    const body = await adminResponse.json();
+    expect(body.data).toEqual({
+      driver: 'local',
+      source: 'default',
+      cdnAvailable: false,
+      configured: true,
+    });
+    expect(JSON.stringify(body)).not.toContain('uploadDir');
+
+    const sellerResponse = await tenantStorageStatusGET(
+      new NextRequest('http://localhost/api/tenants/storage-status', {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+      })
+    );
+    expect(sellerResponse.status).toBe(403);
   });
 });
