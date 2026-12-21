@@ -22,7 +22,9 @@ ENV NODE_ENV=production
 
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client curl && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 1001 nodejs \
-    && useradd --system --uid 1001 nextjs
+    && useradd --system --uid 1001 nextjs \
+    && mkdir -p /app/uploads \
+    && chown -R nextjs:nodejs /app/uploads
 
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
@@ -34,6 +36,7 @@ EXPOSE 3000
 
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
+ENV UPLOAD_DIR=/app/uploads
 
 USER nextjs
 

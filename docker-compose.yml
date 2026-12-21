@@ -32,8 +32,11 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-devuser}:${POSTGRES_PASSWORD:-dev20141201}@postgres:5432/${POSTGRES_DB:-catalogdb}
       FRONTEND_URL: http://localhost:80
+      UPLOAD_DIR: /app/uploads
     ports:
       - "3000:3000"
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,3 +62,4 @@ services:
 
 volumes:
   postgres_data:
+  uploads_data:

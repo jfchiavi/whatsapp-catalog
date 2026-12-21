@@ -163,3 +163,56 @@ Login vía nginx (mismo path que el browser).
 docker inspect catalog_backend --format '{{range .Config.Env}}{{println .}}{{end}}' | grep JWT
 ```
 Verifica que el backend tenga `JWT_ACCESS_SECRET` (no vacío).
+
+---
+
+## Multi-dominio, Nginx y Dokploy
+
+Nginx dentro del contenedor `frontend` sirve la SPA y proxya por la red interna de Docker:
+
+- `^~ /api/` → `http://backend:3000`
+- `^~ /uploads/` → `http://backend:3000`
+- `client_max_body_size 6m` para uploads de imágenes.
+
+### Variables relevantes en Dokploy
+
+Backend:
+
+- `MAIN_DOMAIN=tuplataforma.com` (resolución de subdominios `tenant.tuplataforma.com` por `slug`)
+- `UPLOAD_DIR=/app/uploads`
+- `STORAGE_DRIVER=local|cdn`
+- `APP_PUBLIC_URL=` (vacío devuelve `/uploads/...` relativo; si se define, URLs absolutas)
+- `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_PUBLIC_URL`, opcionales `S3_REGION`, `S3_FORCE_PATH_STYLE`
+
+Frontend (build args):
+
+- `VITE_API_URL=/api`
+- `VITE_MAIN_DOMAIN=tuplataforma.com`
+
+### Volumen persistente
+
+Montar un volumen persistente de Dokploy en el servicio backend en:
+
+```text
+/app/uploads
+```
+
+En Docker local el volumen se declara como `uploads_data` en `docker-compose.yml`.
+
+### DNS y TLS en Dokploy
+
+1. Apuntar `tuplataforma.com`, `www.tuplataforma.com` y el wildcard `*.tuplataforma.com` (registro A o CNAME según el proveedor DNS) al VPS/Dokploy.
+2. Configurar en el servicio frontend los dominios `tuplataforma.com`, `www.tuplataforma.com` y `*.tuplataforma.com`; emitir certificado wildcard o certificados por host según soporte de Dokploy/Traefik.
+3. Para un dominio propio (`mitienda.com`), el tenant lo configura en `Configuración → Dominio`, apunta su DNS al VPS y se agrega el dominio al servicio frontend en Dokploy para emitir TLS.
+4. Nginx usa `server_name _;` y no necesita cambios por tenant: recibe el `Host` reenviado por Dokploy y el backend resuelve el tenant por `GET /api/public/tenants/resolve?host=...`.
+
+### Verificación rápida local
+
+```bash
+docker-compose --env-file .env.docker up -d --build backend frontend
+curl -i http://localhost/
+curl -i http://localhost/api/countries
+curl -i http://localhost/uploads/archivo.webp
+```
+
+El frontend debe exponer el storefront en la raíz solo cuando el host sea un dominio propio o subdominio de `MAIN_DOMAIN`; en `localhost` o `tuplataforma.com` se mantiene el marketplace y el backoffice.
