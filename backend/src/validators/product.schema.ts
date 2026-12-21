@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { imageUrlSchema } from './image-url.schema';
 
 const expirationDateSchema = z.preprocess((value) => {
   if (typeof value === 'string' && value.trim()) {
@@ -12,7 +13,7 @@ const expirationDateSchema = z.preprocess((value) => {
 
 export const createProductSchema = z.object({
   name: z.string().min(2),
-  imageUrl: z.string().url().optional(),
+  imageUrl: imageUrlSchema.nullable().optional(),
   batch: z.string().optional(),
   expirationDate: expirationDateSchema.optional(),
   baseAttributes: z.record(z.string(), z.unknown()).default({}),
@@ -21,7 +22,7 @@ export const createProductSchema = z.object({
 
 export const updateProductSchema = z.object({
   name: z.string().min(2).optional(),
-  imageUrl: z.string().url().optional(),
+  imageUrl: imageUrlSchema.nullable().optional(),
   batch: z.string().optional(),
   expirationDate: expirationDateSchema.optional(),
   baseAttributes: z.record(z.string(), z.unknown()).optional(),

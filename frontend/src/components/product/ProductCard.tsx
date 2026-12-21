@@ -5,6 +5,7 @@ import { Button } from "../common/Button";
 import { Package, ShoppingCart } from "lucide-react";
 import { useCartStore } from "../../store/cart.store";
 import { useMoney } from "../../hooks/useMoney";
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 export const ProductCard = ({ product }: { product: Product }) => {
   const { add } = useCartStore();
@@ -21,7 +22,7 @@ export const ProductCard = ({ product }: { product: Product }) => {
       <Link to={`/product/${product.id}`}>
         {product.imageUrl ? (
           <img
-            src={product.imageUrl}
+            src={resolveAssetUrl(product.imageUrl)}
             alt={product.name}
             className="h-48 w-full rounded-t object-cover"
           />

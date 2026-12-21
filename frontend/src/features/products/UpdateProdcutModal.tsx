@@ -3,6 +3,7 @@ import type { Product, UpdateProductInput } from '@/types/product';
 import { Dialog } from '@/components/dashboard/ui/Dialog';
 import { Button } from '@/components/dashboard/ui/Button';
 import { FormField, Input } from '@/components/dashboard/ui/Field';
+import { ImageUploader } from '@/components/dashboard/ui/ImageUploader';
 
 export function UpdateProductModal({
   product,
@@ -23,7 +24,7 @@ export function UpdateProductModal({
   const handleSubmit = () => {
     onSubmit({
       ...form,
-      imageUrl: form.imageUrl || undefined,
+      imageUrl: form.imageUrl || null,
       batch: form.batch || undefined,
     });
   };
@@ -62,15 +63,13 @@ export function UpdateProductModal({
           />
         </FormField>
 
-        <FormField label="URL de imagen" htmlFor="update-product-image" hint="Opcional">
-          <Input
+        <FormField label="Imagen del producto" htmlFor="update-product-image" hint="Opcional">
+          <ImageUploader
             id="update-product-image"
-            type="url"
-            placeholder="https://..."
-            value={form.imageUrl ?? ''}
-            onChange={(event) =>
-              setForm({ ...form, imageUrl: event.target.value || undefined })
-            }
+            value={form.imageUrl ?? null}
+            onChange={(value) => setForm({ ...form, imageUrl: value })}
+            folder="products"
+            aspect="video"
           />
         </FormField>
 

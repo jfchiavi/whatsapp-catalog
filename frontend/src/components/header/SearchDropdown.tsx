@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Clock3, ImageOff, Search } from "lucide-react";
 import type { Product } from "@/types/product";
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 interface Props {
   query: string;
@@ -66,7 +67,7 @@ export const SearchDropdown = ({
           <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-tenant-surface">
             {product.imageUrl ? (
               <img
-                src={product.imageUrl}
+                src={resolveAssetUrl(product.imageUrl)}
                 alt=""
                 className="h-full w-full object-cover"
                 loading="lazy"

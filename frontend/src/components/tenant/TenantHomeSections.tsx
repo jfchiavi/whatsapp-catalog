@@ -31,6 +31,7 @@ import { TenantProductCard } from './TenantProductCard';
 import { HorizontalCarousel } from './HorizontalCarousel';
 import { recordStorefrontMetric } from '@/services/storefront.api';
 import { getStorefrontPaths } from '@/utils/storefrontPaths';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 interface TenantHomeSectionsProps {
   sections: TenantHomeContent['sections'];
@@ -201,7 +202,7 @@ export function TenantHomeSections({
                         <div className="relative w-[45%] overflow-hidden bg-tenant-surface">
                           {imageUrl ? (
                             <img
-                              src={imageUrl}
+                              src={resolveAssetUrl(imageUrl)}
                               alt=""
                               className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
                               loading="lazy"
@@ -346,7 +347,7 @@ export function TenantHomeSections({
                     <div className="relative h-full min-h-72 overflow-hidden rounded-2xl bg-tenant-ink sm:min-h-80">
                       {section.imageUrl ? (
                         <img
-                          src={section.imageUrl}
+                          src={resolveAssetUrl(section.imageUrl)}
                           alt=""
                           className="absolute inset-0 h-full w-full object-cover"
                           loading="lazy"

@@ -8,6 +8,7 @@ import { CartButton } from './CartButton';
 import { recordStorefrontMetric } from '@/services/storefront.api';
 import type { TenantHomeContent } from '@/types/storefront';
 import { getStorefrontPaths } from '@/utils/storefrontPaths';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 interface HeaderProps {
   sections?: TenantHomeContent['sections'];
@@ -107,10 +108,10 @@ export const Header = ({ sections, variant = 'default' }: HeaderProps) => {
           {tenant?.logoUrl ? (
             isCatalog ? (
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white p-1.5">
-                <img src={tenant.logoUrl} alt="" className="h-full w-full rounded-full object-contain" />
+                <img src={resolveAssetUrl(tenant.logoUrl)} alt="" className="h-full w-full rounded-full object-contain" />
               </span>
             ) : (
-              <img src={tenant.logoUrl} alt="" className="size-10 rounded-full object-contain" />
+              <img src={resolveAssetUrl(tenant.logoUrl)} alt="" className="size-10 rounded-full object-contain" />
             )
           ) : (
             <span

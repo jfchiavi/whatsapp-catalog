@@ -13,6 +13,8 @@ import { Skeleton } from '@/components/dashboard/ui/Skeleton';
 import { PaymentConfigSection } from './PaymentConfigSection';
 import { BillingConfigSection } from './BillingConfigSection';
 import { SettingsSectionHeader } from './SettingsSectionHeader';
+import { ImageUploader } from '@/components/dashboard/ui/ImageUploader';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 function SettingsSkeleton() {
   return (
@@ -125,6 +127,7 @@ function TenantSettingsContent({
 }) {
   const updateTenant = useUpdateTenantConfig(tenantId);
   const [primaryColor, setPrimaryColor] = useState(tenant.primaryColor || '#000000');
+  const [logoUrl, setLogoUrl] = useState<string | null>(tenant.logoUrl ?? null);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -139,14 +142,14 @@ function TenantSettingsContent({
       currencyCode: value('currencyCode') || null,
       locale: value('locale') || null,
       timezone: value('timezone') || null,
-      logoUrl: value('logoUrl') || null,
+      logoUrl: logoUrl?.trim() || null,
       primaryColor: value('primaryColor') || '#000000',
       description: value('description') || null,
       whatsappNumber: value('whatsappNumber') || null,
     });
   };
 
-  const showLogo = Boolean(tenant.logoUrl) && failedLogoUrl !== tenant.logoUrl;
+  const showLogo = Boolean(logoUrl) && failedLogoUrl !== logoUrl;
   const initials = tenant.name
     .split(/\s+/)
     .filter(Boolean)
@@ -231,17 +234,19 @@ function TenantSettingsContent({
                 />
               </FormField>
               <FormField
-                label="Logo URL"
-                htmlFor="settings-logo-url"
-                hint="URL pública HTTPS de tu logo."
+                label="Logo de la tienda"
+                htmlFor="settings-logo"
+                hint="Opcional. Se muestra en la portada, el catálogo y el footer."
                 className="md:col-span-2"
               >
-                <Input
-                  id="settings-logo-url"
-                  name="logoUrl"
-                  type="url"
-                  defaultValue={tenant.logoUrl ?? ''}
-                  placeholder="https://..."
+                <ImageUploader
+                  id="settings-logo"
+                  value={logoUrl}
+                  onChange={setLogoUrl}
+                  folder="branding"
+                  disabled={updateTenant.isPending}
+                  aspect="square"
+                  fit="contain"
                 />
               </FormField>
               <FormField
@@ -374,10 +379,10 @@ function TenantSettingsContent({
               <div className="flex size-14 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
                 {showLogo ? (
                   <img
-                    src={tenant.logoUrl ?? ''}
+                    src={resolveAssetUrl(logoUrl)}
                     alt={`Logo de ${tenant.name}`}
                     className="size-full object-contain p-1"
-                    onError={() => setFailedLogoUrl(tenant.logoUrl ?? '')}
+                    onError={() => setFailedLogoUrl(logoUrl ?? '')}
                   />
                 ) : (
                   <span

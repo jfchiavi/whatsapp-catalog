@@ -6,20 +6,7 @@ import {
   timezoneSchema,
 } from './country.schema';
 import { normalizedDomainSchema } from './domain.schema';
-
-const imageUrlSchema = z
-  .string()
-  .trim()
-  .max(2048)
-  .refine((value) => {
-    if (!value) return true;
-    try {
-      return ['http:', 'https:'].includes(new URL(value).protocol);
-    } catch {
-      return false;
-    }
-  }, 'Image URL must use HTTP or HTTPS')
-  .transform((value) => value || null);
+import { imageUrlSchema } from './image-url.schema';
 
 const tenantIndustrySchema = z.enum([
   'construction',
@@ -159,7 +146,7 @@ export const updateTenantConfigSchema = z.object({
   currencyCode: currencyCodeSchema.nullable().optional(),
   locale: localeSchema.nullable().optional(),
   timezone: timezoneSchema.nullable().optional(),
-  logoUrl: z.string().url().nullable().optional(),
+  logoUrl: imageUrlSchema.nullable().optional(),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   description: z.string().nullable().optional(),
   whatsappNumber: z.string().nullable().optional(),

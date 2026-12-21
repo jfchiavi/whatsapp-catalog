@@ -5,6 +5,7 @@ import type { Product } from '@/types/product';
 import { useCartStore } from '@/store/cart.store';
 import { useMoney } from '@/hooks/useMoney';
 import { getStorefrontPaths } from '@/utils/storefrontPaths';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 interface TenantProductCardProps {
   product: Product;
@@ -104,14 +105,14 @@ export const TenantProductCard = ({
         {primaryImage ? (
           <>
             <img
-              src={primaryImage}
+              src={resolveAssetUrl(primaryImage)}
               alt={product.name}
               className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
               loading="lazy"
             />
             {secondaryImage && (
               <img
-                src={secondaryImage}
+                src={resolveAssetUrl(secondaryImage)}
                 alt=""
                 className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
                 loading="lazy"

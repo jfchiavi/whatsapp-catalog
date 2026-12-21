@@ -2,6 +2,7 @@ import { ImageOff, Minus, Plus, Trash2 } from "lucide-react";
 import { useCartStore } from "../../store/cart.store";
 import { useMoney } from "@/hooks/useMoney";
 import type { CartItem as CartItemType } from "../../store/cart.store";
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 interface Props {
   item: CartItemType;
@@ -17,7 +18,7 @@ export const CartItem = ({ item }: Props) => {
       <div className="size-18 shrink-0 overflow-hidden rounded-xl bg-tenant-surface">
         {item.productImageUrl ? (
           <img
-            src={item.productImageUrl}
+            src={resolveAssetUrl(item.productImageUrl)}
             alt=""
             className="h-full w-full object-cover"
             loading="lazy"

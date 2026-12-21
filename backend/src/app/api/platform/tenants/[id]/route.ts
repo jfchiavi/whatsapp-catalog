@@ -12,6 +12,7 @@ import {
   timezoneSchema,
 } from '@/validators/country.schema';
 import { normalizedDomainSchema } from '@/validators/domain.schema';
+import { imageUrlSchema } from '@/validators/image-url.schema';
 
 const updateTenantSchema = z.object({
   name: z.string().min(2).optional(),
@@ -21,7 +22,7 @@ const updateTenantSchema = z.object({
   locale: localeSchema.nullable().optional(),
   timezone: timezoneSchema.nullable().optional(),
   domain: normalizedDomainSchema.optional(),
-  logoUrl: z.string().url().optional(),
+  logoUrl: imageUrlSchema.nullable().optional(),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   description: z.string().optional(),
   whatsappNumber: z.string().optional(),

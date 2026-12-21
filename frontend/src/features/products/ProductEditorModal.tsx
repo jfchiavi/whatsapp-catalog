@@ -17,6 +17,7 @@ import { Alert } from '@/components/dashboard/ui/Alert';
 import { FormField, Input } from '@/components/dashboard/ui/Field';
 import { useToast } from '@/components/dashboard/ui/toast-context';
 import { AttributesEditor } from './components/AttributesEditor';
+import { ImageUploader } from '@/components/dashboard/ui/ImageUploader';
 import { readArcaVatRate, withArcaVatRate } from '@/utils/taxMetadata';
 import { describeOperationError } from '@/utils/operationErrors';
 import type { Product, Variant } from '@/types/product';
@@ -30,6 +31,7 @@ type VariantMode = { mode: 'new' } | { mode: 'edit'; variantId: string } | null;
 
 interface VariantFormState {
   sku: string;
+  imageUrl: string | null;
   price: string;
   cost: string;
   codigoProductoSin: string;
@@ -39,6 +41,7 @@ interface VariantFormState {
 
 const EMPTY_VARIANT_FORM: VariantFormState = {
   sku: '',
+  imageUrl: null,
   price: '',
   cost: '',
   codigoProductoSin: '',
@@ -57,7 +60,7 @@ export function ProductEditorModal({ product, onClose }: ProductEditorModalProps
   const deleteVariant = useDeleteVariant();
 
   const [name, setName] = useState(product?.name ?? '');
-  const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? '');
+  const [imageUrl, setImageUrl] = useState<string | null>(product?.imageUrl ?? null);
   const [batch, setBatch] = useState(product?.batch ?? '');
   const [expirationDate, setExpirationDate] = useState(
     product?.expirationDate ? product.expirationDate.slice(0, 10) : ''
@@ -95,7 +98,7 @@ export function ProductEditorModal({ product, onClose }: ProductEditorModalProps
     setProductError(null);
     const payload = {
       name: name.trim(),
-      imageUrl: imageUrl.trim() || undefined,
+      imageUrl: imageUrl?.trim() || null,
       batch: batch.trim() || undefined,
       expirationDate: expirationDate || undefined,
       active,
@@ -133,6 +136,7 @@ export function ProductEditorModal({ product, onClose }: ProductEditorModalProps
     setVariantMode({ mode: 'edit', variantId: variant.id });
     setVariantForm({
       sku: variant.sku,
+      imageUrl: variant.imageUrl ?? null,
       price: String(variant.price),
       cost: String(variant.cost),
       codigoProductoSin: variant.codigoProductoSin ?? '',
@@ -154,6 +158,7 @@ export function ProductEditorModal({ product, onClose }: ProductEditorModalProps
 
     const payload = {
       sku: variantForm.sku.trim(),
+      imageUrl: variantForm.imageUrl?.trim() || null,
       price: parsedPrice,
       cost: parsedCost,
       codigoProductoSin: variantForm.codigoProductoSin.trim() || null,
@@ -257,14 +262,18 @@ export function ProductEditorModal({ product, onClose }: ProductEditorModalProps
                 />
               </FormField>
 
-              <FormField label="URL de imagen" htmlFor="product-editor-image" hint="Opcional">
-                <Input
+              <FormField
+                label="Imagen del producto"
+                htmlFor="product-editor-image"
+                hint="Opcional. Se usa como imagen principal en el catálogo."
+              >
+                <ImageUploader
                   id="product-editor-image"
-                  type="url"
-                  placeholder="https://..."
                   value={imageUrl}
-                  onChange={(event) => setImageUrl(event.target.value)}
+                  onChange={setImageUrl}
+                  folder="products"
                   disabled={isSavingProduct}
+                  aspect="video"
                 />
               </FormField>
 
@@ -432,6 +441,23 @@ export function ProductEditorModal({ product, onClose }: ProductEditorModalProps
                           })
                         }
                         disabled={isSavingVariant}
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Imagen de la variante"
+                      htmlFor="variant-editor-image"
+                      hint="Opcional. Si está vacía se usa la imagen del producto."
+                    >
+                      <ImageUploader
+                        id="variant-editor-image"
+                        value={variantForm.imageUrl}
+                        onChange={(value) =>
+                          setVariantForm((current) => ({ ...current, imageUrl: value }))
+                        }
+                        folder="products"
+                        disabled={isSavingVariant}
+                        aspect="square"
                       />
                     </FormField>
 

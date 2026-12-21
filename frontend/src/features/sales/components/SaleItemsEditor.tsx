@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/dashboard/ui/Skeleton';
 import type { SaleDraftItem } from '@/types/orders';
 import type { StockByBranch } from '@/types/stock';
 import { isSaleDraftValid, saleDraftTotal } from '../saleDraft';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 interface SaleItemsEditorProps {
   branchId: string;
@@ -250,7 +251,7 @@ export function SaleItemsEditor({
               >
                 {stock.variant.product.imageUrl ? (
                   <img
-                    src={stock.variant.product.imageUrl}
+                    src={resolveAssetUrl(stock.variant.product.imageUrl)}
                     alt=""
                     className="size-10 shrink-0 rounded-md object-cover"
                   />

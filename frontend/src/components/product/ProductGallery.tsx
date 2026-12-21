@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Package } from "lucide-react";
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 export const ProductGallery = ({ images }: { images: string[] }) => {
   const [selected, setSelected] = useState<string | null>(images[0] ?? null);
@@ -18,7 +19,7 @@ export const ProductGallery = ({ images }: { images: string[] }) => {
     <div className="space-y-3">
       <div className="overflow-hidden rounded-2xl border border-black/8 bg-tenant-surface">
         <img
-          src={active}
+          src={resolveAssetUrl(active)}
           alt=""
           className="h-80 w-full object-cover transition-transform duration-300 hover:scale-105"
         />
@@ -39,7 +40,7 @@ export const ProductGallery = ({ images }: { images: string[] }) => {
                   : "border-transparent hover:border-black/20"
               }`}
             >
-              <img src={image} alt="" className="h-full w-full object-cover" />
+              <img src={resolveAssetUrl(image)} alt="" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>

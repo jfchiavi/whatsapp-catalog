@@ -54,7 +54,7 @@ export const createTenant = async (data: {
   currencyCode?: string;
   locale?: string;
   timezone?: string;
-  logoUrl?: string;
+  logoUrl?: string | null;
   primaryColor?: string;
   description?: string;
   whatsappNumber?: string;
@@ -105,7 +105,7 @@ export const createTenantWithAdmin = async (data: {
   currencyCode?: string;
   locale?: string;
   timezone?: string;
-  logoUrl?: string;
+  logoUrl?: string | null;
   primaryColor?: string;
   description?: string;
   whatsappNumber?: string;
@@ -192,7 +192,7 @@ export const updateTenant = async (
     locale?: string | null;
     timezone?: string | null;
     domain?: string | null;
-    logoUrl?: string;
+    logoUrl?: string | null;
     primaryColor?: string;
     description?: string;
     whatsappNumber?: string;

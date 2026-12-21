@@ -30,6 +30,7 @@ export const getVariantById = async (id: string, tenantId: string) => {
 export const createVariant = async (data: {
   productId: string;
   sku: string;
+  imageUrl?: string | null;
   price: number;
   cost: number;
   codigoProductoSin?: string | null;
@@ -57,6 +58,7 @@ export const createVariant = async (data: {
     data: {
       productId: data.productId,
       sku: data.sku,
+      imageUrl: data.imageUrl ?? null,
       price: data.price,
       cost: data.cost,
       codigoProductoSin: data.codigoProductoSin ?? null,
@@ -72,6 +74,7 @@ export const updateVariant = async (
   tenantId: string,
   data: Partial<{
     sku: string;
+    imageUrl: string | null;
     price: number;
     cost: number;
     codigoProductoSin: string | null;
@@ -101,6 +104,7 @@ export const updateVariant = async (
     where: { id },
     data: {
       sku: data.sku,
+      imageUrl: data.imageUrl,
       price: data.price,
       cost: data.cost,
       codigoProductoSin: data.codigoProductoSin,

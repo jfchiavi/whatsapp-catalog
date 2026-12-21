@@ -3,6 +3,7 @@ import { useTenants, useDeleteTenant } from '../../hooks/useTenants';
 import { CreateTenantModal } from './CreateTenantModal';
 import { Pencil, Trash2, Plus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 export default function TenantsPage() {
   const { data: tenants, isLoading } = useTenants();
@@ -47,7 +48,7 @@ export default function TenantsPage() {
                 <td className="p-2">
                   <div className="flex items-center gap-2">
                     {tenant.logoUrl && (
-                      <img src={tenant.logoUrl} className="w-8 h-8 rounded" />
+                      <img src={resolveAssetUrl(tenant.logoUrl)} className="w-8 h-8 rounded" />
                     )}
                     <div>
                       <p className="font-medium">{tenant.name}</p>

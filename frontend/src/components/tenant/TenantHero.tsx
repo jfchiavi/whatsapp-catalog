@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { TenantHomeContent } from '@/types/storefront';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 export type TenantHeroSlide = Extract<TenantHomeContent['sections'][number], { type: 'hero' }>;
 
@@ -46,7 +47,7 @@ export function TenantHero({ slides, tenantName, catalogPath, onCatalogClick }: 
         >
           {currentSlide.imageUrl ? (
             <motion.img
-              src={currentSlide.imageUrl}
+              src={resolveAssetUrl(currentSlide.imageUrl)}
               alt=""
               className="h-full w-full object-cover"
               initial={reduceMotion ? false : { scale: 1.035 }}

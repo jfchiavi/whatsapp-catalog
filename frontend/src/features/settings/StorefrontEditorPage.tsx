@@ -16,6 +16,7 @@ import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 import { Badge } from '@/components/dashboard/ui/Badge';
 import { useToast } from '@/components/dashboard/ui/toast-context';
 import { describeOperationError } from '@/utils/operationErrors';
+import { ImageUploader } from '@/components/dashboard/ui/ImageUploader';
 import type {
   TenantHomeContent,
   TenantHomeSection,
@@ -223,8 +224,16 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
                 {'title' in section && <Field label="Título" value={section.title} onChange={(value) => updateSection(section.id, (current) => ({ ...current, title: value } as TenantHomeSection))} />}
                 {section.type === 'hero' && <>
                   <Field label="Texto" value={section.description} multiline onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, description: value } : current)} />
-                  <Field label="URL de imagen" value={section.imageUrl ?? ''} onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, imageUrl: value || null } : current)} />
                   <Field label="Texto CTA" value={section.ctaLabel} onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, ctaLabel: value } : current)} />
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <p className="text-xs font-medium text-gray-700">Imagen de portada</p>
+                    <ImageUploader
+                      value={section.imageUrl}
+                      onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, imageUrl: value } : current)}
+                      folder="sections"
+                      aspect="video"
+                    />
+                  </div>
                 </>}
                 {section.type === 'categories' && (
                   <div className="sm:col-span-2 space-y-3">
@@ -268,10 +277,18 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
                 </div>}
                 {section.type === 'promotion' && <>
                   <Field label="Descripción" value={section.description} multiline onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, description: value } : current)} />
-                  <Field label="URL de imagen" value={section.imageUrl ?? ''} onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, imageUrl: value || null } : current)} />
                   <Field label="Texto CTA" value={section.ctaLabel} onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, ctaLabel: value } : current)} />
                   <DateField label="Desde" value={section.startsAt} onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, startsAt: value } : current)} />
                   <DateField label="Hasta" value={section.endsAt} onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, endsAt: value } : current)} />
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <p className="text-xs font-medium text-gray-700">Imagen de la promoción</p>
+                    <ImageUploader
+                      value={section.imageUrl}
+                      onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, imageUrl: value } : current)}
+                      folder="sections"
+                      aspect="video"
+                    />
+                  </div>
                 </>}
                 {section.type === 'benefits' && <div className="sm:col-span-2 space-y-3">
                   {section.items.map((item, itemIndex) => <div key={itemIndex} className="grid gap-2 sm:grid-cols-2">

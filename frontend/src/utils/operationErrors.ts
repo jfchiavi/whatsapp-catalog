@@ -62,6 +62,14 @@ const MESSAGES: Record<string, string> = {
   SAME_BRANCH: 'La sucursal de origen y destino deben ser distintas.',
   QUANTITY_EXCEEDED: 'La cantidad recibida supera la cantidad transferida.',
   INVALID_QUANTITY: 'La cantidad recibida no puede ser negativa.',
+  UPLOAD_FILE_REQUIRED: 'Seleccioná una imagen para subir.',
+  UPLOAD_UNSUPPORTED_TYPE: 'Formato no permitido. Usá JPG, PNG, WebP o SVG.',
+  UPLOAD_TOO_LARGE: 'La imagen no puede superar los 5 MB.',
+  UPLOAD_INVALID_IMAGE: 'El archivo no es una imagen válida.',
+  UPLOAD_INVALID_FOLDER: 'El destino de la imagen no es válido.',
+  STORAGE_NOT_CONFIGURED: 'El almacenamiento de imágenes no está configurado.',
+  STORAGE_UPLOAD_FAILED: 'No se pudo guardar la imagen. Intentá nuevamente.',
+  INVALID_URL: 'La URL de imagen no es válida.',
 };
 
 export function describeOperationError(error: unknown, fallback: string): string {

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Clock3, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import type { TenantHomeContent } from '@/types/storefront';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 type ContactSection = Extract<TenantHomeContent['sections'][number], { type: 'contact' }>;
 
@@ -39,7 +40,7 @@ export function TenantFooter({
             >
               {logoUrl ? (
                 <span className="flex size-11 items-center justify-center rounded-full bg-white p-1.5">
-                  <img src={logoUrl} alt="" className="h-full w-full rounded-full object-contain" />
+                  <img src={resolveAssetUrl(logoUrl)} alt="" className="h-full w-full rounded-full object-contain" />
                 </span>
               ) : (
                 <span className="flex size-11 items-center justify-center rounded-full bg-tenant-primary text-base font-bold text-white">

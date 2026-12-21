@@ -32,6 +32,7 @@ import { ActionMenu, type ActionMenuItem } from '@/components/dashboard/ui/Actio
 import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
 import { useToast } from '@/components/dashboard/ui/toast-context';
 import { ProductEditorModal } from './ProductEditorModal';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 import { describeOperationError } from '@/utils/operationErrors';
 import type { Product, Variant } from '@/types/product';
 
@@ -162,7 +163,7 @@ export default function ProductsPage() {
 
             {product.imageUrl ? (
               <img
-                src={product.imageUrl}
+                src={resolveAssetUrl(product.imageUrl)}
                 alt=""
                 className="size-10 shrink-0 rounded-md object-cover"
               />

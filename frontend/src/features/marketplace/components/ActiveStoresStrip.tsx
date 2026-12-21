@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Check, Store } from 'lucide-react';
 import { HorizontalCarousel } from '@/components/tenant/HorizontalCarousel';
 import type { MarketplaceTenant } from '@/types/marketplace';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 interface ActiveStoresStripProps {
   tenants?: MarketplaceTenant[];
@@ -76,7 +77,7 @@ export function ActiveStoresStrip({
             >
               {tenant.logoUrl ? (
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-tenant-surface p-1.5">
-                  <img src={tenant.logoUrl} alt="" className="h-full w-full rounded-full object-contain" />
+                  <img src={resolveAssetUrl(tenant.logoUrl)} alt="" className="h-full w-full rounded-full object-contain" />
                 </span>
               ) : (
                 <span

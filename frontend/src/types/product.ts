@@ -3,6 +3,7 @@ export interface Variant {
   tenantId: string;
   productId: string;
   sku: string;
+  imageUrl: string | null;
   price: number;
   cost: number;
   codigoProductoSin: string | null;
@@ -28,7 +29,7 @@ export interface Product {
 
 export type CreateProductInput = {
   name: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   batch?: string;
   expirationDate?: string;
   baseAttributes?: Record<string, unknown>;
@@ -39,6 +40,7 @@ export type UpdateProductInput = Partial<CreateProductInput>;
 
 export type CreateVariantInput = {
   sku: string;
+  imageUrl?: string | null;
   price: number;
   cost: number;
   codigoProductoSin?: string | null;

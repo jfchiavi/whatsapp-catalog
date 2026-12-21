@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Package } from 'lucide-react';
 import type { MarketplaceProduct } from '@/types/marketplace';
 import { formatMoney } from '@/utils/money';
+import { resolveAssetUrl } from '@/utils/assetUrl';
 
 interface MarketplaceProductCardProps {
   product: MarketplaceProduct;
@@ -42,7 +43,7 @@ export function MarketplaceProductCard({ product }: MarketplaceProductCardProps)
       >
         {product.imageUrl ? (
           <img
-            src={product.imageUrl}
+            src={resolveAssetUrl(product.imageUrl)}
             alt={product.name}
             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.035]"
             loading="lazy"
@@ -79,7 +80,7 @@ export function MarketplaceProductCard({ product }: MarketplaceProductCardProps)
             className="inline-flex min-w-0 items-center gap-2 text-xs font-medium text-tenant-ink/55 transition hover:text-tenant-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
             {tenant.logoUrl ? (
-              <img src={tenant.logoUrl} alt="" className="size-5 rounded-full object-contain" />
+              <img src={resolveAssetUrl(tenant.logoUrl)} alt="" className="size-5 rounded-full object-contain" />
             ) : (
               <span
                 className="size-2.5 shrink-0 rounded-full"

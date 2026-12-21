@@ -25,7 +25,7 @@ export const getProductById = async (id: string, tenantId: string) => {
 
 export const createProduct = async (data: {
   name: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   batch?: string;
   expirationDate?: Date;
   baseAttributes?: Prisma.InputJsonValue;
@@ -50,7 +50,7 @@ export const updateProduct = async (
   tenantId: string,
   data: Partial<{
     name: string;
-    imageUrl?: string;
+    imageUrl?: string | null;
     batch?: string;
     expirationDate?: Date;
     baseAttributes?: Prisma.InputJsonValue;
