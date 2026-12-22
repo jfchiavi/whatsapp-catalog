@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Eye, Globe, Plus, Save, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  BarChart3,
+  Eye,
+  Globe,
+  History,
+  LayoutTemplate,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useProducts } from '@/hooks/useProducts';
 import { useStorefrontMetrics } from '@/hooks/useStorefront';
@@ -13,16 +24,30 @@ import {
 } from '@/hooks/useStorefront';
 import { TenantHomeSections } from '@/components/tenant/TenantHomeSections';
 import { ConfirmDialog } from '@/components/dashboard/ui/Dialog';
+import { Alert } from '@/components/dashboard/ui/Alert';
 import { Badge } from '@/components/dashboard/ui/Badge';
+import { Button } from '@/components/dashboard/ui/Button';
+import { Card } from '@/components/dashboard/ui/Card';
+import { EmptyState } from '@/components/dashboard/ui/EmptyState';
+import { FormField, Input, Select, Textarea } from '@/components/dashboard/ui/Field';
+import { PageHeader } from '@/components/dashboard/ui/PageHeader';
+import { Skeleton } from '@/components/dashboard/ui/Skeleton';
 import { useToast } from '@/components/dashboard/ui/toast-context';
 import { describeOperationError } from '@/utils/operationErrors';
 import { ImageUploader } from '@/components/dashboard/ui/ImageUploader';
+import {
+  BENEFIT_ICON_OPTIONS,
+  getBenefitIconLabel,
+  resolveBenefitIconId,
+} from '@/utils/benefitIcons';
+import { cn } from '@/utils/cn';
 import type {
   TenantHomeContent,
   TenantHomeSection,
   TenantIndustry,
   TenantHomeSectionType,
 } from '@/types/storefront';
+import { SettingsSectionHeader } from './SettingsSectionHeader';
 
 const INDUSTRIES: { value: TenantIndustry; label: string }[] = [
   { value: 'construction', label: 'Construcción y hogar' },
@@ -45,6 +70,9 @@ const SECTION_LABELS: Record<TenantHomeSectionType, string> = {
   contact: 'Contacto',
 };
 
+const SECTION_ICON_BUTTON_CLASS =
+  'inline-flex size-8 items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-30';
+
 const createSection = (type: TenantHomeSectionType): TenantHomeSection => {
   const id = `${type}-${crypto.randomUUID()}`;
   switch (type) {
@@ -57,13 +85,78 @@ const createSection = (type: TenantHomeSectionType): TenantHomeSection => {
   }
 };
 
+function EditorSkeleton() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Portada de la tienda"
+        description="Cargando la configuración de la portada..."
+      />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+        <div className="space-y-4">
+          <Card className="space-y-4 p-5">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-10 w-full max-w-sm rounded-lg" />
+          </Card>
+          {Array.from({ length: 2 }).map((_, index) => (
+            <Card key={index} className="space-y-4 p-5">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-8 w-32 rounded-lg" />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Skeleton className="h-10 w-full rounded-lg" />
+                <Skeleton className="h-10 w-full rounded-lg" />
+                <Skeleton className="h-24 w-full rounded-lg sm:col-span-2" />
+              </div>
+            </Card>
+          ))}
+        </div>
+        <div className="space-y-4">
+          <Card className="p-4">
+            <Skeleton className="h-4 w-32" />
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} className="h-16 rounded-lg" />
+              ))}
+            </div>
+          </Card>
+          <Card className="p-4">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-3 h-3 w-full" />
+            <Skeleton className="mt-2 h-3 w-2/3" />
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function StorefrontEditorPage() {
   const { role } = useAuth();
   const { data, isLoading, error } = useTenantHomeDraft();
 
-  if (role !== 'ADMIN') return <p className="p-6 text-sm text-red-700">No tenés permiso para administrar esta portada.</p>;
-  if (isLoading) return <p className="p-6 text-sm text-gray-500">Cargando configuración de portada...</p>;
-  if (error || !data) return <p className="p-6 text-sm text-red-700">No se pudo cargar la configuración de la portada.</p>;
+  if (role !== 'ADMIN') {
+    return (
+      <div className="space-y-5">
+        <PageHeader title="Portada de la tienda" />
+        <Alert variant="error" title="No tenés permiso para administrar esta portada">
+          Solo un administrador de la tienda puede editar y publicar la portada.
+        </Alert>
+      </div>
+    );
+  }
+  if (isLoading) return <EditorSkeleton />;
+  if (error || !data) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title="Portada de la tienda" />
+        <Alert variant="error" title="No se pudo cargar la configuración de la portada">
+          Revisá la conexión e intentá nuevamente.
+        </Alert>
+      </div>
+    );
+  }
 
   return <StorefrontEditorForm key={data.tenant.id} data={data} />;
 }
@@ -96,6 +189,7 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
+
   const activeProducts = products.filter((product) => product.active);
   const attributeFacets = new Map<string, Set<string>>();
   activeProducts.forEach((product) => {
@@ -175,177 +269,487 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
     });
   };
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
-          <p className="text-xs font-semibold uppercase text-gray-500">{data.tenant.name}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-gray-950">Portada de la tienda</h1>
-            {isDirty && <Badge variant="warning">Cambios sin guardar</Badge>}
-          </div>
-          <p className="mt-2 text-sm text-gray-600">Ordená las secciones. Los visitantes solo ven la última publicación.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setPreviewVisible((visible) => !visible)} className="inline-flex min-h-10 items-center gap-2 border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800">
-            <Eye size={16} aria-hidden="true" />{previewVisible ? 'Ocultar vista previa' : 'Vista previa'}
-          </button>
-          <button type="button" onClick={handleSaveDraft} disabled={!isDirty || saveDraft.isPending || publishDraft.isPending} className="inline-flex min-h-10 items-center gap-2 border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800 disabled:opacity-50">
-            <Save size={16} aria-hidden="true" />{saveDraft.isPending ? 'Guardando...' : 'Guardar borrador'}
-          </button>
-          <button type="button" onClick={() => void handlePublish()} disabled={saveDraft.isPending || publishDraft.isPending} className="inline-flex min-h-10 items-center gap-2 bg-gray-950 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            <Globe size={16} aria-hidden="true" />{publishDraft.isPending ? 'Publicando...' : 'Publicar'}
-          </button>
-        </div>
-      </header>
+  const metricItems = metrics
+    ? [
+        { label: 'Vistas de portada', value: metrics.totals.HOME_VIEW },
+        { label: 'Clics a catálogo', value: metrics.totals.CATALOG_CLICK },
+        { label: 'Categorías', value: metrics.totals.CATEGORY_CLICK },
+        { label: 'Destacados', value: metrics.totals.FEATURED_PRODUCT_CLICK },
+        { label: 'WhatsApp', value: metrics.totals.WHATSAPP_CLICK },
+      ]
+    : [];
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Portada de la tienda"
+        description={`Ordená las secciones de ${data.tenant.name}. Los visitantes solo ven la última versión publicada.`}
+        actions={
+          <>
+            {isDirty && <Badge variant="warning">Cambios sin guardar</Badge>}
+            <Button variant="outline" onClick={() => setPreviewVisible((visible) => !visible)}>
+              <Eye size={15} strokeWidth={1.75} aria-hidden="true" />
+              {previewVisible ? 'Ocultar vista previa' : 'Vista previa'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleSaveDraft}
+              disabled={!isDirty || saveDraft.isPending || publishDraft.isPending}
+              loading={saveDraft.isPending}
+            >
+              <Save size={15} strokeWidth={1.75} aria-hidden="true" />
+              Guardar borrador
+            </Button>
+            <Button
+              onClick={() => void handlePublish()}
+              disabled={saveDraft.isPending || publishDraft.isPending}
+              loading={publishDraft.isPending}
+            >
+              <Globe size={15} strokeWidth={1.75} aria-hidden="true" />
+              Publicar
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
         <div className="space-y-5">
-          <div className="max-w-sm">
-            <label htmlFor="industry" className="mb-1.5 block text-sm font-medium text-gray-800">Rubro</label>
-            <select id="industry" value={content.industry} onChange={(event) => setContent({ ...content, industry: event.target.value as TenantIndustry })} className="w-full border border-gray-300 bg-white px-3 py-2.5 text-sm">
-              {INDUSTRIES.map((industry) => <option key={industry.value} value={industry.value}>{industry.label}</option>)}
-            </select>
-          </div>
+          <Card className="p-4 sm:p-5">
+            <SettingsSectionHeader
+              icon={LayoutTemplate}
+              title="Rubro de la tienda"
+              description="Define las sugerencias de contenido y la estética inicial de la portada."
+            />
+            <div className="mt-4 max-w-sm">
+              <FormField label="Rubro" htmlFor="industry">
+                <Select
+                  id="industry"
+                  value={content.industry}
+                  onChange={(event) => setContent({ ...content, industry: event.target.value as TenantIndustry })}
+                >
+                  {INDUSTRIES.map((industry) => (
+                    <option key={industry.value} value={industry.value}>{industry.label}</option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+          </Card>
 
           {content.sections.map((section, index) => (
-            <section key={section.id} className="border border-gray-200 bg-white">
-              <header className="flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-3">
-                <h2 className="mr-auto text-sm font-semibold text-gray-900">{SECTION_LABELS[section.type]}</h2>
-                <button type="button" aria-label="Mover sección arriba" title="Mover arriba" disabled={index === 0} onClick={() => moveSection(index, -1)} className="p-1.5 text-gray-600 disabled:opacity-30"><ArrowUp size={16} /></button>
-                <button type="button" aria-label="Mover sección abajo" title="Mover abajo" disabled={index === content.sections.length - 1} onClick={() => moveSection(index, 1)} className="p-1.5 text-gray-600 disabled:opacity-30"><ArrowDown size={16} /></button>
-                <label className="flex items-center gap-2 text-xs text-gray-700">
-                  <input type="checkbox" checked={section.enabled} onChange={(event) => updateSection(section.id, (current) => ({ ...current, enabled: event.target.checked }))} />
+            <Card key={section.id} className="overflow-hidden">
+              <header className="flex flex-wrap items-center gap-2 border-b border-zinc-100 bg-zinc-50/60 px-4 py-3">
+                <h2 className="mr-auto text-sm font-semibold text-zinc-950">
+                  {SECTION_LABELS[section.type]}
+                </h2>
+                <label className="mr-1 flex cursor-pointer select-none items-center gap-1.5 text-xs font-medium text-zinc-600">
+                  <input
+                    type="checkbox"
+                    checked={section.enabled}
+                    onChange={(event) => updateSection(section.id, (current) => ({ ...current, enabled: event.target.checked }))}
+                    className="size-3.5 rounded border-zinc-300 accent-zinc-900"
+                  />
                   Visible
                 </label>
-                <button type="button" aria-label="Eliminar sección" title="Eliminar sección" onClick={() => setContent({ ...content, sections: content.sections.filter((item) => item.id !== section.id) })} className="p-1.5 text-gray-500 hover:text-red-700"><Trash2 size={16} /></button>
+                <button
+                  type="button"
+                  aria-label="Mover sección arriba"
+                  title="Mover arriba"
+                  disabled={index === 0}
+                  onClick={() => moveSection(index, -1)}
+                  className={SECTION_ICON_BUTTON_CLASS}
+                >
+                  <ArrowUp size={15} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Mover sección abajo"
+                  title="Mover abajo"
+                  disabled={index === content.sections.length - 1}
+                  onClick={() => moveSection(index, 1)}
+                  className={SECTION_ICON_BUTTON_CLASS}
+                >
+                  <ArrowDown size={15} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Eliminar sección"
+                  title="Eliminar sección"
+                  onClick={() => setContent({ ...content, sections: content.sections.filter((item) => item.id !== section.id) })}
+                  className={cn(SECTION_ICON_BUTTON_CLASS, 'hover:bg-red-50 hover:text-red-600 focus-visible:outline-red-600')}
+                >
+                  <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                </button>
               </header>
-              <div className="grid gap-4 p-4 sm:grid-cols-2">
-                {'title' in section && <Field label="Título" value={section.title} onChange={(value) => updateSection(section.id, (current) => ({ ...current, title: value } as TenantHomeSection))} />}
-                {section.type === 'hero' && <>
-                  <Field label="Texto" value={section.description} multiline onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, description: value } : current)} />
-                  <Field label="Texto CTA" value={section.ctaLabel} onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, ctaLabel: value } : current)} />
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <p className="text-xs font-medium text-gray-700">Imagen de portada</p>
-                    <ImageUploader
-                      value={section.imageUrl}
-                      onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, imageUrl: value } : current)}
-                      folder="sections"
-                      aspect="video"
+              <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+                {'title' in section && (
+                  <Field
+                    label="Título"
+                    value={section.title}
+                    onChange={(value) => updateSection(section.id, (current) => ({ ...current, title: value } as TenantHomeSection))}
+                  />
+                )}
+                {section.type === 'hero' && (
+                  <>
+                    <Field
+                      label="Texto"
+                      value={section.description}
+                      multiline
+                      onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, description: value } : current)}
                     />
-                  </div>
-                </>}
+                    <Field
+                      label="Texto CTA"
+                      value={section.ctaLabel}
+                      onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, ctaLabel: value } : current)}
+                    />
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <p className="text-sm font-medium text-zinc-700">Imagen de portada</p>
+                      <ImageUploader
+                        value={section.imageUrl}
+                        onChange={(value) => updateSection(section.id, (current) => current.type === 'hero' ? { ...current, imageUrl: value } : current)}
+                        folder="sections"
+                        aspect="video"
+                        label="Imagen de portada"
+                      />
+                    </div>
+                  </>
+                )}
                 {section.type === 'categories' && (
-                  <div className="sm:col-span-2 space-y-3">
-                    <p className="text-xs text-gray-500">Los enlaces usan valores disponibles en atributos de productos activos.</p>
+                  <div className="space-y-3 sm:col-span-2">
+                    <p className="text-xs leading-5 text-zinc-500">
+                      Los enlaces usan valores disponibles en atributos de productos activos.
+                    </p>
                     {section.items.map((item, itemIndex) => (
-                      <div key={`${item.attributeKey}-${itemIndex}`} className="space-y-2 rounded-xl border border-gray-200 p-3">
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <Field label="Etiqueta" value={item.label} onChange={(label) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, label } : value) } : current)} />
-                          <Field label="Texto de apoyo" value={item.description ?? ''} onChange={(description) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, description } : value) } : current)} />
+                      <div key={`${item.attributeKey}-${itemIndex}`} className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50/40 p-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Field
+                            label="Etiqueta"
+                            value={item.label}
+                            onChange={(label) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, label } : value) } : current)}
+                          />
+                          <Field
+                            label="Texto de apoyo"
+                            value={item.description ?? ''}
+                            onChange={(description) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, description } : value) } : current)}
+                          />
                         </div>
-                        <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                          <label className="block text-sm text-gray-700">
-                            <span className="mb-1 block text-xs font-medium">Atributo</span>
-                            <select value={item.attributeKey} onChange={(event) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, attributeKey: event.target.value, attributeValue: '' } : value) } : current)} className="w-full border border-gray-300 bg-white px-3 py-2 text-sm">
-                              <option value="">Elegí atributo</option>
-                              {[...attributeFacets.keys()].sort().map((key) => <option key={key} value={key}>{key}</option>)}
-                            </select>
-                          </label>
-                          <label className="block min-w-0 text-sm text-gray-700">
-                            <span className="mb-1 block text-xs font-medium">Valor</span>
-                            <select value={item.attributeValue} onChange={(event) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, attributeValue: event.target.value } : value) } : current)} className="w-full border border-gray-300 bg-white px-3 py-2 text-sm" disabled={!item.attributeKey}>
-                              <option value="">Elegí valor</option>
-                              {[...(attributeFacets.get(item.attributeKey) ?? [])].sort().map((value) => <option key={value} value={value}>{value}</option>)}
-                            </select>
-                          </label>
-                          <button type="button" aria-label="Eliminar enlace" title="Eliminar enlace" onClick={() => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.filter((_, i) => i !== itemIndex) } : current)} className="mb-1 self-end p-2 text-gray-500 hover:text-red-700"><Trash2 size={15} /></button>
+                        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                          <SelectField
+                            label="Atributo"
+                            value={item.attributeKey}
+                            onChange={(attributeKey) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, attributeKey, attributeValue: '' } : value) } : current)}
+                            placeholder="Elegí atributo"
+                            options={[...attributeFacets.keys()].sort().map((key) => ({ value: key, label: key }))}
+                          />
+                          <SelectField
+                            label="Valor"
+                            value={item.attributeValue}
+                            onChange={(attributeValue) => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, attributeValue } : value) } : current)}
+                            placeholder="Elegí valor"
+                            options={[...(attributeFacets.get(item.attributeKey) ?? [])].sort().map((value) => ({ value, label: value }))}
+                            disabled={!item.attributeKey}
+                          />
+                          <button
+                            type="button"
+                            aria-label="Eliminar enlace"
+                            title="Eliminar enlace"
+                            onClick={() => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: current.items.filter((_, i) => i !== itemIndex) } : current)}
+                            className={cn(SECTION_ICON_BUTTON_CLASS, 'mb-0.5 self-end hover:bg-red-50 hover:text-red-600 focus-visible:outline-red-600')}
+                          >
+                            <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                          </button>
                         </div>
                       </div>
                     ))}
-                    <button type="button" onClick={() => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: [...current.items, { label: '', description: '', attributeKey: '', attributeValue: '' }] } : current)} className="text-sm font-medium text-gray-800 underline">Agregar enlace de categoría</button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => updateSection(section.id, (current) => current.type === 'categories' ? { ...current, items: [...current.items, { label: '', description: '', attributeKey: '', attributeValue: '' }] } : current)}
+                    >
+                      <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+                      Agregar enlace de categoría
+                    </Button>
                   </div>
                 )}
-                {section.type === 'featuredProducts' && <div className="sm:col-span-2">
-                  <p className="mb-2 text-xs text-gray-500">Solo se guardan productos activos de esta tienda.</p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {activeProducts.map((product) => <label key={product.id} className="flex items-start gap-2 border-b border-gray-100 py-2 text-sm text-gray-800">
-                      <input type="checkbox" checked={section.productIds.includes(product.id)} onChange={(event) => updateSection(section.id, (current) => current.type === 'featuredProducts' ? { ...current, productIds: event.target.checked ? [...new Set([...current.productIds, product.id])] : current.productIds.filter((id) => id !== product.id) } : current)} />
-                      <span>{product.name}</span>
-                    </label>)}
+                {section.type === 'featuredProducts' && (
+                  <div className="sm:col-span-2">
+                    <p className="mb-3 text-xs leading-5 text-zinc-500">Solo se guardan productos activos de esta tienda.</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {activeProducts.map((product) => (
+                        <label key={product.id} className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-700 transition hover:border-zinc-300">
+                          <input
+                            type="checkbox"
+                            checked={section.productIds.includes(product.id)}
+                            onChange={(event) => updateSection(section.id, (current) => current.type === 'featuredProducts' ? { ...current, productIds: event.target.checked ? [...new Set([...current.productIds, product.id])] : current.productIds.filter((id) => id !== product.id) } : current)}
+                            className="mt-0.5 size-3.5 rounded border-zinc-300 accent-zinc-900"
+                          />
+                          <span className="min-w-0 truncate">{product.name}</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
-                </div>}
-                {section.type === 'promotion' && <>
-                  <Field label="Descripción" value={section.description} multiline onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, description: value } : current)} />
-                  <Field label="Texto CTA" value={section.ctaLabel} onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, ctaLabel: value } : current)} />
-                  <DateField label="Desde" value={section.startsAt} onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, startsAt: value } : current)} />
-                  <DateField label="Hasta" value={section.endsAt} onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, endsAt: value } : current)} />
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <p className="text-xs font-medium text-gray-700">Imagen de la promoción</p>
-                    <ImageUploader
-                      value={section.imageUrl}
-                      onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, imageUrl: value } : current)}
-                      folder="sections"
-                      aspect="video"
+                )}
+                {section.type === 'promotion' && (
+                  <>
+                    <Field
+                      label="Descripción"
+                      value={section.description}
+                      multiline
+                      onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, description: value } : current)}
                     />
+                    <Field
+                      label="Texto CTA"
+                      value={section.ctaLabel}
+                      onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, ctaLabel: value } : current)}
+                    />
+                    <DateField
+                      label="Desde"
+                      value={section.startsAt}
+                      onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, startsAt: value } : current)}
+                    />
+                    <DateField
+                      label="Hasta"
+                      value={section.endsAt}
+                      onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, endsAt: value } : current)}
+                    />
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <p className="text-sm font-medium text-zinc-700">Imagen de la promoción</p>
+                      <ImageUploader
+                        value={section.imageUrl}
+                        onChange={(value) => updateSection(section.id, (current) => current.type === 'promotion' ? { ...current, imageUrl: value } : current)}
+                        folder="sections"
+                        aspect="video"
+                        label="Imagen de la promoción"
+                      />
+                    </div>
+                  </>
+                )}
+                {section.type === 'benefits' && (
+                  <div className="space-y-3 sm:col-span-2">
+                    <p className="text-xs leading-5 text-zinc-500">
+                      Cada beneficio se muestra con un ícono en la portada. Si no elegís uno, se sugiere según el título.
+                    </p>
+                    {section.items.map((item, itemIndex) => {
+                      const selectedIcon = resolveBenefitIconId(item.icon, item.title, itemIndex);
+                      return (
+                        <div key={itemIndex} className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50/40 p-3">
+                          <div className="flex items-start gap-2">
+                            <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                              <Field
+                                label="Beneficio"
+                                value={item.title}
+                                onChange={(title) => updateSection(section.id, (current) => current.type === 'benefits' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, title } : value) } : current)}
+                              />
+                              <Field
+                                label="Descripción"
+                                value={item.description}
+                                onChange={(description) => updateSection(section.id, (current) => current.type === 'benefits' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, description } : value) } : current)}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              aria-label="Eliminar beneficio"
+                              title="Eliminar beneficio"
+                              onClick={() => updateSection(section.id, (current) => current.type === 'benefits' ? { ...current, items: current.items.filter((_, i) => i !== itemIndex) } : current)}
+                              className={cn(SECTION_ICON_BUTTON_CLASS, 'mt-6 hover:bg-red-50 hover:text-red-600 focus-visible:outline-red-600')}
+                            >
+                              <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-zinc-700">Ícono</p>
+                            <div
+                              role="group"
+                              aria-label={`Ícono del beneficio ${itemIndex + 1}`}
+                              className="mt-2 grid grid-cols-5 gap-1.5 sm:grid-cols-10"
+                            >
+                              {BENEFIT_ICON_OPTIONS.map((option) => {
+                                const Icon = option.icon;
+                                const selected = selectedIcon === option.id;
+                                return (
+                                  <button
+                                    key={option.id}
+                                    type="button"
+                                    aria-label={`Elegir ícono ${option.label}`}
+                                    aria-pressed={selected}
+                                    title={option.label}
+                                    onClick={() => updateSection(section.id, (current) => current.type === 'benefits' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, icon: option.id } : value) } : current)}
+                                    className={cn(
+                                      'flex aspect-square min-h-9 items-center justify-center rounded-lg border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900',
+                                      selected
+                                        ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm'
+                                        : 'border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 hover:text-zinc-900'
+                                    )}
+                                  >
+                                    <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <p className="mt-1.5 text-[11px] text-zinc-500">
+                              Seleccionado: {getBenefitIconLabel(selectedIcon)}
+                              {!item.icon && ' (sugerido)'}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={section.items.length >= 8}
+                        onClick={() => updateSection(section.id, (current) => current.type === 'benefits' ? { ...current, items: [...current.items, { title: '', description: '' }] } : current)}
+                      >
+                        <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+                        Agregar beneficio
+                      </Button>
+                      {section.items.length >= 8 && (
+                        <span className="text-xs text-zinc-500">Máximo 8 beneficios.</span>
+                      )}
+                    </div>
                   </div>
-                </>}
-                {section.type === 'benefits' && <div className="sm:col-span-2 space-y-3">
-                  {section.items.map((item, itemIndex) => <div key={itemIndex} className="grid gap-2 sm:grid-cols-2">
-                    <Field label="Beneficio" value={item.title} onChange={(title) => updateSection(section.id, (current) => current.type === 'benefits' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, title } : value) } : current)} />
-                    <Field label="Descripción" value={item.description} onChange={(description) => updateSection(section.id, (current) => current.type === 'benefits' ? { ...current, items: current.items.map((value, i) => i === itemIndex ? { ...value, description } : value) } : current)} />
-                  </div>)}
-                  <button type="button" onClick={() => updateSection(section.id, (current) => current.type === 'benefits' ? { ...current, items: [...current.items, { title: '', description: '' }] } : current)} className="text-sm font-medium text-gray-800 underline">Agregar beneficio</button>
-                </div>}
-                {section.type === 'contact' && <>
-                  <Field label="Dirección" value={section.address} onChange={(value) => updateSection(section.id, (current) => current.type === 'contact' ? { ...current, address: value } : current)} />
-                  <Field label="Horarios" value={section.hours} onChange={(value) => updateSection(section.id, (current) => current.type === 'contact' ? { ...current, hours: value } : current)} />
-                  <Field label="Teléfono" value={section.phone} onChange={(value) => updateSection(section.id, (current) => current.type === 'contact' ? { ...current, phone: value } : current)} />
-                  <Field label="Email" value={section.email} onChange={(value) => updateSection(section.id, (current) => current.type === 'contact' ? { ...current, email: value } : current)} />
-                </>}
+                )}
+                {section.type === 'contact' && (
+                  <>
+                    <Field label="Dirección" value={section.address} onChange={(value) => updateSection(section.id, (current) => current.type === 'contact' ? { ...current, address: value } : current)} />
+                    <Field label="Horarios" value={section.hours} onChange={(value) => updateSection(section.id, (current) => current.type === 'contact' ? { ...current, hours: value } : current)} />
+                    <Field label="Teléfono" value={section.phone} onChange={(value) => updateSection(section.id, (current) => current.type === 'contact' ? { ...current, phone: value } : current)} />
+                    <Field label="Email" value={section.email} onChange={(value) => updateSection(section.id, (current) => current.type === 'contact' ? { ...current, email: value } : current)} />
+                  </>
+                )}
               </div>
-            </section>
+            </Card>
           ))}
 
           <AddSection onAdd={(type) => setContent({ ...content, sections: [...content.sections, createSection(type)] })} />
         </div>
 
-        <aside className="h-fit space-y-5 border-t border-gray-200 pt-5 lg:sticky lg:top-24 lg:border-t-0 lg:pt-0">
-          <section className="border-b border-gray-200 pb-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-gray-900">Actividad de la tienda</h2>
-              <select aria-label="Período de métricas" value={metricDays} onChange={(event) => setMetricDays(Number(event.target.value))} className="border border-gray-300 bg-white px-2 py-1 text-xs">
-                <option value={7}>7 días</option>
-                <option value={30}>30 días</option>
-                <option value={90}>90 días</option>
-              </select>
+        <aside className="space-y-4 xl:sticky xl:top-6">
+          <Card className="overflow-hidden">
+            <div className="border-b border-zinc-100 px-4 py-4">
+              <SettingsSectionHeader
+                icon={BarChart3}
+                title="Actividad de la tienda"
+                description="Interacción de visitantes con la portada publicada."
+                meta={
+                  <Select
+                    aria-label="Período de métricas"
+                    value={metricDays}
+                    onChange={(event) => setMetricDays(Number(event.target.value))}
+                    className="h-8 w-auto text-xs"
+                  >
+                    <option value={7}>7 días</option>
+                    <option value={30}>30 días</option>
+                    <option value={90}>90 días</option>
+                  </Select>
+                }
+              />
             </div>
-            {metricsLoading ? <p className="mt-3 text-xs text-gray-500">Cargando métricas...</p> : metrics ? <dl className="mt-3 grid grid-cols-2 gap-3">
-              <Metric label="Vistas de portada" value={metrics.totals.HOME_VIEW} />
-              <Metric label="Clics a catálogo" value={metrics.totals.CATALOG_CLICK} />
-              <Metric label="Categorías" value={metrics.totals.CATEGORY_CLICK} />
-              <Metric label="Destacados" value={metrics.totals.FEATURED_PRODUCT_CLICK} />
-              <Metric label="WhatsApp" value={metrics.totals.WHATSAPP_CLICK} />
-            </dl> : <p className="mt-3 text-xs text-gray-500">No hay datos para este período.</p>}
-          </section>
-          <section>
-            <h2 className="text-sm font-semibold text-gray-900">Publicación</h2>
-            <p className="mt-2 text-sm text-gray-600">{data.hasPublishedContent ? `Revisión ${data.revision} · ${data.publishedAt ? new Date(data.publishedAt).toLocaleString('es-AR') : ''}` : 'Todavía no hay una versión publicada.'}</p>
-            {saveDraft.isSuccess && !isDirty && <p className="mt-2 text-sm text-emerald-700">Borrador guardado.</p>}
-            {publishDraft.isSuccess && !isDirty && <p className="mt-2 text-sm text-emerald-700">Portada publicada.</p>}
-            {(saveDraft.error || publishDraft.error || restorePublication.error) && <p className="mt-2 text-sm text-red-700">No se pudo completar la acción. Revisá los datos e intentá nuevamente.</p>}
-          </section>
-          <section className="border-t border-gray-200 pt-4">
-            <h2 className="text-sm font-semibold text-gray-900">Historial de publicaciones</h2>
-            {history.length === 0 ? <p className="mt-2 text-sm text-gray-500">Todavía no hay versiones publicadas.</p> : <ul className="mt-3 space-y-3">{history.map((entry) => <li key={entry.id} className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3">
-              <span className="text-xs text-gray-600">Revisión {entry.revision}<br />{new Date(entry.publishedAt).toLocaleString('es-AR')}</span>
-              <button type="button" onClick={() => handleRestore(entry.revision)} disabled={restorePublication.isPending} className="text-xs font-semibold text-gray-800 underline disabled:opacity-50">Restaurar borrador</button>
-            </li>)}</ul>}
-          </section>
+            <div className="p-4">
+              {metricsLoading ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {Array.from({ length: 4 }).map((_, index) => (
+                    <Skeleton key={index} className="h-16 rounded-lg" />
+                  ))}
+                </div>
+              ) : metrics ? (
+                <dl className="grid grid-cols-2 gap-2">
+                  {metricItems.map((item, index) => (
+                    <Metric
+                      key={item.label}
+                      label={item.label}
+                      value={item.value}
+                      className={index === metricItems.length - 1 ? 'col-span-2' : undefined}
+                    />
+                  ))}
+                </dl>
+              ) : (
+                <p className="text-xs text-zinc-500">No hay datos para este período.</p>
+              )}
+            </div>
+          </Card>
+
+          <Card className="space-y-3 p-4">
+            <SettingsSectionHeader
+              icon={Globe}
+              title="Publicación"
+              description={
+                data.hasPublishedContent
+                  ? `Revisión ${data.revision} · ${data.publishedAt ? new Date(data.publishedAt).toLocaleString('es-AR') : ''}`
+                  : 'Todavía no hay una versión publicada.'
+              }
+              meta={
+                <Badge variant={isDirty ? 'warning' : 'success'}>
+                  {isDirty ? 'Borrador con cambios' : 'Sin cambios'}
+                </Badge>
+              }
+            />
+            {saveDraft.isSuccess && !isDirty && (
+              <Alert variant="success" title="Borrador guardado">
+                Los cambios quedaron guardados en el borrador.
+              </Alert>
+            )}
+            {publishDraft.isSuccess && !isDirty && (
+              <Alert variant="success" title="Portada publicada">
+                La nueva versión ya está visible para los visitantes.
+              </Alert>
+            )}
+            {(saveDraft.error || publishDraft.error || restorePublication.error) && (
+              <Alert variant="error" title="No se pudo completar la acción">
+                Revisá los datos e intentá nuevamente.
+              </Alert>
+            )}
+          </Card>
+
+          <Card className="overflow-hidden">
+            <div className="border-b border-zinc-100 px-4 py-4">
+              <SettingsSectionHeader
+                icon={History}
+                title="Historial de publicaciones"
+                description="Restaurá una versión anterior al borrador actual."
+              />
+            </div>
+            {history.length === 0 ? (
+              <EmptyState
+                icon={<History size={18} strokeWidth={1.75} aria-hidden="true" />}
+                title="Sin publicaciones"
+                description="Cuando publiques la portada, las versiones van a aparecer acá."
+                className="py-8"
+              />
+            ) : (
+              <ul className="divide-y divide-zinc-100">
+                {history.map((entry) => (
+                  <li key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-zinc-900">Revisión {entry.revision}</p>
+                      <p className="mt-0.5 text-xs text-zinc-500">
+                        {new Date(entry.publishedAt).toLocaleString('es-AR')}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleRestore(entry.revision)}
+                      disabled={restorePublication.isPending}
+                    >
+                      Restaurar borrador
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
         </aside>
       </div>
 
-      {previewVisible && <Preview content={content} tenantName={data.tenant.name} slug={data.tenant.slug} products={activeProducts} />}
+      {previewVisible && (
+        <Preview
+          content={content}
+          tenantName={data.tenant.name}
+          slug={data.tenant.slug}
+          products={activeProducts}
+        />
+      )}
 
       <ConfirmDialog
         open={blocker.state === 'blocked'}
@@ -361,45 +765,152 @@ function StorefrontEditorForm({ data }: { data: NonNullable<ReturnType<typeof us
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
-  return <div className="border-l-2 border-gray-300 pl-2">
-    <dt className="text-[11px] leading-4 text-gray-500">{label}</dt>
-    <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-950">{value.toLocaleString('es-AR')}</dd>
-  </div>;
+function Metric({
+  label,
+  value,
+  className,
+}: {
+  label: string;
+  value: number;
+  className?: string;
+}) {
+  return (
+    <div className={cn('rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2.5', className)}>
+      <dt className="text-[11px] font-medium text-zinc-500">{label}</dt>
+      <dd className="mt-0.5 text-lg font-semibold tabular-nums tracking-[-0.02em] text-zinc-950">
+        {value.toLocaleString('es-AR')}
+      </dd>
+    </div>
+  );
 }
 
 function AddSection({ onAdd }: { onAdd: (type: TenantHomeSectionType) => void }) {
   const [type, setType] = useState<TenantHomeSectionType>('categories');
-  return <div className="flex flex-wrap gap-2 border border-dashed border-gray-300 p-4">
-    <select value={type} onChange={(event) => setType(event.target.value as TenantHomeSectionType)} className="min-h-10 border border-gray-300 bg-white px-3 text-sm">
-      {Object.entries(SECTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-    </select>
-    <button type="button" onClick={() => onAdd(type)} className="inline-flex min-h-10 items-center gap-2 bg-gray-950 px-3 text-sm font-semibold text-white"><Plus size={16} />Agregar sección</button>
-  </div>;
+  return (
+    <Card className="border border-dashed border-zinc-300 bg-zinc-50/40 shadow-none">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
+        <div className="w-full sm:max-w-xs">
+          <FormField label="Nueva sección" htmlFor="add-section-type">
+            <Select
+              id="add-section-type"
+              value={type}
+              onChange={(event) => setType(event.target.value as TenantHomeSectionType)}
+            >
+              {Object.entries(SECTION_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
+        <Button onClick={() => onAdd(type)}>
+          <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+          Agregar sección
+        </Button>
+      </div>
+    </Card>
+  );
 }
 
-function Field({ label, value, onChange, multiline = false }: { label: string; value: string; onChange: (value: string) => void; multiline?: boolean }) {
-  return <label className="block text-sm text-gray-700">
-    <span className="mb-1 block text-xs font-medium">{label}</span>
-    {multiline ? <textarea value={value} onChange={(event) => onChange(event.target.value)} rows={3} className="w-full border border-gray-300 px-3 py-2 text-sm" /> : <input value={value} onChange={(event) => onChange(event.target.value)} className="w-full border border-gray-300 px-3 py-2 text-sm" />}
-  </label>;
+function Field({
+  label,
+  value,
+  onChange,
+  multiline = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  multiline?: boolean;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-zinc-700">{label}</span>
+      {multiline ? (
+        <Textarea value={value} onChange={(event) => onChange(event.target.value)} rows={3} />
+      ) : (
+        <Input value={value} onChange={(event) => onChange(event.target.value)} />
+      )}
+    </label>
+  );
 }
 
-function DateField({ label, value, onChange }: { label: string; value: string | null; onChange: (value: string | null) => void }) {
-  return <label className="block text-sm text-gray-700">
-    <span className="mb-1 block text-xs font-medium">{label}</span>
-    <input type="datetime-local" value={value ? value.slice(0, 16) : ''} onChange={(event) => onChange(event.target.value ? new Date(event.target.value).toISOString() : null)} className="w-full border border-gray-300 px-3 py-2 text-sm" />
-  </label>;
+function SelectField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  options,
+  disabled = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  options: { value: string; label: string }[];
+  disabled?: boolean;
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1.5 block text-sm font-medium text-zinc-700">{label}</span>
+      <Select value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}>
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </Select>
+    </label>
+  );
 }
 
-function Preview({ content, tenantName, slug, products }: { content: TenantHomeContent; tenantName: string; slug: string; products: NonNullable<ReturnType<typeof useProducts>['data']> }) {
-  return <section className="border border-gray-300 bg-white" aria-label="Vista previa de portada">
-    <div className="border-b border-gray-200 px-4 py-3 text-xs font-semibold uppercase text-gray-500">Vista previa del borrador</div>
-    <TenantHomeSections
-      sections={content.sections}
-      tenantName={tenantName}
-      tenantSlug={slug}
-      products={products}
-    />
-  </section>;
+function DateField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-zinc-700">{label}</span>
+      <Input
+        type="datetime-local"
+        value={value ? value.slice(0, 16) : ''}
+        onChange={(event) => onChange(event.target.value ? new Date(event.target.value).toISOString() : null)}
+      />
+    </label>
+  );
+}
+
+function Preview({
+  content,
+  tenantName,
+  slug,
+  products,
+}: {
+  content: TenantHomeContent;
+  tenantName: string;
+  slug: string;
+  products: NonNullable<ReturnType<typeof useProducts>['data']>;
+}) {
+  return (
+    <Card className="overflow-hidden" aria-label="Vista previa de portada">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-zinc-50/60 px-4 py-3">
+        <div>
+          <p className="text-sm font-semibold text-zinc-950">Vista previa del borrador</p>
+          <p className="mt-0.5 text-xs text-zinc-500">Así se verán las secciones antes de publicar.</p>
+        </div>
+        <Badge variant="info">Borrador</Badge>
+      </div>
+      <div className="bg-white">
+        <TenantHomeSections
+          sections={content.sections}
+          tenantName={tenantName}
+          tenantSlug={slug}
+          products={products}
+        />
+      </div>
+    </Card>
+  );
 }

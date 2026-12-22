@@ -38,8 +38,20 @@ export interface TenantPromotionSection extends TenantHomeSectionBase {
 export interface TenantBenefitsSection extends TenantHomeSectionBase {
   type: 'benefits';
   title: string;
-  items: { title: string; description: string }[];
+  items: { title: string; description: string; icon?: TenantBenefitIcon }[];
 }
+
+export type TenantBenefitIcon =
+  | 'shopping-bag'
+  | 'truck'
+  | 'credit-card'
+  | 'headphones'
+  | 'shield-check'
+  | 'package-check'
+  | 'badge-percent'
+  | 'message-circle'
+  | 'sparkles'
+  | 'badge-check';
 
 export interface TenantContactSection extends TenantHomeSectionBase {
   type: 'contact';

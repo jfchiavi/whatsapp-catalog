@@ -80,6 +80,18 @@ const tenantHomeSectionSchema = z.discriminatedUnion('type', [
     items: z.array(z.object({
       title: z.string().trim().min(2).max(80),
       description: z.string().trim().max(240),
+      icon: z.enum([
+        'shopping-bag',
+        'truck',
+        'credit-card',
+        'headphones',
+        'shield-check',
+        'package-check',
+        'badge-percent',
+        'message-circle',
+        'sparkles',
+        'badge-check',
+      ]).optional(),
     }).strict()).max(8),
   }).strict(),
   sectionBaseSchema.extend({

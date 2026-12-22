@@ -111,6 +111,28 @@ describe('Storefront service', () => {
     expect(tenantHomeV2Schema.safeParse(content()).success).toBe(true);
   });
 
+  it('validates optional benefit icons while keeping legacy benefit items valid', () => {
+    const content = (icon?: string) => ({
+      version: 2,
+      industry: 'home',
+      sections: [{
+        id: 'benefits-one',
+        type: 'benefits',
+        enabled: true,
+        title: 'Beneficios',
+        items: [{
+          title: 'Envío rápido',
+          description: 'Despachamos el mismo día',
+          ...(icon ? { icon } : {}),
+        }],
+      }],
+    });
+
+    expect(tenantHomeV2Schema.safeParse(content('truck')).success).toBe(true);
+    expect(tenantHomeV2Schema.safeParse(content()).success).toBe(true);
+    expect(tenantHomeV2Schema.safeParse(content('not-an-icon')).success).toBe(false);
+  });
+
   afterAll(async () => {
     await prisma.product.deleteMany({
       where: { tenantId: { in: [tenantAId, tenantBId, routeTenantAId, routeTenantBId] } },

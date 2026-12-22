@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StorefrontEditorPage from './StorefrontEditorPage';
@@ -148,5 +148,69 @@ describe('StorefrontEditorPage', () => {
       expect(screen.getByLabelText('Título')).toHaveValue('Restaurado')
     );
     expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument();
+  });
+
+  it('lets the admin pick one of 10 benefit icons and saves the selection', () => {
+    vi.mocked(useTenantHomeDraft).mockReturnValue({
+      data: {
+        tenant: {
+          id: 'tenant-1',
+          name: 'Tienda',
+          slug: 'tienda',
+          logoUrl: null,
+          primaryColor: null,
+          description: null,
+          whatsappNumber: null,
+        },
+        draftContent: {
+          version: 2,
+          industry: 'other',
+          sections: [
+            {
+              id: 'benefits-main',
+              type: 'benefits',
+              enabled: true,
+              title: 'Por qué elegirnos',
+              items: [
+                {
+                  title: 'Envío gratis',
+                  description: 'Llegamos a todo el país',
+                  icon: 'truck',
+                },
+              ],
+            },
+          ],
+        },
+        publishedAt: new Date().toISOString(),
+        revision: 1,
+        hasPublishedContent: true,
+      },
+      isLoading: false,
+      error: null,
+    } as never);
+
+    const router = createMemoryRouter(
+      [{ path: '/dashboard/storefront', element: <StorefrontEditorPage /> }],
+      { initialEntries: ['/dashboard/storefront'] }
+    );
+    render(<RouterProvider router={router} />);
+
+    const iconGroup = screen.getByRole('group', { name: 'Ícono del beneficio 1' });
+    expect(within(iconGroup).getAllByRole('button')).toHaveLength(10);
+
+    const discountButton = within(iconGroup).getByRole('button', { name: 'Elegir ícono Descuento' });
+    fireEvent.click(discountButton);
+    expect(discountButton).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Seleccionado: Descuento/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    expect(mutateMocks.save).toHaveBeenCalledTimes(1);
+    const savedContent = mutateMocks.save.mock.calls[0][0] as TenantHomeContent;
+    const benefits = savedContent.sections[0];
+    expect(benefits.type).toBe('benefits');
+    if (benefits.type === 'benefits') {
+      expect(benefits.items[0]?.icon).toBe('badge-percent');
+    }
   });
 });

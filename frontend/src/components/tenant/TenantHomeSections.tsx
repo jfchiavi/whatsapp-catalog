@@ -3,26 +3,19 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
-  BadgePercent,
   Boxes,
   Clock3,
-  CreditCard,
   Hammer,
-  Headphones,
   Home,
   Layers,
   LayoutGrid,
   Mail,
   MapPin,
   MessageCircle,
-  PackageCheck,
   Palette,
   Phone,
   Ruler,
-  ShieldCheck,
-  ShoppingBag,
   Sparkles,
-  Truck,
 } from 'lucide-react';
 import type { Product } from '@/types/product';
 import type { TenantHomeContent } from '@/types/storefront';
@@ -32,6 +25,7 @@ import { HorizontalCarousel } from './HorizontalCarousel';
 import { recordStorefrontMetric } from '@/services/storefront.api';
 import { getStorefrontPaths } from '@/utils/storefrontPaths';
 import { resolveAssetUrl } from '@/utils/assetUrl';
+import { getBenefitIcon } from '@/utils/benefitIcons';
 
 interface TenantHomeSectionsProps {
   sections: TenantHomeContent['sections'];
@@ -45,7 +39,6 @@ interface TenantHomeSectionsProps {
 }
 
 const CATEGORY_ICONS = [Layers, Ruler, Home, Palette, LayoutGrid, Hammer, Boxes, Sparkles] as const;
-const BENEFIT_ICONS = [Truck, CreditCard, Headphones, ShieldCheck, PackageCheck, MessageCircle] as const;
 
 function getCategoryIcon(label: string, index: number) {
   const normalized = label.toLowerCase();
@@ -56,18 +49,6 @@ function getCategoryIcon(label: string, index: number) {
   if (/instal|sistema|herramienta/.test(normalized)) return Hammer;
   if (/material|colecci|serie/.test(normalized)) return Layers;
   return CATEGORY_ICONS[index % CATEGORY_ICONS.length];
-}
-
-function getBenefitIcon(title: string, index: number) {
-  const normalized = title.toLowerCase();
-  if (/compra|cliente|primera/.test(normalized)) return ShoppingBag;
-  if (/descuento|oferta|promoci|promo|%|off/.test(normalized)) return BadgePercent;
-  if (/env[ií]o|entrega|despacho|log[ií]stica/.test(normalized)) return Truck;
-  if (/financ|cuota|pago|tarjeta/.test(normalized)) return CreditCard;
-  if (/atenci|asesor|personal|whatsapp/.test(normalized)) return Headphones;
-  if (/garant|calidad|confianza/.test(normalized)) return ShieldCheck;
-  if (/retiro|stock|inmediat|disponib/.test(normalized)) return PackageCheck;
-  return BENEFIT_ICONS[index % BENEFIT_ICONS.length];
 }
 
 function getCategoryImage(products: Product[], attributeKey: string, attributeValue: string) {
@@ -390,7 +371,7 @@ export function TenantHomeSections({
                 <div className="mt-8 rounded-3xl bg-zinc-100 px-5 py-10 sm:px-8 sm:py-12 lg:px-10">
                   <div className="flex flex-wrap justify-center gap-y-10">
                     {section.items.map((benefit, index) => {
-                      const Icon = getBenefitIcon(benefit.title, index);
+                      const Icon = getBenefitIcon(benefit.icon, benefit.title, index);
                       return (
                         <div
                           key={`${benefit.title}-${index}`}
