@@ -15,6 +15,7 @@ export interface TenantConfig {
   primaryColor: string;
   description: string | null;
   whatsappNumber: string | null;
+  hasOnlinePayments: boolean;
 }
 
 export interface TenantContextType {

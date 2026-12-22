@@ -27,16 +27,26 @@ const publicTenantSelect = {
   description: true,
   whatsappNumber: true,
   country: true,
+  paymentConfigs: {
+    where: { isActive: true },
+    select: { gateway: true },
+  },
 } satisfies Prisma.TenantSelect;
 
 type PublicTenantRow = Prisma.TenantGetPayload<{ select: typeof publicTenantSelect }>;
 
-const toPublicTenantConfig = (tenant: PublicTenantRow) => ({
-  ...tenant,
-  currencyCode: getEffectiveCurrency(tenant),
-  locale: getEffectiveLocale(tenant),
-  timezone: getEffectiveTimezone(tenant),
-});
+const toPublicTenantConfig = (tenant: PublicTenantRow) => {
+  const { paymentConfigs, ...publicTenant } = tenant;
+  return {
+    ...publicTenant,
+    hasOnlinePayments: paymentConfigs.some((config) =>
+      tenant.country.supportedPaymentGateways.includes(config.gateway)
+    ),
+    currencyCode: getEffectiveCurrency(tenant),
+    locale: getEffectiveLocale(tenant),
+    timezone: getEffectiveTimezone(tenant),
+  };
+};
 
 export const resolvePublicTenantByHost = async (rawHost: string) => {
   const host = normalizeHostname(rawHost);

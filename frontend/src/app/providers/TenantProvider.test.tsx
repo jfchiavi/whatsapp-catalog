@@ -40,6 +40,7 @@ const tenantFixture = {
   primaryColor: '#2563eb',
   description: null,
   whatsappNumber: null,
+  hasOnlinePayments: false,
   country: {
     code: 'BO',
     slug: 'bo',

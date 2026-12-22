@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useCartStore } from "../../store/cart.store";
 import { useCatalogBranches } from "../../hooks/useCatalog";
+import { useTenant } from "@/hooks/useTenant";
 import { CartItem } from "./CartItem";
 import { CartSummary } from "./CartSummary";
 import { ShoppingBag, X } from "lucide-react";
@@ -14,6 +15,7 @@ interface Props {
 
 export const CartDrawer = ({ open, onClose }: Props) => {
   const { items, branchId, setBranch, isLoading } = useCartStore();
+  const { tenant } = useTenant();
   const { data: branches } = useCatalogBranches();
   const reduceMotion = useReducedMotion();
   const autoBranchTriedRef = useRef(false);
@@ -69,6 +71,11 @@ export const CartDrawer = ({ open, onClose }: Props) => {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={reduceMotion ? { duration: 0 } : { type: "spring", damping: 28, stiffness: 260 }}
+            style={
+              (tenant?.primaryColor
+                ? { '--tenant-primary': tenant.primaryColor }
+                : {}) as CSSProperties
+            }
           >
             {/* Header */}
             <div className="flex shrink-0 items-center justify-between border-b border-black/8 px-5 py-4">

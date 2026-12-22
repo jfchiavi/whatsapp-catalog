@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useCartStore } from "../../store/cart.store";
 import { useMoney } from "@/hooks/useMoney";
+import { useTenant } from "@/hooks/useTenant";
 import { Button, WhatsappButton } from "../common/Button";
 import { CheckoutResult } from "./CheckoutResult";
 import { useInitiatePayment } from "@/hooks/useCheckout";
@@ -15,6 +16,7 @@ type Step = "options" | "whatsapp-form" | "online-form" | "result";
 export const CartSummary = ({ onClose }: { onClose: () => void }) => {
   const { subtotal, pricing, submitOrder, isSubmitting, branchId, tenantId } =
     useCartStore();
+  const { tenant } = useTenant();
   const initiatePayment = useInitiatePayment();
   const { format } = useMoney();
 
@@ -28,6 +30,7 @@ export const CartSummary = ({ onClose }: { onClose: () => void }) => {
 
   const discountTotal = pricing?.discountTotal ?? 0;
   const total = pricing ? pricing.total : subtotal();
+  const hasOnlinePayments = tenant?.hasOnlinePayments === true;
 
   const formValid = customerName.trim().length > 0 && customerPhone.trim().length > 0;
   const onlineValid = formValid && customerEmail.trim().length > 0;
@@ -167,13 +170,16 @@ export const CartSummary = ({ onClose }: { onClose: () => void }) => {
 
           {step === "options" && (
             <div className="space-y-2">
-              <Button
-                onClick={startOnline}
-                disabled={onlineDisabled}
-                className="w-full bg-tenant-primary text-white py-3 rounded-full disabled:opacity-50 hover:brightness-110"
-              >
-                Pagar en línea ahora
-              </Button>
+              {hasOnlinePayments && (
+                <Button
+                  onClick={startOnline}
+                  disabled={onlineDisabled}
+                  colorClassName="bg-tenant-primary hover:brightness-110"
+                  className="w-full text-white py-3 rounded-full disabled:opacity-50"
+                >
+                  Pagar en línea ahora
+                </Button>
+              )}
               <WhatsappButton
                 onClick={startWhatsApp}
                 disabled={whatsappDisabled}
@@ -208,7 +214,8 @@ export const CartSummary = ({ onClose }: { onClose: () => void }) => {
               <Button
                 onClick={handleOnline}
                 disabled={onlineDisabled}
-                className="w-full bg-tenant-primary text-white py-3 rounded-full disabled:opacity-50 hover:brightness-110"
+                colorClassName="bg-tenant-primary hover:brightness-110"
+                className="w-full text-white py-3 rounded-full disabled:opacity-50"
               >
                 {busy ? "Procesando..." : createdOrder ? "Intentar pago de nuevo" : "Continuar al pago"}
               </Button>

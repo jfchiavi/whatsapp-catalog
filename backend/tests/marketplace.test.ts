@@ -131,6 +131,15 @@ describe('Country marketplace', () => {
       inactiveTenantProduct.id
     );
 
+    await prisma.tenantPaymentConfig.create({
+      data: {
+        tenantId: arTenantId,
+        gateway: 'MERCADO_PAGO',
+        credentialsEncrypted: { accessToken: 'encrypted-test-token' },
+        isActive: true,
+      },
+    });
+
     await prisma.variant.createMany({
       data: [
         {
@@ -338,6 +347,11 @@ describe('Country marketplace', () => {
     expect(body.data.slug).toBe(`mk-ar-${suffix}`);
     expect(body.data.countryCode).toBe('AR');
     expect(body.data.currencyCode).toBe('ARS');
+    expect(body.data.hasOnlinePayments).toBe(true);
+
+    const boResponse = await getTenantConfig(`mk-bo-${suffix}`, '?country=bo');
+    expect(boResponse.status).toBe(200);
+    expect((await boResponse.json()).data.hasOnlinePayments).toBe(false);
   });
 
   it('rejects tenant configs outside the country or inactive tenants', async () => {

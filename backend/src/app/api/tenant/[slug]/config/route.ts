@@ -42,6 +42,10 @@ export async function GET(
         description: true,
         whatsappNumber: true,
         country: true,
+        paymentConfigs: {
+          where: { isActive: true },
+          select: { gateway: true },
+        },
       },
     });
 
@@ -52,10 +56,15 @@ export async function GET(
       );
     }
 
+    const { paymentConfigs, ...publicTenant } = tenant;
+
     return NextResponse.json({
       success: true,
       data: {
-        ...tenant,
+        ...publicTenant,
+        hasOnlinePayments: paymentConfigs.some((config) =>
+          tenant.country.supportedPaymentGateways.includes(config.gateway)
+        ),
         currencyCode: getEffectiveCurrency(tenant),
         locale: getEffectiveLocale(tenant),
         timezone: getEffectiveTimezone(tenant),

@@ -63,6 +63,15 @@ describe('Public tenant resolution by host', () => {
     tenantCId = tenantC.id;
     createdTenantIds.push(tenantC.id);
 
+    await prisma.tenantPaymentConfig.create({
+      data: {
+        tenantId: tenantA.id,
+        gateway: 'LIBELULA',
+        credentialsEncrypted: { appkey: 'encrypted-test-key' },
+        isActive: true,
+      },
+    });
+
     const inactive = await prisma.tenant.create({
       data: {
         name: `Resolution Inactive ${suffix}`,
@@ -96,6 +105,7 @@ describe('Public tenant resolution by host', () => {
     expect(body.data.locale).toBe('es-BO');
     expect(body.data.timezone).toBe('America/La_Paz');
     expect(body.data.country.code).toBe('BO');
+    expect(body.data.hasOnlinePayments).toBe(true);
   });
 
   it('resolves a subdomain of MAIN_DOMAIN by tenant slug', async () => {
@@ -104,6 +114,7 @@ describe('Public tenant resolution by host', () => {
     const body = await response.json();
     expect(body.data.id).toBe(tenantBId);
     expect(body.data.slug).toBe(betaSlug);
+    expect(body.data.hasOnlinePayments).toBe(false);
   });
 
   it('prefers an exact custom domain over a matching subdomain slug', async () => {
