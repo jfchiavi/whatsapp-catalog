@@ -14,8 +14,8 @@ export const CartItem = ({ item }: Props) => {
   const { format } = useMoney();
 
   return (
-    <div className="flex gap-3.5 border-b border-black/8 py-4">
-      <div className="size-18 shrink-0 overflow-hidden rounded-xl bg-tenant-surface">
+    <div className="grid grid-cols-[72px_minmax(0,1fr)_auto] gap-3.5 border-b border-black/8 py-4 last:border-b-0">
+      <div className="size-18 shrink-0 overflow-hidden rounded-tenant bg-tenant-surface">
         {item.productImageUrl ? (
           <img
             src={resolveAssetUrl(item.productImageUrl)}
@@ -31,31 +31,31 @@ export const CartItem = ({ item }: Props) => {
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-sm font-semibold leading-5 text-tenant-ink">
+        <p className="line-clamp-2 text-sm font-semibold leading-5 tracking-[-0.015em] text-tenant-ink">
           {item.productName}
         </p>
-        <p className="mt-0.5 text-xs text-tenant-ink/45">
-          {format(item.unitPriceSnapshot)}
+        <p className="mt-1 text-xs font-medium text-tenant-ink/50">
+          {format(item.unitPriceSnapshot)} <span className="font-normal text-tenant-ink/35">c/u</span>
         </p>
         {Object.keys(item.variantAttributes).length > 0 && (
           <p className="mt-0.5 line-clamp-1 text-[11px] text-tenant-ink/40">
             {Object.entries(item.variantAttributes)
               .map(([key, value]) => `${key}: ${value}`)
-              .join(", ")}
+              .join(" · ")}
           </p>
         )}
 
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className="mt-2.5 inline-flex items-center gap-0.5 rounded-full border border-black/8 bg-tenant-surface/70 p-0.5">
           <button
             type="button"
             onClick={() => update(item.id, Math.max(1, item.quantity - 1))}
             aria-label={`Reducir cantidad de ${item.productName}`}
-            className="flex size-7 items-center justify-center rounded-full border border-black/10 text-tenant-ink transition hover:border-tenant-primary hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
+            className="flex size-7 items-center justify-center rounded-full bg-white text-tenant-ink shadow-sm transition hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
             <Minus size={12} strokeWidth={2} aria-hidden="true" />
           </button>
 
-          <span className="min-w-5 text-center text-xs font-semibold tabular-nums">
+          <span className="min-w-6 text-center text-xs font-semibold tabular-nums text-tenant-ink">
             {item.quantity}
           </span>
 
@@ -63,7 +63,7 @@ export const CartItem = ({ item }: Props) => {
             type="button"
             onClick={() => update(item.id, item.quantity + 1)}
             aria-label={`Aumentar cantidad de ${item.productName}`}
-            className="flex size-7 items-center justify-center rounded-full border border-black/10 text-tenant-ink transition hover:border-tenant-primary hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
+            className="flex size-7 items-center justify-center rounded-full bg-white text-tenant-ink shadow-sm transition hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
             <Plus size={12} strokeWidth={2} aria-hidden="true" />
           </button>
@@ -80,7 +80,7 @@ export const CartItem = ({ item }: Props) => {
           <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
-        <p className="text-sm font-semibold text-tenant-ink">
+        <p className="text-sm font-semibold tabular-nums tracking-[-0.02em] text-tenant-ink">
           {format(item.unitPriceSnapshot * item.quantity)}
         </p>
       </div>

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Button } from '../common/Button';
 import { useCheckoutStatus } from '@/hooks/useCheckout';
 import type { CheckoutPaymentResult } from '@/services/checkout.api';
 
@@ -17,7 +16,7 @@ const describeStatus = (
     return { label: 'Pedido cancelado', className: 'bg-red-100 text-red-700' };
   }
   if (gatewayStatus === 'paid') {
-    return { label: 'Pago confirmado', className: 'bg-green-100 text-green-700' };
+    return { label: 'Pago confirmado', className: 'bg-emerald-100 text-emerald-700' };
   }
   if (gatewayStatus === 'partial') {
     return { label: 'Pago parcial', className: 'bg-blue-100 text-blue-700' };
@@ -25,7 +24,7 @@ const describeStatus = (
   if (gatewayStatus === 'failed') {
     return { label: 'Pago fallido', className: 'bg-red-100 text-red-700' };
   }
-  return { label: 'Pendiente de pago', className: 'bg-yellow-100 text-yellow-800' };
+  return { label: 'Pendiente de pago', className: 'bg-amber-100 text-amber-800' };
 };
 
 export const CheckoutResult = ({ result, tenantId, onClose }: Props) => {
@@ -50,19 +49,26 @@ export const CheckoutResult = ({ result, tenantId, onClose }: Props) => {
   };
 
   return (
-    <div className="border-t pt-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Pago en línea</h3>
-        <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusView.className}`}>
+    <div className="space-y-4 border-t border-black/8 pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-base font-semibold tracking-[-0.025em] text-tenant-ink">
+          Pago en línea
+        </h3>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusView.className}`}
+        >
+          <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
           {statusView.label}
         </span>
       </div>
 
       {qrUrl && (
-        <div className="text-center space-y-1">
+        <div className="space-y-2 rounded-2xl border border-black/8 bg-white p-4 text-center">
           {/* QR servido por la pasarela (Libélula); se muestra tal cual. */}
-          <img src={qrUrl} alt="Código QR de pago" className="mx-auto w-48 h-48 object-contain" />
-          <p className="text-xs text-zinc-500">Escaneá el QR con tu app de pago bancaria.</p>
+          <img src={qrUrl} alt="Código QR de pago" className="mx-auto size-48 object-contain" />
+          <p className="text-xs leading-5 text-tenant-ink/50">
+            Escaneá el QR con tu app de pago bancaria.
+          </p>
         </div>
       )}
 
@@ -72,20 +78,21 @@ export const CheckoutResult = ({ result, tenantId, onClose }: Props) => {
             href={paymentUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="block w-full text-center bg-black text-white py-3 rounded-lg text-sm hover:bg-zinc-800"
+            className="flex min-h-12 w-full items-center justify-center rounded-full bg-tenant-primary px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
             Ir a la pasarela de pagos
           </a>
           <button
+            type="button"
             onClick={copyLink}
-            className="w-full border py-2 rounded text-sm hover:bg-zinc-50"
+            className="min-h-11 w-full rounded-full border border-black/10 bg-white px-4 py-2.5 text-sm font-semibold text-tenant-ink transition hover:border-tenant-primary/30 hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
             {copied ? 'Enlace copiado' : 'Copiar enlace de pago'}
           </button>
         </div>
       )}
 
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs leading-5 text-tenant-ink/50">
         {qrUrl
           ? 'El QR y el enlace de pago pueden expirar sin aviso.'
           : 'El enlace de pago puede expirar sin aviso.'}{' '}
@@ -98,26 +105,30 @@ export const CheckoutResult = ({ result, tenantId, onClose }: Props) => {
             href={status.billingInvoiceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="block w-full text-center border border-green-600 text-green-700 py-2 rounded text-sm hover:bg-green-50"
+            className="flex min-h-11 w-full items-center justify-center rounded-full border border-tenant-primary/25 bg-tenant-primary/5 px-4 py-2.5 text-sm font-semibold text-tenant-primary transition hover:border-tenant-primary/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
           >
             Ver factura
           </a>
         ) : (
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs leading-5 text-tenant-ink/50">
             Tu pago está confirmado. La factura, si corresponde, estará disponible en breve.
           </p>
         )
       ) : (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs leading-5 text-tenant-ink/50">
           {isFetching
             ? 'Actualizando el estado del pago…'
             : 'Estado del pedido: sin confirmar todavía. Podés revisarlo cuando quieras.'}
         </p>
       )}
 
-      <Button onClick={onClose} className="w-full border py-2 rounded">
+      <button
+        type="button"
+        onClick={onClose}
+        className="min-h-11 w-full rounded-full border border-black/10 bg-white px-4 py-2.5 text-sm font-semibold text-tenant-ink transition hover:border-tenant-primary/30 hover:bg-tenant-surface hover:text-tenant-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
+      >
         Volver a la tienda
-      </Button>
+      </button>
     </div>
   );
 };
