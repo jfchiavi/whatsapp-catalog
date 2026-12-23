@@ -25,19 +25,27 @@ $COMPOSE down
 read -p "Delete PostgreSQL volume? (y/N): " -n 1 -r
 echo
 if [[ $REPLY =~ ^[Yy]$ ]]; then
-    echo -e "${RED}Removing PostgreSQL volume...${NC}"
-    docker volume rm whatsapp-catalog_postgres_data 2>/dev/null || true
-    docker volume rm catalog_postgres 2>/dev/null || true
-    sleep 1
-    REMAINING=$(docker volume ls -q | grep -E "(whatsapp-catalog_postgres_data|catalog_postgres)" || true)
-    if [ -n "$REMAINING" ]; then
-        echo -e "${RED}WARNING: Volume still exists. Manual cleanup required:${NC}"
-        echo "  docker volume rm $REMAINING"
-        echo -e "${RED}Aborting to avoid data corruption.${NC}"
-        exit 1
+    read -p 'Type "delete-volume" to permanently remove the PostgreSQL volume: ' -r CONFIRM
+    echo
+    if [ "$CONFIRM" = "delete-volume" ]; then
+        echo -e "${RED}Removing PostgreSQL volume...${NC}"
+        docker volume rm whatsapp-catalog_postgres_data 2>/dev/null || true
+        docker volume rm catalog_postgres 2>/dev/null || true
+        sleep 1
+        REMAINING=$(docker volume ls -q | grep -E "(whatsapp-catalog_postgres_data|catalog_postgres)" || true)
+        if [ -n "$REMAINING" ]; then
+            echo -e "${RED}WARNING: Volume still exists. Manual cleanup required:${NC}"
+            echo "  docker volume rm $REMAINING"
+            echo -e "${RED}Aborting to avoid data corruption.${NC}"
+            exit 1
+        fi
+        FRESH_DB=true
+    else
+        echo -e "${YELLOW}Confirmation did not match \"delete-volume\". Keeping PostgreSQL volume and continuing.${NC}"
+        FRESH_DB=false
     fi
-    FRESH_DB=true
 else
+    echo -e "${YELLOW}Keeping PostgreSQL volume and continuing.${NC}"
     FRESH_DB=false
 fi
 
@@ -108,11 +116,19 @@ if [ "$FRESH_DB" = true ]; then
     echo -e "${YELLOW}Fresh DB detected — seeding...${NC}"
     seed_db
 else
-    read -p "Reseed database with mock data? (Y/n): " -n 1 -r
+    read -p "Reseed database with mock data? (y/N): " -n 1 -r
     echo
-    if [[ ! $REPLY =~ ^[Nn]$ ]]; then
-        echo -e "${YELLOW}Seeding database...${NC}"
-        seed_db
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        read -p 'Type "reseed" to wipe the database and load mock data: ' -r CONFIRM
+        echo
+        if [ "$CONFIRM" = "reseed" ]; then
+            echo -e "${YELLOW}Seeding database...${NC}"
+            seed_db
+        else
+            echo -e "${YELLOW}Confirmation did not match \"reseed\". Skipping reseed and continuing.${NC}"
+        fi
+    else
+        echo -e "${YELLOW}Skipping reseed and continuing.${NC}"
     fi
 fi
 

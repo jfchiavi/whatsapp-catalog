@@ -1,4 +1,5 @@
 import { api } from './api';
+import { publicApi } from './publicApi';
 
 export interface CartItemData {
   id: string;
@@ -68,13 +69,13 @@ export interface CreatePosOrderInput {
   customerNotes?: string | null; items: Array<{ variantId: string; quantity: number }>; payments: PosPaymentInput[];
 }
 const tenantHeader = (tenantId: string) => ({ 'X-Tenant-ID': tenantId });
-export const createCart = async (tenantId: string, sessionId: string): Promise<CartData> => (await api.post('/carts', { sessionId }, { headers: tenantHeader(tenantId) })).data;
-export const getCart = async (cartId: string, tenantId: string): Promise<CartData> => (await api.get(`/carts/${cartId}`, { headers: tenantHeader(tenantId) })).data;
-export const addToCart = async (cartId: string, tenantId: string, variantId: string, quantity: number): Promise<CartItemData> => (await api.post(`/carts/${cartId}/items`, { variantId, quantity }, { headers: tenantHeader(tenantId) })).data;
-export const updateCartItem = async (cartId: string, tenantId: string, itemId: string, quantity: number): Promise<CartItemData> => (await api.patch(`/carts/${cartId}/items/${itemId}`, { quantity }, { headers: tenantHeader(tenantId) })).data;
-export const removeCartItem = async (cartId: string, tenantId: string, itemId: string): Promise<void> => { await api.delete(`/carts/${cartId}/items/${itemId}`, { headers: tenantHeader(tenantId) }); };
-export const setCartBranch = async (cartId: string, tenantId: string, branchId: string): Promise<CartData> => (await api.patch(`/carts/${cartId}/branch`, { branchId }, { headers: tenantHeader(tenantId) })).data;
-export const submitCartOrder = async (tenantId: string, cartId: string, customerName: string, customerPhone: string, customerNotes?: string, paymentCollectionMode?: 'PREPAID'|'CASH_ON_DELIVERY'): Promise<OrderData> => (await api.post('/orders', { cartId, customerName, customerPhone, customerNotes, paymentCollectionMode }, { headers: tenantHeader(tenantId) })).data;
+export const createCart = async (tenantId: string, sessionId: string): Promise<CartData> => (await publicApi.post('/carts', { sessionId }, { headers: tenantHeader(tenantId) })).data;
+export const getCart = async (cartId: string, tenantId: string): Promise<CartData> => (await publicApi.get(`/carts/${cartId}`, { headers: tenantHeader(tenantId) })).data;
+export const addToCart = async (cartId: string, tenantId: string, variantId: string, quantity: number): Promise<CartItemData> => (await publicApi.post(`/carts/${cartId}/items`, { variantId, quantity }, { headers: tenantHeader(tenantId) })).data;
+export const updateCartItem = async (cartId: string, tenantId: string, itemId: string, quantity: number): Promise<CartItemData> => (await publicApi.patch(`/carts/${cartId}/items/${itemId}`, { quantity }, { headers: tenantHeader(tenantId) })).data;
+export const removeCartItem = async (cartId: string, tenantId: string, itemId: string): Promise<void> => { await publicApi.delete(`/carts/${cartId}/items/${itemId}`, { headers: tenantHeader(tenantId) }); };
+export const setCartBranch = async (cartId: string, tenantId: string, branchId: string): Promise<CartData> => (await publicApi.patch(`/carts/${cartId}/branch`, { branchId }, { headers: tenantHeader(tenantId) })).data;
+export const submitCartOrder = async (tenantId: string, cartId: string, customerName: string, customerPhone: string, customerNotes?: string, paymentCollectionMode?: 'PREPAID'|'CASH_ON_DELIVERY'): Promise<OrderData> => (await publicApi.post('/orders', { cartId, customerName, customerPhone, customerNotes, paymentCollectionMode }, { headers: tenantHeader(tenantId) })).data;
 
 export const fetchOrders = async (tenantId: string, filters: OrderFilters = {}): Promise<OrderData[]> => {
   const params = new URLSearchParams();

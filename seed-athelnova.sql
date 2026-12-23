@@ -1,18 +1,40 @@
 -- ==========================================================================
 -- SEED DATA: Tenant Athelnova (Obra fina, Cielo rasos, Pisos, Porcelanatos)
 -- Dominio: athelnova.com | WhatsApp: +591 74103444
+-- País: Bolivia (BO) | Moneda: BOB | Locale: es-BO | TZ: America/La_Paz
 -- Generado de manera determinística e idempotente
+-- Compatible con el schema actual (omnicanal / Prisma)
 -- ==========================================================================
 
 BEGIN;
 
+-- 0. País Bolivia y configuración local
+INSERT INTO "Country" (code, slug, name, "defaultCurrencyCode", "supportedCurrencies", locale, timezone, "phonePrefix", "supportedPaymentGateways", "supportedBillingProviders", active, "createdAt", "updatedAt") VALUES
+  ('BO', 'bo', 'Bolivia', 'BOB', ARRAY['BOB','USD'], 'es-BO', 'America/La_Paz', '+591', ARRAY['LIBELULA','CUCU']::"PaymentGatewayType"[], ARRAY['FACTELEC','LIBELULA_NATIVE']::"BillingProviderType"[], true, NOW(), NOW())
+ON CONFLICT (code) DO UPDATE SET
+  slug = EXCLUDED.slug,
+  name = EXCLUDED.name,
+  "defaultCurrencyCode" = EXCLUDED."defaultCurrencyCode",
+  "supportedCurrencies" = EXCLUDED."supportedCurrencies",
+  locale = EXCLUDED.locale,
+  timezone = EXCLUDED.timezone,
+  "phonePrefix" = EXCLUDED."phonePrefix",
+  "supportedPaymentGateways" = EXCLUDED."supportedPaymentGateways",
+  "supportedBillingProviders" = EXCLUDED."supportedBillingProviders",
+  active = EXCLUDED.active,
+  "updatedAt" = NOW();
+
 -- 1. Tenant Athelnova
-INSERT INTO "Tenant" (id, name, slug, domain, "logoUrl", "primaryColor", description, "whatsappNumber", active) VALUES
-  ('6b3d124c-5abc-5e0e-9c59-d8e35f8750d5', 'Athelnova', 'athelnova', 'athelnova.com', '/athelnova/images/web/logo.png', '#2b4bb5', 'Venta y distribución de productos para obra fina: pisos flotantes, SPC, porcelanatos, cielo falso PVC y yeso desmontable.', '+59174103444', true)
+INSERT INTO "Tenant" (id, name, slug, domain, "countryCode", "currencyCode", locale, timezone, "logoUrl", "primaryColor", description, "whatsappNumber", active) VALUES
+  ('6b3d124c-5abc-5e0e-9c59-d8e35f8750d5', 'Athelnova', 'athelnova', 'athelnova.com', 'BO', 'BOB', 'es-BO', 'America/La_Paz', '/athelnova/images/web/logo.png', '#2b4bb5', 'Venta y distribución de productos para obra fina: pisos flotantes, SPC, porcelanatos, cielo falso PVC y yeso desmontable.', '+59174103444', true)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   slug = EXCLUDED.slug,
   domain = EXCLUDED.domain,
+  "countryCode" = EXCLUDED."countryCode",
+  "currencyCode" = EXCLUDED."currencyCode",
+  locale = EXCLUDED.locale,
+  timezone = EXCLUDED.timezone,
   "logoUrl" = EXCLUDED."logoUrl",
   "primaryColor" = EXCLUDED."primaryColor",
   description = EXCLUDED.description,
@@ -337,13 +359,29 @@ INSERT INTO "StockMovement" (id, "variantId", "fromBranchId", "toBranchId", quan
   ('90584066-ab24-5cdc-9882-d1f06654b270', 'becb62a8-691b-57ce-b150-70de94e85a42', NULL, 'fc3051ee-7ab7-5e1e-b9ab-b9fccdba43cc', 100, 'ADJUST', '12d1438e-eb01-5865-8b23-737bd781029a', '6b3d124c-5abc-5e0e-9c59-d8e35f8750d5', NOW())
 ON CONFLICT (id) DO NOTHING;
 
--- 5. Sample WhatsApp Orders
-INSERT INTO "WhatsappOrder" (id, "customerName", "customerPhone", message, status, total, "tenantId", "createdAt") VALUES
-  ('eb0d121e-36b5-59e5-9de7-781b0580ad31', 'Rodrigo Fernández', '+59172981234', 'Hola Athelnova! Quisiera cotizar 40 m² de Porcelanato Vitrificado Volcan Dorado y perfiles.', 'pending', 6400, '6b3d124c-5abc-5e0e-9c59-d8e35f8750d5', NOW()),
-  ('5719bd18-74b6-52fb-b7eb-8a062dc1051c', 'Camila Benítez', '+59171829384', 'Buenas tardes, tienen disponibilidad de 60 m² de Piso Vinílico SPC 4mm Roble Natural?', 'contacted', 7200, '6b3d124c-5abc-5e0e-9c59-d8e35f8750d5', NOW())
+-- 5. Sample WhatsApp Orders (modelo omnicanal actual)
+INSERT INTO "Order" (id, "tenantId", channel, "branchId", "representativeId", "createdByUserId", "customerName", "customerPhone", "customerNotes", "totalSnapshot", "currencyCode", "paymentStatus", "fulfillmentStatus", "paymentCollectionMode", "whatsappMessage", "createdAt", "updatedAt") VALUES
+  ('eb0d121e-36b5-59e5-9de7-781b0580ad31', '6b3d124c-5abc-5e0e-9c59-d8e35f8750d5', 'WHATSAPP', 'fc3051ee-7ab7-5e1e-b9ab-b9fccdba43cc', NULL, NULL, 'Rodrigo Fernández', '+59172981234', 'Hola Athelnova! Quisiera cotizar 40 m² de Porcelanato Vitrificado Volcan Dorado y perfiles.', 6400, 'BOB', 'PENDING', 'PENDING', 'PREPAID', 'Hola Athelnova! Quisiera cotizar 40 m² de Porcelanato Vitrificado Volcan Dorado y perfiles.', NOW(), NOW()),
+  ('5719bd18-74b6-52fb-b7eb-8a062dc1051c', '6b3d124c-5abc-5e0e-9c59-d8e35f8750d5', 'WHATSAPP', 'fc3051ee-7ab7-5e1e-b9ab-b9fccdba43cc', NULL, NULL, 'Camila Benítez', '+59171829384', 'Buenas tardes, tienen disponibilidad de 60 m² de Piso Vinílico SPC 4mm Roble Natural?', 7200, 'BOB', 'PENDING', 'CONFIRMED', 'PREPAID', 'Buenas tardes, tienen disponibilidad de 60 m² de Piso Vinílico SPC 4mm Roble Natural?', NOW(), NOW())
 ON CONFLICT (id) DO UPDATE SET
-  status = EXCLUDED.status,
-  total = EXCLUDED.total;
+  "customerName" = EXCLUDED."customerName",
+  "customerPhone" = EXCLUDED."customerPhone",
+  "customerNotes" = EXCLUDED."customerNotes",
+  "totalSnapshot" = EXCLUDED."totalSnapshot",
+  "currencyCode" = EXCLUDED."currencyCode",
+  "paymentStatus" = EXCLUDED."paymentStatus",
+  "fulfillmentStatus" = EXCLUDED."fulfillmentStatus",
+  "whatsappMessage" = EXCLUDED."whatsappMessage",
+  "updatedAt" = NOW();
+
+INSERT INTO "OrderItem" (id, "orderId", "variantId", quantity, "unitPriceSnapshot", "skuSnapshot", "productNameSnapshot", "attributesSnapshot", "tenantId") VALUES
+  ('7b45e45a-1f7a-5a15-9e02-4a3c27f5a8d1', 'eb0d121e-36b5-59e5-9de7-781b0580ad31', 'bd71c6b5-32e3-5ac3-9ef2-161b320dd7b4', 40, 160.0, 'POR-VIT-6084', 'Porcelanato Vitrificado Volcan Dorado', '{"diseño": "Volcan Dorado", "item": "6084"}', '6b3d124c-5abc-5e0e-9c59-d8e35f8750d5'),
+  ('1e65c3d0-7f0d-58e6-9e11-1f3d2d7e6b4c', '5719bd18-74b6-52fb-b7eb-8a062dc1051c', 'b0157172-860a-5820-99ff-0c2479cee0ab', 60, 120.0, 'PISO-PISO-VINILICO-SPC-4MM-ROBLE-NATURAL', 'Piso Vinilico SPC 4mm Roble Natural Holzböden', '{"espesor": "4mm", "tipo": "Piso Vinílico SPC"}', '6b3d124c-5abc-5e0e-9c59-d8e35f8750d5')
+ON CONFLICT (id) DO UPDATE SET
+  quantity = EXCLUDED.quantity,
+  "unitPriceSnapshot" = EXCLUDED."unitPriceSnapshot",
+  "productNameSnapshot" = EXCLUDED."productNameSnapshot",
+  "attributesSnapshot" = EXCLUDED."attributesSnapshot";
 
 -- 6. Refresh Token
 INSERT INTO "RefreshToken" (id, token, "userId", "expiresAt", "tenantId", "createdAt") VALUES
